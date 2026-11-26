@@ -45,7 +45,7 @@ Em caso de conflito, decida nesta ordem:
 ## 4. Estrutura do repositório
 
 ```
-ecommerce/
+App/
   AGENTS.md
   frontend/          # Flutter Web
   backend/           # FastAPI
