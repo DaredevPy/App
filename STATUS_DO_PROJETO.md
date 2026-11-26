@@ -8,13 +8,13 @@ Legenda: `[x]` pronto · `[~]` em andamento ou aguardando revisão · `[ ]` não
 
 ## Resumo
 
-Fase 1 concluída. Fase 2 concluída com autenticação, sessões, proteção administrativa e auditoria. Bloco M-032 a M-041 concluído: busca/paginação, auditoria de leitura, exportações CSV, readiness do banco, correlation ID e documentação operacional. M-042 preparou o pacote de revisão humana, sem codar nem tomar decisões. Verificação reexecutada em 26/11/2026: 145 testes backend e 9 testes frontend passando; `flutter analyze` sem problemas; `git diff --check` sem erros (aviso de normalização LF/CRLF no STATUS). Alembic 0010 estava sem divergências na verificação anterior.
- Ainda sem revisão humana, sem novo commit nesta missão (histórico: `e6aeeaf VS_01` a `e1f2b71 VS_05`) e sem PostgreSQL real neste ambiente.
+Fase 1 concluída. Fase 2 concluída com autenticação, sessões, proteção administrativa e auditoria. Bloco M-032 a M-041 concluído: busca/paginação, auditoria de leitura, exportações CSV, readiness do banco, correlation ID e documentação operacional. M-042 preparou o pacote de revisão humana. M-043 concluiu a higiene do repositório: arquivo de processo movido para `docs/00_PROCESSO_E_MISSOES.md`, raiz corrigida para `App/` no `AGENTS.md`, `.gitattributes` com `eol=lf` e Argon2id leve apenas nos testes. Verificação em 26/11/2026: 146 testes backend e 9 testes frontend passando; `flutter analyze` sem problemas; `git diff --check` sem erros e sem aviso LF/CRLF. Tempo do pytest caiu de 264,23 s para 197,09 s. Alembic 0010 estava sem divergências na verificação anterior.
+ Ainda sem revisão humana e sem PostgreSQL real neste ambiente. Branch `m-043-higiene` com commits `b307100` (T-1), `0bbd408` (T-2), `4272556` (T-3), `5c48a0e` (T-4) e commit final de fechamento.
 
 ## Fase 1. Fundação
 
-- [~] `AGENTS.md`, `CLAUDE.md`, `README.md`: criados, aguardando revisão; README com comandos reais
-- [~] `docs/*.md`: rascunhos revisados pontualmente; D-01, D-02 e D-12 decididas
+- [~] `AGENTS.md`, `CLAUDE.md`, `README.md`: criados, aguardando revisão; raiz real `App/` corrigida no `AGENTS.md` (M-043), README já correto
+- [~] `docs/*.md`: rascunhos revisados pontualmente; `00_PROCESSO_E_MISSOES.md` movido para `docs/` (M-043); D-01, D-02 e D-12 decididas
 - [x] Repositório Git e `.gitignore` (M-001)
 - [x] `.env.example` (M-001)
 - [x] Estrutura `backend/` e `frontend/` (M-001)
@@ -81,6 +81,7 @@ Fase 1 concluída. Fase 2 concluída com autenticação, sessões, proteção ad
 ## Fase 8. Homologação
 
 - [x] Pacote de revisão humana preparado (M-042)
+- [x] Higiene do repositório (M-043)
 - [ ] Testes completos
 - [ ] Revisão de segurança
 - [ ] Backups e teste de restauração (D-09)
@@ -94,7 +95,7 @@ D-01, D-02 e D-12 estão decididas. O subitem de `store_id` da D-12 segue penden
 
 ## Próxima missão sugerida
 
-1. Nenhuma missão automática iniciada; pacote de revisão preparado em `Relatorio_0.42.txt`, aguardando revisão humana e decisões pendentes listadas em `docs/DECISOES.md`.
+1. M-044 - rodar a suíte em PostgreSQL real, conforme pendência registrada em `Relatorio_0.42.txt` e `docs/08_TESTES.md`; revisão humana e decisões em `docs/DECISOES.md` continuam pendentes.
 
 ## Histórico de relatórios
 
@@ -142,3 +143,4 @@ D-01, D-02 e D-12 estão decididas. O subitem de `store_id` da D-12 segue penden
 | Relatorio_0.40.txt | M-040 - Correlation ID em logs | 2026-11-26 |
 | Relatorio_0.41.txt | M-041 - Documentação operacional e verificação final | 2026-11-26 |
 | Relatorio_0.42.txt | M-042 - Preparação do pacote de revisão humana | 2026-11-26 |
+| Relatorio_0.43.txt | M-043 - Higiene do repositório | 2026-11-26 |

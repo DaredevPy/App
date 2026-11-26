@@ -1,0 +1,116 @@
+RELATORIO 0.43
+=====================================================
+Missão: M-043 - Higiene do repositório
+Fase: 8 - Homologação
+Início: 2026-11-26
+Conclusão: 2026-11-26
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisão humana ainda não realizada)
+Status final: CONCLUÍDA COM RESSALVAS
+
+1. OBJETIVO
+   Corrigir quatro problemas de higiene apontados na revisão do Relatorio_0.42, sem funcionalidade nova e sem decisões de produto.
+
+2. O QUE FOI ENTREGUE
+   - T-1: `git mv` de `00_PROCESSO_E_MISSOES.md` para `docs/00_PROCESSO_E_MISSOES.md`. Grep antes e depois mostrou 7 ocorrências em arquivos `.md`; todas já apontavam para `docs/00_PROCESSO_E_MISSOES.md`, então nenhuma referência textual precisou de correção.
+   - T-2: raiz da árvore no `AGENTS.md` corrigida de `ecommerce/` para `App/`. `ls` confirmou a estrutura real. `README.md` já dizia `App/` na linha 28 e não foi alterado. Nenhuma regra foi alterada.
+   - T-3: criado `.gitattributes` com `* text=auto eol=lf`. `git add --renormalize .` afetou 0 arquivos versionados; apenas o próprio `.gitattributes` foi adicionado. `git diff --check` passou sem aviso de LF/CRLF.
+   - T-4: parâmetros do Argon2id separados em `PRODUCTION_ARGON2_PARAMETERS` (fortes) e `TEST_ARGON2_PARAMETERS` (leves), selecionados só com `TEST_ARGON2_FAST=1`, definido explicitamente em `backend/tests/conftest.py`. Novo teste garante os parâmetros fortes sem essa variável.
+   - Quatro commits por tarefa mais o commit final de fechamento, no branch `m-043-higiene`, sem push.
+   - `STATUS_DO_PROJETO.md` atualizado; próxima missão sugerida: M-044.
+
+3. O QUE FICOU DE FORA
+   - Funcionalidade nova e decisões D-03 a D-11 e `store_id` da D-12.
+   - Reescrita de relatórios antigos.
+   - Push e mesclagem em `master`.
+   - PostgreSQL real, testes em navegador, deploy, HTTPS, backup/restauração e integrações reais.
+   - Enfraquecimento do hash fora dos testes: padrão de produção permanece `time_cost=3`, `memory_cost=65536`, `parallelism=4`.
+   - Reexecução do frontend no fechamento: não houve mudança frontend na T-4; resultado válido é o da T-3.
+
+4. ARQUIVOS CRIADOS OU ALTERADOS
+   - `00_PROCESSO_E_MISSOES.md` -> `docs/00_PROCESSO_E_MISSOES.md`: renomeado com `git mv` (100%).
+   - `AGENTS.md`: raiz da árvore `ecommerce/` -> `App/`.
+   - `.gitattributes`: novo, `* text=auto eol=lf`.
+   - `backend/app/core/security.py`: constantes de parâmetros e função `argon2_parameters()`.
+   - `backend/tests/conftest.py`: `TEST_ARGON2_FAST = "1"`.
+   - `backend/tests/unit/test_security.py`: novo teste `test_default_argon2_parameters_are_strong`.
+   - `STATUS_DO_PROJETO.md`: resumo, Fase 1, Fase 8, próxima missão e histórico.
+   - `Relatorio_0.43.txt`: novo, este relatório.
+
+5. DECISÕES
+   Tomadas: nenhuma.
+   Aplicadas: D-01, D-02 e D-12 permanecem registradas e inalteradas.
+   Surgidas (pendentes): nenhuma nova. Seguem pendentes D-03, D-04, D-05, D-06, D-07, D-08, D-09, D-10, D-11 e o subitem `store_id` da D-12.
+
+6. TESTES
+   Comando executado: cd backend && python -m pytest -q --durations=10 (antes)
+   Resultado: 145 passaram, 1 aviso de depreciação do Starlette sobre httpx no TestClient, 264,23 s (0:04:24). Dez chamadas mais lentas entre 2,11 s e 2,89 s, sem um único teste dominante.
+
+   Comando executado: microbenchmark com parâmetros fortes
+   Resultado: hash 0,169 s e verify 0,171 s, confirmando Argon2id como causa parcial do tempo.
+
+   Comando executado: cd backend && python -m pytest -q tests/unit/test_security.py (depois)
+   Resultado: 3 passaram, 1 aviso, 0,94 s.
+
+   Comando executado: microbenchmark com TEST_ARGON2_FAST=1
+   Resultado: hash 0,0177 s e verify 0,0193 s, cerca de 10 vezes mais rápido.
+
+   Comando executado: cd backend && python -m pytest -q --durations=10 (depois)
+   Resultado: 146 passaram, 1 aviso, 197,09 s (0:03:17). Redução de 67,14 s (cerca de 25%) em relação a 264,23 s.
+
+   Comando executado: cd frontend && flutter analyze (T-3)
+   Resultado: "No issues found!".
+
+   Comando executado: cd frontend && flutter test (T-3)
+   Resultado: 9 de 9 testes passaram.
+
+   Comando executado: git diff --check e git diff --cached --check
+   Resultado: nenhuma saída; sem aviso de LF/CRLF após `.gitattributes`.
+
+   Não executado no fechamento: PostgreSQL real, navegador, deploy, Alembic upgrade/current, revisão humana e frontend novamente (sem mudanças frontend desde a T-3).
+
+7. CRITÉRIOS DE ACEITAÇÃO
+   - [x] T-1: arquivo de processo movido com `git mv` e grep antes/depois conferido.
+   - [x] T-2: raiz real verificada com `ls` e corrigida no `AGENTS.md`; `README.md` conferido; regras intactas.
+   - [x] T-3: `.gitattributes` criado, renormalização executada, menos de 20 arquivos afetados, diff só de fim de linha e `git diff --check` limpo.
+   - [x] T-4: tempo medido antes, causa confirmada, parâmetros configuráveis, opt-in explícito nos testes, teste dos parâmetros fortes e suíte completa passando.
+   - [x] Commits por tarefa e commit final de fechamento no branch `m-043-higiene`, sem push.
+   - [x] `STATUS_DO_PROJETO.md` e `Relatorio_0.43.txt` gerados.
+   - [ ] Revisão humana (pendente).
+   - [ ] Suíte em PostgreSQL real (pendente, M-044).
+
+8. PROBLEMAS, RISCOS E DÍVIDAS TÉCNICAS
+   - O Argon2id era causa parcial, não exclusiva: ainda restam 197,09 s, concentrados em setup/teardown do SQLite e fixtures de API.
+   - PostgreSQL real continua pendente; M-044 deve medir a suíte nele.
+   - Aviso `StarletteDeprecationWarning` sobre `httpx`/`httpx2` permanece.
+   - Revisão humana do pacote da M-042 e desta missão ainda não foi feita.
+   - `.gitattributes` corrige futuros checkouts, mas não alterou o conteúdo dos arquivos já versionados (0 arquivos renormalizados).
+   - Nenhuma decisão pendente foi resolvida.
+
+9. DIVERGÊNCIAS ENTRE DOCUMENTAÇÃO E CÓDIGO
+   - `Relatorio_0.42.txt` dizia "sem novo commit"; o commit `3baa7d3 Check_01` registra `Relatorio_0.42.txt` e `STATUS_DO_PROJETO.md`. Relatórios antigos não foram reescritos.
+   - `AGENTS.md` descreveu `ecommerce/` até a T-2; raiz real é `App/`. Corrigido na árvore, sem tocar nas regras.
+   - O arquivo de processo estava na raiz e era citado como `docs/00_PROCESSO_E_MISSOES.md`; movido na T-1.
+   - `README.md` já estava correto quanto à raiz; nenhuma divergência restante nesse ponto.
+
+10. COMO VERIFICAR
+    - git status --short --branch
+    - git log --oneline -6
+    - git diff --check
+    - cd backend && python -m pytest -q --durations=10
+    - cd frontend && flutter analyze && flutter test
+    - Conferir `docs/00_PROCESSO_E_MISSOES.md`, `AGENTS.md`, `.gitattributes`, `STATUS_DO_PROJETO.md` e `Relatorio_0.43.txt`.
+
+11. DOCUMENTOS ATUALIZADOS
+    - `docs/00_PROCESSO_E_MISSOES.md` (movido).
+    - `AGENTS.md`.
+    - `STATUS_DO_PROJETO.md`.
+    - `Relatorio_0.43.txt`.
+
+12. GIT
+    Branch: m-043-higiene
+    Commits: b307100 (T-1), 0bbd408 (T-2), 4272556 (T-3), 5c48a0e (T-4) e commit final de fechamento criado junto com este relatório.
+    Estado: limpo antes do commit final; sem push.
+
+13. PRÓXIMA MISSÃO SUGERIDA
+    - M-044 - rodar a suíte em PostgreSQL real, incluindo concorrência e transações, conforme `docs/08_TESTES.md` e pendência registrada na M-042.
