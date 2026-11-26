@@ -1,0 +1,88 @@
+RELATORIO 0.13
+=====================================================
+Missão: M-013 - Variações comerciais
+Fase: 3 - Catálogo
+Início: 2026-11-26
+Conclusão: 2026-11-26
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisão humana ainda não realizada)
+Status final: CONCLUÍDA COM RESSALVAS
+
+1. OBJETIVO
+   Entregar variações comercializáveis por produto, com SKU único, preço em centavos, atributos e desativação lógica.
+
+2. O QUE FOI ENTREGUE
+   - Tabela product_variants com id UUID, product_id (FK), sku único, cor, tamanho, price_cents, peso, dimensões, is_active e timestamps.
+   - ProductVariantRepository com listagem por produto, busca por id e por SKU.
+   - ProductVariantService com normalização de SKU, recusa de duplicidade, validação de produto, preço não negativo e desativação.
+   - Endpoints em /api/v1/admin/products/{product_id}/variants e /api/v1/admin/variants/{id}, protegidos por sessão, papel e CSRF.
+   - Eventos VARIANT_CREATED, VARIANT_UPDATED e VARIANT_DEACTIVATED.
+   - Migration 0007_product_variants e contratos em docs/07_API.md.
+
+3. O QUE FICOU DE FORA
+   - Imagens: dependem de D-03.
+   - Estoque por variação: M-015.
+   - Catálogo público com preços: M-014.
+   - store_id nas tabelas comerciais: pendente em D-12.
+   - PostgreSQL real e novos commits.
+
+4. ARQUIVOS CRIADOS OU ALTERADOS
+   - backend/app/models/product_variant.py: nova entidade.
+   - backend/app/models/__init__.py: exportação.
+   - backend/app/repositories/product_variants.py: novo repositório.
+   - backend/app/schemas/product_variant.py: schemas de variação.
+   - backend/app/services/product_variants.py: regras de SKU e preço.
+   - backend/app/api/v1/endpoints/product_variants.py: endpoints administrativos.
+   - backend/app/api/v1/router.py: inclusão do roteador.
+   - backend/app/db/migrations/versions/0007_product_variants.py: nova migration.
+   - backend/tests/integration/test_product_variant_model.py: 3 testes.
+   - backend/tests/api/test_admin_variants.py: 6 testes.
+   - docs/05_MODELO_DE_DADOS.md, docs/06_SEGURANCA.md e docs/07_API.md.
+   - STATUS_DO_PROJETO.md e Relatorio_0.13.txt.
+
+5. DECISÕES
+   Tomadas: nenhuma nova; D-12 aplicada com price_cents inteiro.
+   Surgidas (pendentes): nenhuma nova; D-03, D-05, D-06, D-11 e store_id seguem pendentes.
+
+6. TESTES
+   Comando executado: cd backend && python -m pytest -q
+   Resultado: 68 passaram, 0 falharam (1 aviso de depreciação do Starlette sobre httpx).
+   Comando executado: alembic upgrade head; alembic current; alembic check; alembic downgrade base
+   Resultado: current mostrou 0007 (head); check sem novas operações; downgrade concluído.
+   Não executado: PostgreSQL real, navegador e revisão humana.
+
+7. CRITÉRIOS DE ACEITAÇÃO
+   - [x] Variação associada a produto existente.
+   - [x] SKU único normalizado em maiúsculas.
+   - [x] Preço inteiro em centavos, nunca negativo.
+   - [x] Atributos de cor, tamanho, peso e dimensões.
+   - [x] Desativação lógica sem exclusão física.
+   - [x] Sessão, papel e CSRF no backend.
+   - [x] Auditoria sem dados sensíveis.
+   - [x] Migration consistente e suíte passando.
+   - [ ] Revisão humana (pendente).
+   - [ ] PostgreSQL real (sem servidor).
+
+8. PROBLEMAS, RISCOS E DÍVIDAS TÉCNICAS
+   - Cor e tamanho são campos fixos; variações com outros atributos exigirão migração futura.
+   - Dimensões e peso ficam em milímetros e gramas, mas ainda não são usadas por frete.
+   - Não há estoque nem disponibilidade associados nesta missão.
+   - A auditoria segue sem política de retenção.
+
+9. DIVERGÊNCIAS ENTRE DOCUMENTAÇÃO E CÓDIGO
+   - Nenhuma nova nesta missão.
+
+10. COMO VERIFICAR
+    - cd backend && python -m pytest -q
+    - alembic upgrade head && alembic check
+    - Após login: POST/GET em /api/v1/admin/products/{product_id}/variants e PATCH/DELETE em /api/v1/admin/variants/{id}.
+
+11. DOCUMENTOS ATUALIZADOS
+    - docs/05_MODELO_DE_DADOS.md, docs/06_SEGURANCA.md, docs/07_API.md e STATUS_DO_PROJETO.md.
+
+12. GIT
+    Branch: master
+    Commits: nenhum nesta missão; pré-existente e6aeeaf VS_01.
+
+13. PRÓXIMA MISSÃO SUGERIDA
+    - M-014 - Catálogo público: listagem de categorias e produtos, filtros, busca e detalhe, sem imagens.

@@ -1,0 +1,82 @@
+RELATORIO 0.15
+=====================================================
+Missão: M-015 - Saldo de estoque e movimento inicial
+Fase: 4 - Estoque
+Início: 2026-11-26
+Conclusão: 2026-11-26
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisão humana ainda não realizada)
+Status final: CONCLUÍDA COM RESSALVAS
+
+1. OBJETIVO
+   Criar saldo de estoque por variação comercializável com inicialização auditada e histórico de movimentações.
+
+2. O QUE FOI ENTREGUE
+   - Tabelas `inventory` e `inventory_movements` com migration `0008_inventory_tables`.
+   - Um saldo por variação, com quantidade e limite de estoque baixo.
+   - POST /api/v1/admin/inventory para inicializar saldo, gerando movimento `entrada_inicial` e auditoria.
+   - GET /api/v1/admin/inventory e GET /api/v1/admin/inventory/{id}/movements.
+   - Rejeição de duplicidade por variação, variação inexistente e quantidade negativa.
+   - Contratos registrados em docs/05_MODELO_DE_DADOS.md, docs/06_SEGURANCA.md e docs/07_API.md.
+
+3. O QUE FICOU DE FORA
+   - Movimentações manuais de entrada/saída e débito atômico: M-016.
+   - Alerta de estoque baixo: M-017.
+   - Reserva, expiração e concorrência de última unidade: dependem de D-05 e M-016.
+   - PostgreSQL real, frontend e novos commits.
+
+4. ARQUIVOS CRIADOS OU ALTERADOS
+   - backend/app/models/inventory.py e inventory_movement.py.
+   - backend/app/repositories/inventory.py.
+   - backend/app/schemas/inventory.py.
+   - backend/app/services/inventory.py.
+   - backend/app/api/v1/endpoints/inventory.py e api/v1/router.py.
+   - backend/app/db/migrations/versions/0008_inventory_tables.py.
+   - backend/tests/integration/test_inventory_model.py e backend/tests/api/test_admin_inventory.py.
+   - docs/05_MODELO_DE_DADOS.md, docs/06_SEGURANCA.md, docs/07_API.md e STATUS_DO_PROJETO.md.
+   - Relatorio_0.15.txt: novo.
+
+5. DECISÕES
+   Tomadas: nenhuma nova.
+   Aplicadas: D-02 (SQLAlchemy/Alembic) e D-12 (UUID; quantidades inteiras).
+   Surgidas (pendentes): D-05 continua necessária para reservas e expiração; D-11 segue pendente.
+
+6. TESTES
+   Comando executado: cd backend && python -m pytest -q
+   Resultado: 83 passaram, 0 falharam (1 aviso de depreciação do Starlette sobre httpx).
+   Migration: alembic upgrade head / current / check / downgrade base / current -> 0008 (head), "No new upgrade operations detected."
+   Não executado: PostgreSQL real, concorrência, navegador e revisão humana.
+
+7. CRITÉRIOS DE ACEITAÇÃO
+   - [x] Saldo único por variação.
+   - [x] Inicialização gera movimento.
+   - [x] Auditoria com autor e data.
+   - [x] Rotas administrativas protegidas e com CSRF.
+   - [x] Rejeição de quantidade negativa, duplicidade e variação inexistente.
+   - [x] Migration aplicada e revertida sem erro.
+   - [x] Suíte backend passando.
+   - [ ] Revisão humana e PostgreSQL real (pendentes).
+
+8. PROBLEMAS, RISCOS E DÍVIDAS TÉCNICAS
+   - `inventory_movements.quantity` é inteiro com sinal definido pelo `movement_type`; a M-016 tornará as regras explícitas.
+   - A inicialização com saldo zero ainda cria um movimento de quantidade zero para fins de rastreabilidade.
+   - Não há bloqueio otimista/pessimista ainda; débito atômico entra na M-016.
+   - Testes usam SQLite; em PostgreSQL, a restrição única e transações precisam ser revalidadas.
+
+9. DIVERGÊNCIAS ENTRE DOCUMENTAÇÃO E CÓDIGO
+   - Nenhuma nova nesta missão.
+
+10. COMO VERIFICAR
+    - cd backend && python -m pytest -q
+    - alembic upgrade head && alembic check
+    - Login administrativo, POST /api/v1/admin/inventory com CSRF e consulta de movimentações.
+
+11. DOCUMENTOS ATUALIZADOS
+    - docs/05_MODELO_DE_DADOS.md, docs/06_SEGURANCA.md, docs/07_API.md e STATUS_DO_PROJETO.md.
+
+12. GIT
+    Branch: master
+    Commits: nenhum nesta missão; pré-existente e6aeeaf VS_01.
+
+13. PRÓXIMA MISSÃO SUGERIDA
+    - M-016 - Movimentações manuais e débito atômico da última unidade.

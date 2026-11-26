@@ -1,0 +1,81 @@
+RELATORIO 0.20
+=====================================================
+Missão: M-020 - Carrinho no Flutter Web integrado à validação
+Fase: 5 - Loja
+Início: 2026-11-26
+Conclusão: 2026-11-26
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisão humana ainda não realizada)
+Status final: CONCLUÍDA COM RESSALVAS
+
+1. OBJETIVO
+   Permitir adicionar itens ao carrinho na loja e validá-lo no backend antes de qualquer checkout.
+
+2. O QUE FOI ENTREGUE
+   - `CartStore` local com adição, incremento, decremento e payload de validação.
+   - Botões de adicionar no catálogo e no detalhe do produto.
+   - Rota `/cart` com lista de itens e quantidades.
+   - `POST /store/cart/validate` integrado via `ApiClient` e `CatalogRepository`.
+   - Exibição do subtotal recalculado pelo backend e de erros padronizados.
+   - Testes de widget com `MockClient`, incluindo adição e validação.
+
+3. O QUE FICOU DE FORA
+   - Reserva de estoque e expiração: dependem de D-05.
+   - Checkout, pedido e pagamento: fases seguintes.
+   - Persistência do carrinho entre recarregamentos.
+   - Imagens, hospedagem e novos commits.
+
+4. ARQUIVOS CRIADOS OU ALTERADOS
+   - frontend/lib/features/cart/domain/cart_line.dart e cart_store.dart.
+   - frontend/lib/features/cart/data/models/cart_validation.dart.
+   - frontend/lib/features/cart/presentation/pages/cart_page.dart.
+   - frontend/lib/core/network/api_client.dart.
+   - frontend/lib/features/products/data/repositories/catalog_repository.dart.
+   - frontend/lib/features/products/presentation/pages/product_detail_page.dart.
+   - frontend/lib/features/storefront/presentation/pages/storefront_page.dart.
+   - frontend/lib/app/app.dart, frontend/lib/app/router.dart, frontend/lib/main.dart e frontend/test/widget_test.dart.
+   - STATUS_DO_PROJETO.md.
+   - Relatorio_0.20.txt: novo.
+
+5. DECISÕES
+   Tomadas: nenhuma nova.
+   Aplicadas: regra de backend como fonte da verdade e D-12 (centavos).
+   Surgidas (pendentes): D-05 segue necessária para reserva; D-11 para pedidos.
+
+6. TESTES
+   Comandos executados em `frontend`:
+   - `flutter analyze`: "No issues found!".
+   - `flutter test`: 6 testes passaram.
+   Não executado: `flutter run -d chrome`, API real integrada, revisão humana.
+
+7. CRITÉRIOS DE ACEITAÇÃO
+   - [x] Itens podem ser adicionados pelo catálogo e pelo detalhe.
+   - [x] Carrinho mostra produto, variação, preço e quantidade.
+   - [x] Quantidades podem ser ajustadas.
+   - [x] Validação chama o backend e exibe subtotal recalculado.
+   - [x] Erros do backend são exibidos.
+   - [x] Análise estática e testes passando.
+   - [ ] Navegador e revisão humana (pendentes).
+
+8. PROBLEMAS, RISCOS E DÍVIDAS TÉCNICAS
+   - Carrinho é somente em memória; recarregar a página limpa os itens.
+   - CartStore não usa ChangeNotifier, então o contador no AppBar só atualiza ao reconstruir a página.
+   - Sem checkout nem reserva: a validação não garante estoque até a confirmação final.
+   - Sem persistência ou sincronização entre abas.
+
+9. DIVERGÊNCIAS ENTRE DOCUMENTAÇÃO E CÓDIGO
+   - Nenhuma nova nesta missão.
+
+10. COMO VERIFICAR
+    - cd frontend && flutter analyze && flutter test
+    - Subir backend, adicionar itens, abrir /cart e validar.
+
+11. DOCUMENTOS ATUALIZADOS
+    - STATUS_DO_PROJETO.md.
+
+12. GIT
+    Branch: master
+    Commits: nenhum nesta missão; pré-existente e6aeeaf VS_01.
+
+13. PRÓXIMA MISSÃO SUGERIDA
+    - M-021 - Cupons com CRUD administrativo e aplicação na validação do carrinho.

@@ -1,0 +1,80 @@
+RELATORIO 0.16
+=====================================================
+Missão: M-016 - Movimentações manuais e débito atômico da última unidade
+Fase: 4 - Estoque
+Início: 2026-11-26
+Conclusão: 2026-11-26
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisão humana ainda não realizada)
+Status final: CONCLUÍDA COM RESSALVAS
+
+1. OBJETIVO
+   Permitir movimentações administrativas de estoque e garantir que duas operações não consumam a mesma última unidade.
+
+2. O QUE FOI ENTREGUE
+   - POST /api/v1/admin/inventory/{id}/movements com tipos `entrada`, `saida` e `perda`.
+   - Atualização do saldo no backend, nunca por valor enviado diretamente pelo navegador.
+   - Histórico mantido em `inventory_movements`.
+   - `InventoryService.debit(variant_id, quantity)` com atualização condicional `quantity >= quantidade`.
+   - Erro 409 `INSUFFICIENT_STOCK` quando o saldo não cobre a baixa.
+   - Auditoria `INVENTORY_MOVEMENT_RECORDED` e `INVENTORY_DEBITED`.
+   - Contratos registrados em docs/06_SEGURANCA.md e docs/07_API.md.
+
+3. O QUE FICOU DE FORA
+   - Reservas com prazo, expiração e liberação: dependem de D-05.
+   - Integração com carrinho/pedido: M-018 e fases seguintes.
+   - Alerta de estoque baixo: M-017.
+   - PostgreSQL real, concorrência multithread e novos commits.
+
+4. ARQUIVOS CRIADOS OU ALTERADOS
+   - backend/app/schemas/inventory.py: `MovementCreate`.
+   - backend/app/services/inventory.py: `record_movement` e `debit`.
+   - backend/app/api/v1/endpoints/inventory.py: nova rota de movimentação.
+   - backend/tests/integration/test_inventory_model.py e backend/tests/api/test_admin_inventory.py.
+   - docs/06_SEGURANCA.md, docs/07_API.md e STATUS_DO_PROJETO.md.
+   - Relatorio_0.16.txt: novo.
+
+5. DECISÕES
+   Tomadas: nenhuma nova.
+   Aplicadas: D-02 e D-12.
+   Surgidas (pendentes): D-05 segue necessária para reserve/expiração; D-11 segue pendente para pedidos.
+
+6. TESTES
+   Comando executado: cd backend && python -m pytest -q
+   Resultado: 90 passaram, 0 falharam (1 aviso de depreciação do Starlette sobre httpx).
+   Migration: nenhuma nova; estrutura de `0008_inventory_tables` reutilizada.
+   Não executado: concorrência real em PostgreSQL, navegador e revisão humana.
+
+7. CRITÉRIOS DE ACEITAÇÃO
+   - [x] Entrada aumenta saldo.
+   - [x] Saída/perda reduzem saldo.
+   - [x] Saldo nunca negativo.
+   - [x] Baixa da última unidade protegida por atualização condicional.
+   - [x] Histórico completo de movimentações.
+   - [x] CSRF e autorização administrativos.
+   - [x] Auditoria sem segredo.
+   - [ ] Concorrência em PostgreSQL e revisão humana (pendentes).
+
+8. PROBLEMAS, RISCOS E DÍVIDAS TÉCNICAS
+   - `record_movement` usa leitura seguida de escrita; adequado para operação administrativa, mas a baixa automática usa atualização condicional.
+   - O tipo `perda` não possui categoria de motivo detalhada; `notes` texto livre atende ao MVP.
+   - Testes de concorrência simulam a segunda tentativa sequencialmente por falta de PostgreSQL paralelo neste ambiente.
+   - Sem reserva, o débito acontece somente quando o backend decidir confirmar a operação.
+
+9. DIVERGÊNCIAS ENTRE DOCUMENTAÇÃO E CÓDIGO
+   - Nenhuma nova nesta missão.
+
+10. COMO VERIFICAR
+    - cd backend && python -m pytest -q
+    - Login administrativo, POST /api/v1/admin/inventory/{id}/movements com CSRF e consulta do histórico.
+    - Inicializar 1 unidade, debitar 1 via serviço e tentar debitar novamente: segunda tentativa retorna 409.
+
+11. DOCUMENTOS ATUALIZADOS
+    - docs/06_SEGURANCA.md, docs/07_API.md e STATUS_DO_PROJETO.md.
+
+12. GIT
+    Branch: master
+    Commits: nenhum nesta missão; pré-existente e6aeeaf VS_01.
+
+13. PRÓXIMA MISSÃO SUGERIDA
+    - M-017 - Alerta de estoque baixo e consulta de variações abaixo do limite.

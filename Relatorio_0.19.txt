@@ -1,0 +1,83 @@
+RELATORIO 0.19
+=====================================================
+Missão: M-019 - Catálogo e detalhe do produto no Flutter Web
+Fase: 5 - Loja
+Início: 2026-11-26
+Conclusão: 2026-11-26
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisão humana ainda não realizada)
+Status final: CONCLUÍDA COM RESSALVAS
+
+1. OBJETIVO
+   Substituir a tela placeholder da loja por catálogo real consumindo a API pública, com busca, filtro por categoria e detalhe do produto.
+
+2. O QUE FOI ENTREGUE
+   - Dependência `http` adicionada ao Flutter e `flutter pub get` executado.
+   - `ApiClient` com URL base configurável por `API_BASE_URL` (padrão `http://localhost:8000/api/v1`).
+   - Modelos `CatalogCategory`, `CatalogProduct` e `CatalogVariant`.
+   - `CatalogRepository` desacoplado das páginas.
+   - Storefront com lista de produtos, busca, filtro por categoria, estados de carregamento/erro/vazio e navegação ao detalhe.
+   - Página de detalhe com descrição, variações e preços vindos da API.
+   - Preço formatado em reais a partir de centavos inteiros.
+   - Testes de widget com `MockClient`, sem depender de servidor real.
+
+3. O QUE FICOU DE FORA
+   - Carrinho e botão de adicionar: M-020.
+   - Imagens: dependem de D-03.
+   - Hospedagem, domínio e HTTPS: dependem de D-07.
+   - PostgreSQL real, navegador e novos commits.
+
+4. ARQUIVOS CRIADOS OU ALTERADOS
+   - frontend/pubspec.yaml e frontend/pubspec.lock.
+   - frontend/lib/core/network/api_client.dart.
+   - frontend/lib/features/products/data/models/catalog_category.dart, catalog_product.dart e catalog_variant.dart.
+   - frontend/lib/features/products/data/repositories/catalog_repository.dart.
+   - frontend/lib/features/products/presentation/pages/product_detail_page.dart.
+   - frontend/lib/features/storefront/presentation/pages/storefront_page.dart.
+   - frontend/lib/app/app.dart e frontend/test/widget_test.dart.
+   - STATUS_DO_PROJETO.md.
+   - Relatorio_0.19.txt: novo.
+
+5. DECISÕES
+   Tomadas: nenhuma nova.
+   Aplicadas: D-12 (preço em centavos recebido do backend).
+   Surgidas (pendentes): D-03 imagens e D-07 hospedagem seguem pendentes.
+
+6. TESTES
+   Comandos executados em `frontend`:
+   - `flutter pub get`: concluído, `http 1.6.0` resolvido.
+   - `flutter analyze`: "No issues found!".
+   - `flutter test`: 5 testes passaram.
+   Não executado: `flutter run -d chrome`, API real integrada, revisão humana.
+
+7. CRITÉRIOS DE ACEITAÇÃO
+   - [x] Catálogo consome `GET /store/categories` e `GET /store/products`.
+   - [x] Busca e filtro por categoria chamam a API com parâmetros corretos.
+   - [x] Detalhe consome `GET /store/products/{id}`.
+   - [x] Preço exibido deriva de `price_cents`.
+   - [x] Erros e carregamento têm estado visível.
+   - [x] Testes e análise estática passando.
+   - [ ] Navegador e revisão humana (pendentes).
+
+8. PROBLEMAS, RISCOS E DÍVIDAS TÉCNICAS
+   - Sem imagens, o catálogo usa apenas texto; depende de D-03.
+   - A URL padrão aponta para localhost; deploy depende de D-07.
+   - Não há paginação na interface; a API é chamada com `page_size=50`.
+   - As rotas administrativas do frontend continuam sem proteção de interface; o backend continua protegido.
+
+9. DIVERGÊNCIAS ENTRE DOCUMENTAÇÃO E CÓDIGO
+   - Nenhuma nova nesta missão.
+
+10. COMO VERIFICAR
+    - cd frontend && flutter analyze && flutter test
+    - Subir backend, executar `flutter run -d chrome` e navegar pela loja.
+
+11. DOCUMENTOS ATUALIZADOS
+    - STATUS_DO_PROJETO.md.
+
+12. GIT
+    Branch: master
+    Commits: nenhum nesta missão; pré-existente e6aeeaf VS_01.
+
+13. PRÓXIMA MISSÃO SUGERIDA
+    - M-020 - Carrinho no Flutter Web integrado à validação do backend.

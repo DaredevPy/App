@@ -108,6 +108,12 @@ CUPONS -------> PEDIDOS
 
 - `stores` (M-004, migration `0001_initial_schema`): `id` UUID, `name`, `subdomain` único, `created_at` e `updated_at`. A resolução do subdomínio será feita no backend.
 - `categories` (M-011, migration `0005_categories`): `id` UUID, `name`, `slug` único gerado no backend, `description` opcional, `is_active` e timestamps. Desativação é lógica; não há exclusão física.
+- `products` (M-012, migration `0006_products`): `id` UUID, `category_id` (FK), `name`, `description` opcional, `status` (`ativo`, `inativo`, `arquivado`) e timestamps. Arquivamento é lógico e validado no backend.
+- `product_variants` (M-013, migration `0007_product_variants`): `id` UUID, `product_id` (FK), `sku` único normalizado em maiúsculas, cor, tamanho, `price_cents`, peso e dimensões em milímetros, `is_active` e timestamps. Preço é inteiro em centavos conforme D-12.
+- `inventory` (M-015, migration `0008_inventory_tables`): `id` UUID, `variant_id` (FK único), `quantity` não negativa, `low_stock_threshold`, e timestamps. Um saldo por variação.
+- `inventory_movements` (M-015, migration `0008_inventory_tables`): `id` UUID, `inventory_id` (FK), `movement_type`, `quantity`, `notes` opcional e `created_at`. Toda alteração de saldo gera movimento; a inicialização registra `entrada_inicial`.
+- Alerta de estoque baixo (M-017): consulta derivada, sem nova tabela; considera `quantity <= low_stock_threshold` em produtos ativos com variações ativas.
+- `coupons` (M-021, migration `0009_coupons`): `id` UUID, `code` único normalizado em maiúsculas, descrição, `discount_type` (`percentual` ou `valor_fixo`), `percent_basis_points` (basis points, inteiro), `discount_cents`, `min_subtotal_cents`, `max_discount_cents`, `usage_limit`, `used_count`, `expires_at`, `is_active` e timestamps. Nenhum percentual é armazenado como ponto flutuante.
 - `roles` (M-006, migration `0002_security_tables`): `id` UUID, `name` único, `description` e timestamps.
 - `users` (M-006): `id` UUID, `email` único, `password_hash`, `full_name`, `is_active`, `role_id` (FK), `last_login_at` e timestamps.
 - `user_sessions` (M-006): `id` UUID, `user_id` (FK), `token_hash` único, `expires_at`, `last_seen_at`, `revoked_at` e `created_at`.

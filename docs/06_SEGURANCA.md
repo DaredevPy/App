@@ -69,7 +69,7 @@ Segurança vem logo depois de funcionamento na ordem de prioridade do projeto. T
 
 ## 10. Auditoria
 
-- Registrar operações importantes: login administrativo, alteração de produto, preço, estoque, cupom, status de pedido e eventos de pagamento. Eventos de autenticação implementados na M-010; criação, atualização e desativação de categorias na M-011; os demais entram com suas respectivas rotas.
+- Registrar operações importantes: login administrativo, alteração de produto, preço, estoque, cupom, status de pedido e eventos de pagamento. Eventos de autenticação implementados na M-010; categorias na M-011; produtos e variações na M-012/M-013; inicialização de estoque na M-015; os demais entram com suas respectivas rotas.
 - Registros com data, autor e ação.
 
 ## 11. Backups e recuperação
@@ -84,7 +84,7 @@ Segurança vem logo depois de funcionamento na ordem de prioridade do projeto. T
 - [x] Entradas validadas por schema.
 - [x] Nenhum segredo no código ou no Git.
 - [x] Nenhum dado sensível em logs.
-- [ ] Valores comerciais recalculados no backend (sem operações comerciais ainda).
+- [x] Valores comerciais recalculados no backend na validação do carrinho (M-018).
 - [ ] Operações repetíveis são idempotentes (sem operações repetíveis ainda).
 - [x] Testes de autorização cobrem acesso negado (M-008).
 - [x] Logout revoga a sessão e remove cookies (M-009).
@@ -92,3 +92,10 @@ Segurança vem logo depois de funcionamento na ordem de prioridade do projeto. T
 - [x] Auditoria de login, logout, falhas, bloqueio, negação e expiração (M-010).
 - [x] Eventos auditados sem senha nem token, com data, autor, IP e user-agent (M-010).
 - [x] Alterações de categoria auditadas com autor e data (M-011).
+- [x] Alterações de produto auditadas com autor e data (M-012).
+- [x] Alterações de variação auditadas com autor e data (M-013).
+- [x] Inicialização de estoque auditada com autor e data (M-015).
+- [x] Movimentações manuais e baixa automática auditadas (M-016).
+- [x] Preço e disponibilidade do carrinho recalculados no backend (M-018).
+- [x] Desconto de cupom calculado no backend, sem aceitar valor do navegador (M-021).
+- [x] Criação e atualização de cupom auditadas (M-021).

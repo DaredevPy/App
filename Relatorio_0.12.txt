@@ -1,0 +1,87 @@
+RELATORIO 0.12
+=====================================================
+Missão: M-012 - Produtos
+Fase: 3 - Catálogo
+Início: 2026-11-26
+Conclusão: 2026-11-26
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisão humana ainda não realizada)
+Status final: CONCLUÍDA COM RESSALVAS
+
+1. OBJETIVO
+   Entregar o cadastro administrativo de produtos com categoria, status e arquivamento lógico.
+
+2. O QUE FOI ENTREGUE
+   - Tabela products com id UUID, category_id (FK), name, description, status e timestamps.
+   - ProductRepository com listagem filtrável por categoria e status, busca por id e inclusão.
+   - ProductService com validação de categoria, status permitidos, limpeza de campos e arquivamento.
+   - Endpoints GET/POST/PATCH/DELETE em /api/v1/admin/products com sessão, papel e CSRF.
+   - Eventos PRODUCT_CREATED, PRODUCT_UPDATED e PRODUCT_ARCHIVED sem dados sensíveis.
+   - Migration 0006_products e contratos registrados em docs/07_API.md.
+
+3. O QUE FICOU DE FORA
+   - Variações, preços e imagens: M-013 e decisão D-03.
+   - Catálogo público: M-014.
+   - store_id em products: subitem pendente da D-12.
+   - PostgreSQL real e novos commits: sem servidor e sem autorização explícita.
+
+4. ARQUIVOS CRIADOS OU ALTERADOS
+   - backend/app/models/product.py: nova entidade Product.
+   - backend/app/models/__init__.py: exportação de Product.
+   - backend/app/repositories/products.py: novo repositório.
+   - backend/app/schemas/product.py: schemas de produto.
+   - backend/app/services/products.py: regras de negócio.
+   - backend/app/api/v1/endpoints/products.py: endpoints administrativos.
+   - backend/app/api/v1/router.py: inclusão do roteador.
+   - backend/app/db/migrations/versions/0006_products.py: nova migration.
+   - backend/tests/integration/test_product_model.py: 3 testes.
+   - backend/tests/api/test_admin_products.py: 8 testes.
+   - docs/05_MODELO_DE_DADOS.md, docs/06_SEGURANCA.md e docs/07_API.md: documentação atualizada.
+   - STATUS_DO_PROJETO.md e Relatorio_0.12.txt: atualizados.
+
+5. DECISÕES
+   Tomadas: nenhuma nova.
+   Surgidas (pendentes): nenhuma nova; D-03, D-05, D-06, D-11 e store_id da D-12 seguem pendentes.
+
+6. TESTES
+   Comando executado: cd backend && python -m pytest -q
+   Resultado: 59 passaram, 0 falharam (1 aviso de depreciação do Starlette sobre httpx).
+   Comando executado: alembic upgrade head; alembic current; alembic check; alembic downgrade base
+   Resultado: current mostrou 0006 (head); check reportou "No new upgrade operations detected."; downgrade voltou para base.
+   Não executado: PostgreSQL real, frontend e revisão de segurança humana.
+
+7. CRITÉRIOS DE ACEITAÇÃO
+   - [x] CRUD administrativo de produtos.
+   - [x] Categoria obrigatória e validada no backend.
+   - [x] Status ativo/inativo/arquivado validado no backend.
+   - [x] Arquivamento lógico sem exclusão física.
+   - [x] Sessão, papel e CSRF verificados.
+   - [x] Auditoria das alterações.
+   - [x] Migration consistente com os modelos.
+   - [x] Suíte backend passando.
+   - [ ] Revisão humana (pendente).
+   - [ ] PostgreSQL real (ambiente sem servidor).
+
+8. PROBLEMAS, RISCOS E DÍVIDAS TÉCNICAS
+   - Produtos ainda não têm variações, preço, peso ou imagens; o catálogo público ainda não pode exibir preços.
+   - Não há restrição de unicidade de nome de produto; duas categorias distintas podem ter produtos com o mesmo nome, o que é aceitável nesta fase.
+   - A listagem não é paginada; o volume inicial é pequeno.
+   - A auditoria segue sem política de retenção.
+
+9. DIVERGÊNCIAS ENTRE DOCUMENTAÇÃO E CÓDIGO
+   - Nenhuma nova nesta missão.
+
+10. COMO VERIFICAR
+    - cd backend && python -m pytest -q
+    - alembic upgrade head && alembic check
+    - Após login: GET/POST/PATCH/DELETE em /api/v1/admin/products, com X-CSRF-Token nas escritas.
+
+11. DOCUMENTOS ATUALIZADOS
+    - docs/05_MODELO_DE_DADOS.md, docs/06_SEGURANCA.md, docs/07_API.md e STATUS_DO_PROJETO.md.
+
+12. GIT
+    Branch: master
+    Commits: nenhum nesta missão; pré-existente e6aeeaf VS_01.
+
+13. PRÓXIMA MISSÃO SUGERIDA
+    - M-013 - Variações comerciais com SKU único, preço em centavos, atributos e pesos/dimensões.

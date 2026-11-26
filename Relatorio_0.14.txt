@@ -1,0 +1,78 @@
+RELATORIO 0.14
+=====================================================
+Missão: M-014 - Catálogo público
+Fase: 3 - Catálogo
+Início: 2026-11-26
+Conclusão: 2026-11-26
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisão humana ainda não realizada)
+Status final: CONCLUÍDA COM RESSALVAS
+
+1. OBJETIVO
+   Expor categorias e produtos ao consumidor com filtros, busca, paginação e detalhe, sem imagens.
+
+2. O QUE FOI ENTREGUE
+   - GET /api/v1/store/categories retornando somente categorias ativas.
+   - GET /api/v1/store/products com filtros por categoria, busca por nome, paginação limitada e total.
+   - GET /api/v1/store/products/{id} com as variações ativas e preços vindos do banco.
+   - CatalogService com regra de ocultar produtos inativos, arquivados e sem variação ativa.
+   - Schemas públicos separados dos schemas administrativos.
+   - Contratos registrados em docs/07_API.md.
+
+3. O QUE FICOU DE FORA
+   - Fotografias e galeria: dependem de D-03.
+   - Estoque disponível por variação: M-015.
+   - Carrinho, checkout e pagamento: fases seguintes.
+   - PostgreSQL real, frontend e novos commits.
+
+4. ARQUIVOS CRIADOS OU ALTERADOS
+   - backend/app/schemas/catalog.py: schemas públicos.
+   - backend/app/services/catalog.py: consultas e regras de disponibilidade.
+   - backend/app/api/v1/endpoints/catalog.py: endpoints públicos.
+   - backend/app/api/v1/router.py: inclusão do roteador.
+   - backend/tests/api/test_public_catalog.py: 6 testes.
+   - docs/07_API.md e STATUS_DO_PROJETO.md: atualizados.
+   - Relatorio_0.14.txt: novo.
+
+5. DECISÕES
+   Tomadas: nenhuma nova.
+   Surgidas (pendentes): nenhuma nova; D-03, D-05, D-06, D-11 e store_id seguem pendentes.
+
+6. TESTES
+   Comando executado: cd backend && python -m pytest -q
+   Resultado: 74 passaram, 0 falharam (1 aviso de depreciação do Starlette sobre httpx).
+   Não executado: PostgreSQL real, navegador, testes de desempenho e revisão humana.
+
+7. CRITÉRIOS DE ACEITAÇÃO
+   - [x] Endpoints públicos sem exigência de sessão.
+   - [x] Listagem mostra apenas produtos disponíveis.
+   - [x] Filtro por categoria e busca por nome funcionando.
+   - [x] Paginação com teto de tamanho.
+   - [x] Detalhe com variações e preços do banco.
+   - [x] Erros 404 padronizados.
+   - [x] Suíte backend passando.
+   - [ ] Revisão humana (pendente).
+   - [ ] PostgreSQL real (sem servidor).
+
+8. PROBLEMAS, RISCOS E DÍVIDAS TÉCNICAS
+   - Busca usa ILIKE com curingas; aceitável para o MVP, mas sem índice de texto completo.
+   - Não há ordenação configurável pelo cliente.
+   - A listagem não inclui imagem nem disponibilidade de estoque ainda.
+   - Cada produto na lista dispara uma consulta adicional para variações (padrão N+1); o catálogo inicial é pequeno, mas isso pode ser otimizado depois.
+
+9. DIVERGÊNCIAS ENTRE DOCUMENTAÇÃO E CÓDIGO
+   - Nenhuma nova nesta missão.
+
+10. COMO VERIFICAR
+    - cd backend && python -m pytest -q
+    - Subir a API e acessar /api/v1/store/categories, /api/v1/store/products e /api/v1/store/products/{id}.
+
+11. DOCUMENTOS ATUALIZADOS
+    - docs/07_API.md e STATUS_DO_PROJETO.md.
+
+12. GIT
+    Branch: master
+    Commits: nenhum nesta missão; pré-existente e6aeeaf VS_01.
+
+13. PRÓXIMA MISSÃO SUGERIDA
+    - M-015 - Saldo de estoque por variação com movimento inicial e restrição de saldo não negativo.

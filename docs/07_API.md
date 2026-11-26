@@ -145,3 +145,79 @@ Registrar aqui, a cada missão, o contrato de cada endpoint criado: método, rot
 - `CategoryResponse`: `id`, `name`, `slug`, `description`, `is_active`, `created_at`, `updated_at`.
 - Erros: 401 `UNAUTHENTICATED` ou `SESSION_EXPIRED`; 403 `FORBIDDEN` ou `CSRF_INVALID`; 404 `CATEGORY_NOT_FOUND`; 409 `CATEGORY_SLUG_EXISTS`; 422 validação de schema.
 - Auditoria: `CATEGORY_CREATED`, `CATEGORY_UPDATED` e `CATEGORY_DEACTIVATED`, sem senha ou token.
+
+### /api/v1/admin/products (M-012)
+
+- Permissão: sessão ativa com papel `admin` ou `manager`; escrita exige `X-CSRF-Token`.
+- `GET /api/v1/admin/products`: filtros `category_id`, `status` e `include_archived` (padrão `false`); saída 200 `{"items": [ProductResponse]}`.
+- `GET /api/v1/admin/products/{id}`: saída 200 `ProductResponse`; 404 `PRODUCT_NOT_FOUND`.
+- `POST /api/v1/admin/products`: entrada `name`, `description` opcional e `category_id`; status inicial `ativo`; saída 201 `ProductResponse`; 404 `CATEGORY_NOT_FOUND`.
+- `PATCH /api/v1/admin/products/{id}`: ao menos um de `name`, `description`, `category_id` e `status` (`ativo`, `inativo`, `arquivado`); `description: null` limpa o valor; saída 200.
+- `DELETE /api/v1/admin/products/{id}`: arquivamento lógico (`status = arquivado`); saída 200 `ProductResponse`.
+- `ProductResponse`: `id`, `category_id`, `name`, `description`, `status`, `created_at`, `updated_at`.
+- Erros: 401 `UNAUTHENTICATED` ou `SESSION_EXPIRED`; 403 `FORBIDDEN` ou `CSRF_INVALID`; 404 `CATEGORY_NOT_FOUND` ou `PRODUCT_NOT_FOUND`; 422 validação de schema; 500 sem detalhes sensíveis.
+- Auditoria: `PRODUCT_CREATED`, `PRODUCT_UPDATED` e `PRODUCT_ARCHIVED`, sem senha ou token.
+
+### Variações administrativas (M-013)
+
+- Permissão: sessão ativa com papel `admin` ou `manager`; escrita exige `X-CSRF-Token`.
+- `GET /api/v1/admin/products/{product_id}/variants`: lista variações ativas; `include_inactive=true` inclui inativas; saída 200 `{"items": [VariantResponse]}`.
+- `POST /api/v1/admin/products/{product_id}/variants`: entrada `sku`, `price_cents` (inteiro >= 0), `color`, `size`, `weight_grams`, `width_mm`, `height_mm` e `depth_mm`; SKU é normalizado em maiúsculas; saída 201; 409 `SKU_EXISTS`.
+- `GET /api/v1/admin/variants/{id}`: saída 200; 404 `VARIANT_NOT_FOUND`.
+- `PATCH /api/v1/admin/variants/{id}`: ao menos um campo editável; saída 200; 422 para campo inválido.
+- `DELETE /api/v1/admin/variants/{id}`: desativação lógica; saída 200 com `is_active: false`.
+- `VariantResponse`: `id`, `product_id`, `sku`, `color`, `size`, `price_cents`, `weight_grams`, `width_mm`, `height_mm`, `depth_mm`, `is_active`, `created_at`, `updated_at`.
+- Erros: 401, 403 `FORBIDDEN` ou `CSRF_INVALID`, 404 `PRODUCT_NOT_FOUND` ou `VARIANT_NOT_FOUND`, 409 `SKU_EXISTS`, 422 validação de schema.
+- Auditoria: `VARIANT_CREATED`, `VARIANT_UPDATED` e `VARIANT_DEACTIVATED`, sem segredo.
+
+### Catálogo público (M-014)
+
+- Permissão: pública; nenhuma sessão exigida.
+- `GET /api/v1/store/categories`: saída 200 `{"items": [PublicCategoryResponse]}`; apenas categorias ativas.
+- `GET /api/v1/store/products`: filtros `category_id`, `search` (até 100 caracteres), `page` (padrão 1) e `page_size` (padrão 12, máximo 50); saída 200 `{"items": [PublicProductResponse], "total": N, "page": N, "page_size": N}`.
+- `GET /api/v1/store/products/{id}`: saída 200 `PublicProductResponse`; 404 `PRODUCT_NOT_FOUND` para produto inexistente/inativo/arquivado; 404 `PRODUCT_UNAVAILABLE` sem variação ativa.
+- `PublicProductResponse`: `id`, `category_id`, `name`, `description` e `variants` (`id`, `sku`, `color`, `size`, `price_cents`).
+- Regra: listagem mostra somente produtos ativos com pelo menos uma variação ativa. Preços vêm do banco, nunca do navegador.
+- Imagens ainda não são retornadas (dependem de D-03).
+
+### Estoque administrativo (M-015)
+
+- Permissão: `admin`; CSRF exigido em `POST`.
+- `GET /api/v1/admin/inventory`: saída 200 `{"items": [InventoryResponse]}`.
+- `POST /api/v1/admin/inventory`: corpo `{variant_id, quantity >= 0, low_stock_threshold >= 0}`; saída 201 `InventoryResponse`; 404 `VARIANT_NOT_FOUND`; 409 `INVENTORY_EXISTS` se a variação já tiver saldo; 422 para quantidade negativa.
+- `GET /api/v1/admin/inventory/{id}/movements`: saída 200 `{"items": [MovementResponse]}` com o histórico do saldo; inclui `entrada_inicial` quando criado.
+- Toda inicialização gera `inventory_movements` e auditoria `INVENTORY_INITIALIZED` sem segredo.
+
+### Movimentações administrativas (M-016)
+
+- `POST /api/v1/admin/inventory/{id}/movements`: corpo `{movement_type: "entrada" | "saida" | "perda", quantity > 0, notes opcional}`; saída 200 `InventoryResponse`.
+- `entrada` aumenta o saldo; `saida` e `perda` reduzem; saldo negativo é rejeitado com 409 `INSUFFICIENT_STOCK`.
+- Toda movimentação manual gera `inventory_movements` e auditoria `INVENTORY_MOVEMENT_RECORDED`.
+- `InventoryService.debit(variant_id, quantity)` é a baixa atômica usada pelo backend: atualização condicional `quantity >= quantidade`, 409 `INSUFFICIENT_STOCK` se a última unidade já foi consumida, e movimento `saida` com auditoria `INVENTORY_DEBITED`.
+- Reservas e expiração continuam dependendo de D-05 e não foram implementadas.
+
+### Alerta de estoque baixo (M-017)
+
+- `GET /api/v1/admin/inventory/alerts/low-stock`: saída 200 `{"items": [LowStockItemResponse], "total": N}`.
+- Critério: `quantity <= low_stock_threshold`, restrito a produtos com status `ativo` e variações `is_active=true`.
+- Cada item traz `inventory_id`, `variant_id`, `sku`, `product_name`, `quantity` e `low_stock_threshold`.
+- A rota exige sessão administrativa; nenhuma decisão pendente foi aplicada.
+
+### Carrinho público (M-018)
+
+- `POST /api/v1/store/cart/validate`: corpo `{"items": [{"variant_id": UUID, "quantity": 1..99}]}` com 1 a 50 itens; sem sessão e sem CSRF.
+- Quantidades repetidas para a mesma variação são somadas antes da validação.
+- Preço unitário, SKU, nome do produto e disponibilidade são buscados no banco; campos de preço enviados pelo navegador são ignorados.
+- Saída 200 com `items` (`variant_id`, `sku`, `product_name`, `unit_price_cents`, `quantity`, `line_total_cents`) e `subtotal_cents`.
+- Saída 409 `CART_UNAVAILABLE` com `details.items[].code` em `VARIANT_NOT_FOUND`, `VARIANT_UNAVAILABLE` ou `INSUFFICIENT_STOCK`.
+- A rota não reserva nem debita estoque; reserva depende de D-05.
+- M-021 acrescenta `coupon_code` opcional ao corpo e `discount_cents`, `total_cents` e `coupon_code` à resposta. Código é normalizado em maiúsculas; desconto é calculado no backend.
+
+### Cupons administrativos (M-021)
+
+- Permissão: `admin`; CSRF exigido em `POST` e `PATCH`.
+- `GET /api/v1/admin/coupons`: lista `CouponResponse`.
+- `POST /api/v1/admin/coupons`: cria cupom com `code`, `discount_type`, `percent_basis_points` ou `discount_cents`, limites opcionais e validade; 409 `COUPON_EXISTS` para código repetido; 422 `INVALID_COUPON` para configuração inválida.
+- `PATCH /api/v1/admin/coupons/{id}`: atualiza descrição, `is_active`, `usage_limit`, `expires_at` e `max_discount_cents`; desativação é lógica.
+- Regras de aplicação: cupom ativo, não expirado, com usos disponíveis e `subtotal >= min_subtotal_cents`; erros `COUPON_NOT_FOUND`, `COUPON_INACTIVE`, `COUPON_EXPIRED`, `COUPON_EXHAUSTED` e `COUPON_MIN_SUBTOTAL`.
+- Percentual usa `basis_points` inteiros (1500 = 15%) com arredondamento para centavos e teto opcional; valor fixo nunca excede o subtotal.

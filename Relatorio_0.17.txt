@@ -1,0 +1,75 @@
+RELATORIO 0.17
+=====================================================
+Missão: M-017 - Alerta de estoque baixo
+Fase: 4 - Estoque
+Início: 2026-11-26
+Conclusão: 2026-11-26
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisão humana ainda não realizada)
+Status final: CONCLUÍDA COM RESSALVAS
+
+1. OBJETIVO
+   Permitir que o administrador identifique variações comercializáveis com saldo no limite ou abaixo dele.
+
+2. O QUE FOI ENTREGUE
+   - GET /api/v1/admin/inventory/alerts/low-stock com sessão administrativa.
+   - Critério `quantity <= low_stock_threshold`.
+   - Filtro implícito por produto ativo e variação ativa.
+   - Resposta com `inventory_id`, `variant_id`, `sku`, `product_name`, `quantity` e `low_stock_threshold`.
+   - Contratos registrados em docs/05_MODELO_DE_DADOS.md e docs/07_API.md.
+
+3. O QUE FICOU DE FORA
+   - Configuração de limite por interface e notificação por e-mail: dependem de decisões/escopo futuro.
+   - Reservas e expiração: dependem de D-05.
+   - Dashboard visual e Flutter: fases seguintes.
+   - PostgreSQL real, novos commits e revisão humana.
+
+4. ARQUIVOS CRIADOS OU ALTERADOS
+   - backend/app/repositories/inventory.py: consulta `list_low_stock`.
+   - backend/app/services/inventory.py: `list_low_stock`.
+   - backend/app/schemas/inventory.py: `LowStockItemResponse` e `LowStockResponse`.
+   - backend/app/api/v1/endpoints/inventory.py: nova rota.
+   - backend/tests/api/test_admin_inventory.py: 2 testes.
+   - docs/05_MODELO_DE_DADOS.md, docs/07_API.md e STATUS_DO_PROJETO.md.
+   - Relatorio_0.17.txt: novo.
+
+5. DECISÕES
+   Tomadas: nenhuma nova.
+   Aplicadas: D-02 e D-12.
+   Surgidas (pendentes): nenhuma nova; D-05 segue pendente para reservas.
+
+6. TESTES
+   Comando executado: cd backend && python -m pytest -q
+   Resultado: 92 passaram, 0 falharam (1 aviso de depreciação do Starlette sobre httpx).
+   Migration: nenhuma nova; funcionalidade derivada das tabelas da M-015.
+   Não executado: PostgreSQL real, navegador e revisão humana.
+
+7. CRITÉRIOS DE ACEITAÇÃO
+   - [x] Rota protegida.
+   - [x] Itens com saldo igual ou abaixo do limite retornados.
+   - [x] Produtos/variações indisponíveis ocultos.
+   - [x] SKU e nome do produto incluídos.
+   - [x] Suíte backend passando.
+   - [ ] Revisão humana e PostgreSQL real (pendentes).
+
+8. PROBLEMAS, RISCOS E DÍVIDAS TÉCNICAS
+   - Alerta é uma consulta síncrona; sem agendamento ou push.
+   - Limite `0` significa que apenas saldo zero dispara alerta; é aceitável para o MVP.
+   - Sem paginação na rota de alerta; o volume inicial é pequeno.
+
+9. DIVERGÊNCIAS ENTRE DOCUMENTAÇÃO E CÓDIGO
+   - Nenhuma nova nesta missão.
+
+10. COMO VERIFICAR
+    - cd backend && python -m pytest -q
+    - Login administrativo e GET /api/v1/admin/inventory/alerts/low-stock.
+
+11. DOCUMENTOS ATUALIZADOS
+    - docs/05_MODELO_DE_DADOS.md, docs/07_API.md e STATUS_DO_PROJETO.md.
+
+12. GIT
+    Branch: master
+    Commits: nenhum nesta missão; pré-existente e6aeeaf VS_01.
+
+13. PRÓXIMA MISSÃO SUGERIDA
+    - M-018 - Validação de carrinho no backend com checagem de preço e estoque.

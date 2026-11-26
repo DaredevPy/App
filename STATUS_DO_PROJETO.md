@@ -1,14 +1,15 @@
 # Status do Projeto
 
 > Atualizado em: 26/11/2026
-> Fase atual: **2. Segurança**
+> Fase atual: **4. Estoque**
 > Referência do estado real: Git e código. Se este arquivo divergir do repositório, o repositório vence. Corrija este arquivo.
 
 Legenda: `[x]` pronto · `[~]` em andamento ou aguardando revisão · `[ ]` não iniciado
 
 ## Resumo
 
-Fase 1 concluída. Fase 2 concluída com autenticação, sessões, proteção administrativa e auditoria. Fase 3 iniciada: M-011 entregou categorias com CRUD administrativo, slug gerado no backend e auditoria. Suíte backend com 48 testes passando. Ainda sem revisão humana, sem novos commits (existe o commit pré-existente `e6aeeaf VS_01`) e sem PostgreSQL real neste ambiente.
+Fase 1 concluída. Fase 2 concluída com autenticação, sessões, proteção administrativa e auditoria. Bloco de 10 missões adicionais concluído: M-012 a M-021 entregaram catálogo, estoque, carrinho e cupons no backend/frontend. Suítes com 107 testes backend e 7 testes frontend passando.
+ Ainda sem revisão humana, sem novos commits (existe o commit pré-existente `e6aeeaf VS_01`) e sem PostgreSQL real neste ambiente.
 
 ## Fase 1. Fundação
 
@@ -35,26 +36,29 @@ Fase 1 concluída. Fase 2 concluída com autenticação, sessões, proteção ad
 ## Fase 3. Catálogo
 
 - [x] Categorias (M-011, migration `0005_categories`)
-- [ ] Produtos
-- [ ] Variações
+- [x] Produtos (M-012, migration `0006_products`)
+- [x] Variações (M-013, migration `0007_product_variants`)
 - [ ] Imagens (depende de D-03)
-- [ ] Ativação e arquivamento
-- [ ] Contratos registrados em `docs/07_API.md`
+- [x] Ativação e arquivamento
+- [x] Catálogo público com filtros e detalhe (M-014, sem imagens)
+- [x] Contratos registrados em `docs/07_API.md`
 
 ## Fase 4. Estoque
 
 - [ ] Decisão D-05 (reserva e expiração)
-- [ ] Saldo por variação
-- [ ] Movimentações
+- [x] Saldo por variação e inicialização com movimento (M-015, migration `0008_inventory_tables`)
+- [x] Movimentações manuais e débito atômico (M-016, sem reserva)
+- [x] Alerta de estoque baixo (M-017)
 - [ ] Reservas com prazo
 - [ ] Expiração segura
 - [ ] Testes de concorrência (última unidade)
 
 ## Fase 5. Loja
 
-- [ ] Catálogo público com pesquisa e filtros
-- [ ] Detalhe do produto
-- [ ] Carrinho
+- [x] Catálogo público com pesquisa e filtros (M-014)
+- [x] Detalhe do produto no backend (M-014) e no Flutter Web (M-019)
+- [x] Validação de carrinho no backend (M-018; sem reserva)
+- [x] Carrinho no Flutter Web com validação no backend (M-020, sem reserva)
 - [ ] Checkout como visitante
 - [ ] Identidade visual definida (`docs/DESIGN.md`)
 
@@ -64,7 +68,7 @@ Fase 1 concluída. Fase 2 concluída com autenticação, sessões, proteção ad
 - [ ] Decisão D-11 (status do pedido)
 - [ ] Mercado Pago em ambiente de testes
 - [ ] Webhook validado e idempotente
-- [ ] Cupons
+- [x] Cupons com cálculo no backend e aplicação no carrinho (M-021)
 - [ ] Frete (depende de D-04)
 - [ ] Decisão D-06 (cancelamento e reembolso)
 
@@ -89,7 +93,7 @@ D-01, D-02 e D-12 estão decididas. O subitem de `store_id` da D-12 segue penden
 
 ## Próxima missão sugerida
 
-1. Fase 3 (Catálogo) - M-012 - Produtos (CRUD, ativação e arquivamento, sem imagens nem variações), aguardando aprovação do Product Owner.
+1. Revisão do Product Owner sobre o bloco M-012 a M-021; próxima decisão pendente mais próxima é D-05 (reserva e expiração de estoque), antes de checkout/pedidos.
 
 ## Histórico de relatórios
 
@@ -106,3 +110,13 @@ D-01, D-02 e D-12 estão decididas. O subitem de `store_id` da D-12 segue penden
 | Relatorio_0.9.txt | M-009 - Logout, /me, expiração e limpeza de sessões | 2026-11-24 |
 | Relatorio_0.10.txt | M-010 - Auditoria e testes de segurança | 2026-11-24 |
 | Relatorio_0.11.txt | M-011 - Categorias | 2026-11-26 |
+| Relatorio_0.12.txt | M-012 - Produtos | 2026-11-26 |
+| Relatorio_0.13.txt | M-013 - Variações comerciais | 2026-11-26 |
+| Relatorio_0.14.txt | M-014 - Catálogo público | 2026-11-26 |
+| Relatorio_0.15.txt | M-015 - Saldo de estoque e movimento inicial | 2026-11-26 |
+| Relatorio_0.16.txt | M-016 - Movimentações e débito atômico | 2026-11-26 |
+| Relatorio_0.17.txt | M-017 - Alerta de estoque baixo | 2026-11-26 |
+| Relatorio_0.18.txt | M-018 - Validação de carrinho no backend | 2026-11-26 |
+| Relatorio_0.19.txt | M-019 - Catálogo no Flutter Web | 2026-11-26 |
+| Relatorio_0.20.txt | M-020 - Carrinho no Flutter Web | 2026-11-26 |
+| Relatorio_0.21.txt | M-021 - Cupons e validação no carrinho | 2026-11-26 |

@@ -1,0 +1,80 @@
+RELATORIO 0.18
+=====================================================
+Missão: M-018 - Validação de carrinho no backend
+Fase: 5 - Loja
+Início: 2026-11-26
+Conclusão: 2026-11-26
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisão humana ainda não realizada)
+Status final: CONCLUÍDA COM RESSALVAS
+
+1. OBJETIVO
+   Validar itens de carrinho no backend, recalculando preços e verificando disponibilidade antes de qualquer checkout.
+
+2. O QUE FOI ENTREGUE
+   - POST /api/v1/store/cart/validate, pública e sem CSRF.
+   - Agregação de quantidades repetidas por variação.
+   - Preço unitário, SKU e nome do produto lidos do banco; valores enviados pelo navegador ignorados.
+   - Rejeição de variação inexistente, indisponível ou com estoque insuficiente.
+   - Resposta com itens validados, totais por linha e subtotal, todos em centavos.
+   - Contratos registrados em docs/06_SEGURANCA.md e docs/07_API.md.
+
+3. O QUE FOI ENTREGUE FORA DO CÓDIGO
+   - Nenhuma decisão pendente foi aplicada.
+
+4. O QUE FICOU DE FORA
+   - Reserva de estoque e expiração: dependem de D-05.
+   - Criação de pedido, desconto, frete e pagamento: fases seguintes.
+   - Carrinho no Flutter Web: M-019/M-020.
+   - PostgreSQL real, novos commits e revisão humana.
+
+5. ARQUIVOS CRIADOS OU ALTERADOS
+   - backend/app/schemas/cart.py.
+   - backend/app/services/cart.py.
+   - backend/app/api/v1/endpoints/cart.py e api/v1/router.py.
+   - backend/tests/api/test_public_cart.py.
+   - docs/06_SEGURANCA.md, docs/07_API.md e STATUS_DO_PROJETO.md.
+   - Relatorio_0.18.txt: novo.
+
+6. DECISÕES
+   Tomadas: nenhuma nova.
+   Aplicadas: D-12 (centavos inteiros) e regra de estoque por variação.
+   Surgidas (pendentes): D-05 segue necessária para reserva; D-04 e D-11 seguem pendentes para fases comerciais.
+
+7. TESTES
+   Comando executado: cd backend && python -m pytest -q
+   Resultado: 96 passaram, 0 falharam (1 aviso de depreciação do Starlette sobre httpx).
+   Migration: nenhuma nova.
+   Não executado: PostgreSQL real, navegador e revisão humana.
+
+8. CRITÉRIOS DE ACEITAÇÃO
+   - [x] Rota pública responde sem sessão.
+   - [x] Preço enviado pelo cliente é ignorado.
+   - [x] Duplicatas são somadas.
+   - [x] Estoque insuficiente gera 409 padronizado.
+   - [x] Variação/produto indisponível gera 409 padronizado.
+   - [x] Subtotal calculado no backend em centavos.
+   - [x] Suíte backend passando.
+   - [ ] Revisão humana e PostgreSQL real (pendentes).
+
+9. PROBLEMAS, RISCOS E DÍVIDAS TÉCNICAS
+   - A validação não reserva estoque; outra compra pode consumir o saldo entre validação e confirmação (D-05).
+   - Limite de 50 itens e quantidade máxima de 99 por item são regras locais do MVP.
+   - Sem frete, cupom ou pagamento nesta missão.
+
+10. DIVERGÊNCIAS ENTRE DOCUMENTAÇÃO E CÓDIGO
+    - Corrigido during M-018: checklist de segurança agora registra o recálculo de valores no backend.
+
+11. COMO VERIFICAR
+    - cd backend && python -m pytest -q
+    - POST /api/v1/store/cart/validate com itens e quantidades; conferir preço e subtotal.
+
+12. DOCUMENTOS ATUALIZADOS
+    - docs/06_SEGURANCA.md, docs/07_API.md e STATUS_DO_PROJETO.md.
+
+13. GIT
+    Branch: master
+    Commits: nenhum nesta missão; pré-existente e6aeeaf VS_01.
+
+14. PRÓXIMA MISSÃO SUGERIDA
+    - M-019 - Catálogo e detalhe do produto no Flutter Web.

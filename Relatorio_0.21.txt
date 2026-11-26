@@ -1,0 +1,96 @@
+RELATORIO 0.21
+=====================================================
+Missão: M-021 - Cupons (CRUD e validação no carrinho)
+Fase: 6 - Comercial (início antecipado e aprovado na sequência)
+Início: 2026-11-26
+Conclusão: 2026-11-26
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisão humana ainda não realizada)
+Status final: CONCLUÍDA COM RESSALVAS
+
+1. OBJETIVO
+   Criar cupons administrativamente e aplicá-los na validação do carrinho com desconto calculado no backend.
+
+2. O QUE FOI ENTREGUE
+   - Tabela `coupons` com migration `0009_coupons`.
+   - CRUD lógico administrativo: listagem, criação e atualização/desativação.
+   - Código normalizado em maiúsculas e único.
+   - Desconto percentual com `basis_points` inteiros, teto opcional e arredondamento em centavos.
+   - Desconto fixo limitado ao subtotal.
+   - Validação de ativo, validade, usos e subtotal mínimo.
+   - `POST /store/cart/validate` com `coupon_code` opcional e resposta com desconto, total e cupom aplicado.
+   - Campo de cupom no carrinho Flutter Web com exibição de desconto e total.
+   - Auditoria `COUPON_CREATED` e `COUPON_UPDATED`.
+   - Contratos registrados em docs/05_MODELO_DE_DADOS.md, docs/06_SEGURANCA.md e docs/07_API.md.
+
+3. O QUE FICOU DE FORA
+   - Incremento de `used_count` e baixa de estoque: dependem de pedido/checkout e D-05/D-11.
+   - Cancelamento e reembolso: dependem de D-06.
+   - Frete e pagamento: fases seguintes.
+   - PostgreSQL real, navegador e novos commits.
+
+4. ARQUIVOS CRIADOS OU ALTERADOS
+   - backend/app/models/coupon.py e repositories/coupon.py.
+   - backend/app/schemas/coupon.py e services/coupon.py.
+   - backend/app/api/v1/endpoints/coupons.py e api/v1/router.py.
+   - backend/app/db/migrations/versions/0009_coupons.py.
+   - backend/app/schemas/cart.py e services/cart.py.
+   - backend/tests/integration/test_coupon_service.py, backend/tests/api/test_admin_coupons.py e backend/tests/api/test_public_cart.py.
+   - frontend/lib/core/network/api_client.dart.
+   - frontend/lib/features/cart/data/models/cart_validation.dart e presentation/pages/cart_page.dart.
+   - frontend/lib/features/products/data/repositories/catalog_repository.dart.
+   - frontend/test/widget_test.dart.
+   - docs/05_MODELO_DE_DADOS.md, docs/06_SEGURANCA.md, docs/07_API.md e STATUS_DO_PROJETO.md.
+   - Relatorio_0.21.txt: novo.
+
+5. DECISÕES
+   Tomadas: nenhuma nova.
+   Aplicadas: D-12 (valores inteiros; sem ponto flutuante) e backend como fonte da verdade.
+   Ajuste técnico: correção de divergência entre modelo e migration da tabela `coupons` (`uq_coupons_code` e índice não único), detectada por `alembic check`.
+   Surgidas (pendentes): D-05, D-06, D-11 e D-12/subitem `store_id` seguem pendentes.
+
+6. TESTES
+   Comandos executados:
+   - `cd backend && python -m pytest -q`: 107 passaram, 0 falharam (1 aviso de depreciação do Starlette sobre httpx).
+   - `alembic upgrade head; alembic current; alembic check; alembic downgrade base; alembic current`: `0009 (head)` e "No new upgrade operations detected."
+   - `cd frontend && flutter analyze`: "No issues found!".
+   - `cd frontend && flutter test`: 7 testes passaram.
+   Não executado: PostgreSQL real, navegador, concorrência e revisão humana.
+
+7. CRITÉRIOS DE ACEITAÇÃO
+   - [x] CRUD administrativo protegido e com CSRF.
+   - [x] Código único e normalizado.
+   - [x] Percentual em inteiros e sem ponto flutuante.
+   - [x] Validação de validade, usos, subtotal mínimo e estado ativo.
+   - [x] Desconto calculado no backend.
+   - [x] Carrinho mostra subtotal, desconto e total.
+   - [x] Auditoria de criação/atualização.
+   - [x] Migration aplicada e revertida sem erro.
+   - [x] Suítes backend e frontend passando.
+   - [ ] Revisão humana e PostgreSQL real (pendentes).
+
+8. PROBLEMAS, RISCOS E DÍVIDAS TÉCNICAS
+   - `used_count` não é incrementado porque ainda não existe pedido confirmado.
+   - Cupom não é reservado; jurisdição de uso acontece no checkout futuro.
+   - Não há regras de acumulabilidade com frete ou outros descontos.
+   - Carrinho frontend continua somente em memória.
+   - Testes usam SQLite; constraints e transações devem ser revalidadas em PostgreSQL.
+
+9. DIVERGÊNCIAS ENTRE DOCUMENTAÇÃO E CÓDIGO
+   - Corrigida nesta missão: modelo e migration da tabela `coupons` alinhados após `alembic check`.
+
+10. COMO VERIFICAR
+    - cd backend && python -m pytest -q
+    - alembic upgrade head && alembic check
+    - Login administrativo, POST /api/v1/admin/coupons com CSRF e POST /api/v1/store/cart/validate com `coupon_code`.
+    - cd frontend && flutter analyze && flutter test
+
+11. DOCUMENTOS ATUALIZADOS
+    - docs/05_MODELO_DE_DADOS.md, docs/06_SEGURANCA.md, docs/07_API.md e STATUS_DO_PROJETO.md.
+
+12. GIT
+    Branch: master
+    Commits: nenhum nesta missão; pré-existente e6aeeaf VS_01.
+
+13. PRÓXIMO PASSO SUGERIDO
+    - Revisão do Product Owner sobre o bloco M-012 a M-021. Para seguir a Fase 6 com pedidos, é necessário decidir D-05 (reserva/expiração) e D-11 (transições de status).
