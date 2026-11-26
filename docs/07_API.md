@@ -133,3 +133,15 @@ Registrar aqui, a cada missão, o contrato de cada endpoint criado: método, rot
 
 - A cada login bem-sucedido, sessões expiradas ou revogadas antes da janela de bloqueio de login são removidas.
 - Não há job agendado; a limpeza ocorre durante o login.
+
+### /api/v1/admin/categories (M-011)
+
+- Permissão: sessão ativa com papel `admin` ou `manager`; escrita exige `X-CSRF-Token`.
+- `GET /api/v1/admin/categories`: query `include_inactive` (padrão `false`); saída 200 `{"items": [CategoryResponse]}`.
+- `GET /api/v1/admin/categories/{id}`: saída 200 `CategoryResponse`; 404 `CATEGORY_NOT_FOUND`.
+- `POST /api/v1/admin/categories`: entrada `{"name": "...", "description": null}`; slug gerado no backend pela normalização do nome; saída 201 `CategoryResponse`; 409 `CATEGORY_SLUG_EXISTS`.
+- `PATCH /api/v1/admin/categories/{id}`: entrada com ao menos um de `name` e `description`; `description: null` limpa o valor; saída 200 `CategoryResponse`.
+- `DELETE /api/v1/admin/categories/{id}`: desativação lógica; saída 200 `CategoryResponse` com `is_active: false`; sem exclusão física.
+- `CategoryResponse`: `id`, `name`, `slug`, `description`, `is_active`, `created_at`, `updated_at`.
+- Erros: 401 `UNAUTHENTICATED` ou `SESSION_EXPIRED`; 403 `FORBIDDEN` ou `CSRF_INVALID`; 404 `CATEGORY_NOT_FOUND`; 409 `CATEGORY_SLUG_EXISTS`; 422 validação de schema.
+- Auditoria: `CATEGORY_CREATED`, `CATEGORY_UPDATED` e `CATEGORY_DEACTIVATED`, sem senha ou token.

@@ -1,0 +1,92 @@
+RELATORIO 0.11
+=====================================================
+Missão: M-011 - Categorias
+Fase: 3 - Catálogo
+Início: 2026-11-26
+Conclusão: 2026-11-26
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisão humana ainda não realizada)
+Status final: CONCLUÍDA COM RESSALVAS
+
+1. OBJETIVO
+   Entregar o gerenciamento administrativo de categorias com slug gerado no backend, desativação lógica e auditoria.
+
+2. O QUE FOI ENTREGUE
+   - Tabela categories com id UUID, name, slug único, description opcional, is_active e timestamps.
+   - CategoryRepository com listagem (incluindo ou não inativas), busca por id e por slug.
+   - CategoryService com normalização de nome para slug, recusa de slug duplicado, atualização parcial e desativação.
+   - Endpoints GET/POST/PATCH/DELETE em /api/v1/admin/categories, todos protegidos por sessão e papel; escrita exige CSRF.
+   - Eventos CATEGORY_CREATED, CATEGORY_UPDATED e CATEGORY_DEACTIVATED registrados sem senha, token ou dado de pagamento.
+   - Migration 0005_categories com upgrade e downgrade.
+   - Contratos registrados em docs/07_API.md e modelo atualizado em docs/05_MODELO_DE_DADOS.md.
+
+3. O QUE FICOU DE FORA
+   - Produtos, variações e imagens: missões seguintes; imagens dependem de D-03.
+   - Propagação de store_id em categories: fora do escopo, subitem da D-12 segue pendente.
+   - Frontend e catálogo público: Fase 5.
+   - PostgreSQL real: ambiente sem servidor.
+   - Commit desta missão: não solicitado explicitamente. Existe o commit pré-existente e6aeeaf VS_01.
+
+4. ARQUIVOS CRIADOS OU ALTERADOS
+   - backend/app/models/category.py: nova entidade Category.
+   - backend/app/models/__init__.py: exportação de Category.
+   - backend/app/repositories/categories.py: novo repositório.
+   - backend/app/schemas/category.py: schemas de criação, atualização e resposta.
+   - backend/app/services/categories.py: regras de slug, unicidade e desativação.
+   - backend/app/api/v1/endpoints/categories.py: endpoints administrativos.
+   - backend/app/api/v1/router.py: inclusão do roteador de categorias.
+   - backend/app/db/migrations/versions/0005_categories.py: nova migration.
+   - backend/tests/integration/test_category_model.py: 3 testes de integração.
+   - backend/tests/api/test_admin_categories.py: 9 testes de API.
+   - docs/05_MODELO_DE_DADOS.md, docs/06_SEGURANCA.md, docs/07_API.md: documentação atualizada.
+   - STATUS_DO_PROJETO.md: Fase 3 iniciada e histórico de relatórios atualizado.
+   - Relatorio_0.11.txt: novo.
+
+5. DECISÕES
+   Tomadas: nenhuma nova nesta missão.
+   Surgidas (pendentes): nenhuma nova; seguem pendentes D-03 a D-11 e o subitem store_id da D-12.
+
+6. TESTES
+   Comando executado: cd backend && python -m pytest -q
+   Resultado: 48 passaram, 0 falharam (1 aviso de depreciação do Starlette sobre httpx no TestClient).
+   Comando executado: SECRET_KEY=... DATABASE_URL=sqlite:///./alembic_check.db alembic upgrade head; alembic current; alembic check; alembic downgrade base
+   Resultado: current mostrou 0005 (head) após o upgrade; check reportou "No new upgrade operations detected."; downgrade voltou para base.
+   Não executado: migration e testes em PostgreSQL real (sem servidor neste ambiente), fluxo em navegador e revisão de segurança humana.
+
+7. CRITÉRIOS DE ACEITAÇÃO
+   - [x] CRUD administrativo de categorias disponível no backend.
+   - [x] Slug único gerado no backend a partir do nome, com conflito 409.
+   - [x] Desativação lógica sem exclusão física.
+   - [x] Sessão, papel e CSRF verificados no backend em todas as operações.
+   - [x] Auditoria das alterações sem dados sensíveis.
+   - [x] Migration versionada e consistente com os modelos.
+   - [x] Testes novos cobrindo integridade, autorização, CSRF, conflito e erros.
+   - [x] Suíte backend completa passando.
+   - [ ] Revisão humana (pendente).
+   - [ ] PostgreSQL real (ressalva de ambiente).
+
+8. PROBLEMAS, RISCOS E DÍVIDAS TÉCNICAS
+   - Slug é gerado por normalização ASCII simples; nomes com caracteres não latinos podem cair no fallback "categoria".
+   - A listagem não é paginada; o volume de categorias é pequeno no MVP, mas isso pode ser revisto no catálogo público.
+   - Categorias não possuem vínculo com produtos nem store_id; ambos ficam para missões/decisões futuras.
+   - A tabela de auditoria continua sem política de retenção (pendente desde M-010).
+
+9. DIVERGÊNCIAS ENTRE DOCUMENTAÇÃO E CÓDIGO
+   - Os relatórios 0.1 a 0.10 afirmam que não havia commits, mas o Git contém o commit e6aeeaf (VS_01) com todo o estado até a M-010. Relatórios antigos não foram reescritos; a divergência fica registrada aqui.
+   - Nenhuma outra divergência observada nesta missão.
+
+10. COMO VERIFICAR
+    - cd backend
+    - python -m pytest -q
+    - Definir SECRET_KEY e DATABASE_URL, depois: alembic upgrade head && alembic check
+    - Após login administrativo: GET/POST/PATCH/DELETE em /api/v1/admin/categories; POST/PATCH/DELETE exigem X-CSRF-Token.
+
+11. DOCUMENTOS ATUALIZADOS
+    - docs/05_MODELO_DE_DADOS.md, docs/06_SEGURANCA.md, docs/07_API.md e STATUS_DO_PROJETO.md.
+
+12. GIT
+    Branch: master
+    Commits: nenhum nesta missão (commit não solicitado explicitamente); pré-existente e6aeeaf VS_01.
+
+13. PRÓXIMA MISSÃO SUGERIDA
+    - M-012 - Produtos: CRUD administrativo com ativação e arquivamento, sem imagens nem variações.

@@ -69,7 +69,7 @@ Segurança vem logo depois de funcionamento na ordem de prioridade do projeto. T
 
 ## 10. Auditoria
 
-- Registrar operações importantes: login administrativo, alteração de produto, preço, estoque, cupom, status de pedido e eventos de pagamento. Eventos de autenticação implementados na M-010; os demais entram com suas respectivas rotas.
+- Registrar operações importantes: login administrativo, alteração de produto, preço, estoque, cupom, status de pedido e eventos de pagamento. Eventos de autenticação implementados na M-010; criação, atualização e desativação de categorias na M-011; os demais entram com suas respectivas rotas.
 - Registros com data, autor e ação.
 
 ## 11. Backups e recuperação
@@ -91,3 +91,4 @@ Segurança vem logo depois de funcionamento na ordem de prioridade do projeto. T
 - [x] Expiração por inatividade e por TTL com testes (M-009).
 - [x] Auditoria de login, logout, falhas, bloqueio, negação e expiração (M-010).
 - [x] Eventos auditados sem senha nem token, com data, autor, IP e user-agent (M-010).
+- [x] Alterações de categoria auditadas com autor e data (M-011).

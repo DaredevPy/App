@@ -52,6 +52,7 @@ CUPONS -------> PEDIDOS
 
 ### 4.1. Produtos e variações
 
+- Uma categoria tem nome, slug único gerado no backend e pode ser desativada sem apagar histórico.
 - Uma variação é a combinação comercializável (ex.: camiseta preta P).
 - Cada variação tem identificador próprio e controle individual de estoque.
 
@@ -106,6 +107,7 @@ CUPONS -------> PEDIDOS
 ## 8. Tabelas implementadas
 
 - `stores` (M-004, migration `0001_initial_schema`): `id` UUID, `name`, `subdomain` único, `created_at` e `updated_at`. A resolução do subdomínio será feita no backend.
+- `categories` (M-011, migration `0005_categories`): `id` UUID, `name`, `slug` único gerado no backend, `description` opcional, `is_active` e timestamps. Desativação é lógica; não há exclusão física.
 - `roles` (M-006, migration `0002_security_tables`): `id` UUID, `name` único, `description` e timestamps.
 - `users` (M-006): `id` UUID, `email` único, `password_hash`, `full_name`, `is_active`, `role_id` (FK), `last_login_at` e timestamps.
 - `user_sessions` (M-006): `id` UUID, `user_id` (FK), `token_hash` único, `expires_at`, `last_seen_at`, `revoked_at` e `created_at`.

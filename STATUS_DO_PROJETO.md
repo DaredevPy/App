@@ -1,6 +1,6 @@
 # Status do Projeto
 
-> Atualizado em: 24/11/2026
+> Atualizado em: 26/11/2026
 > Fase atual: **2. Segurança**
 > Referência do estado real: Git e código. Se este arquivo divergir do repositório, o repositório vence. Corrija este arquivo.
 
@@ -8,7 +8,7 @@ Legenda: `[x]` pronto · `[~]` em andamento ou aguardando revisão · `[ ]` não
 
 ## Resumo
 
-Fase 1 concluída. Na Fase 2, M-006 entregou os modelos de usuário, papéis e sessões; M-007 entregou login com Argon2id e cookie seguro; M-008 entregou proteção administrativa, CSRF e limite de tentativas. Suíte backend com 36 testes passando. Fase 2 concluída; Fase 3 depende de aprovação do Product Owner. Ainda sem revisão humana, sem commits e sem PostgreSQL real neste ambiente.
+Fase 1 concluída. Fase 2 concluída com autenticação, sessões, proteção administrativa e auditoria. Fase 3 iniciada: M-011 entregou categorias com CRUD administrativo, slug gerado no backend e auditoria. Suíte backend com 48 testes passando. Ainda sem revisão humana, sem novos commits (existe o commit pré-existente `e6aeeaf VS_01`) e sem PostgreSQL real neste ambiente.
 
 ## Fase 1. Fundação
 
@@ -34,7 +34,7 @@ Fase 1 concluída. Na Fase 2, M-006 entregou os modelos de usuário, papéis e s
 
 ## Fase 3. Catálogo
 
-- [ ] Categorias
+- [x] Categorias (M-011, migration `0005_categories`)
 - [ ] Produtos
 - [ ] Variações
 - [ ] Imagens (depende de D-03)
@@ -89,7 +89,7 @@ D-01, D-02 e D-12 estão decididas. O subitem de `store_id` da D-12 segue penden
 
 ## Próxima missão sugerida
 
-1. Fase 3 (Catálogo) - aguardando aprovação do Product Owner; sugestão de M-011 - Categorias.
+1. Fase 3 (Catálogo) - M-012 - Produtos (CRUD, ativação e arquivamento, sem imagens nem variações), aguardando aprovação do Product Owner.
 
 ## Histórico de relatórios
 
@@ -105,3 +105,4 @@ D-01, D-02 e D-12 estão decididas. O subitem de `store_id` da D-12 segue penden
 | Relatorio_0.8.txt | M-008 - Proteção administrativa, CSRF e limite de tentativas | 2026-11-24 |
 | Relatorio_0.9.txt | M-009 - Logout, /me, expiração e limpeza de sessões | 2026-11-24 |
 | Relatorio_0.10.txt | M-010 - Auditoria e testes de segurança | 2026-11-24 |
+| Relatorio_0.11.txt | M-011 - Categorias | 2026-11-26 |
