@@ -1,0 +1,105 @@
+RELATORIO 0.42
+=====================================================
+Missão: M-042 - Preparação do pacote de revisão humana
+Fase: 8 - Homologação
+Início: 2026-11-26
+Conclusão: 2026-11-26
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisão humana ainda não realizada)
+Status final: CONCLUÍDA COM RESSALVAS
+
+1. OBJETIVO
+   Organizar o estado real do código, do Git e das verificações para revisão humana, sem codar funcionalidades novas e sem tomar decisões pendentes.
+
+2. O QUE FOI ENTREGUE
+   - Pacote de revisão com o agrupamento dos commits VS_01 a VS_05 e suas missões: VS_01 (M-001 a M-010), VS_02 (M-011), VS_03 (M-012 a M-021), VS_04 (M-022 a M-031) e VS_05 (M-032 a M-041).
+   - Verificações reexecutadas: 145 testes backend passando, 9 testes frontend passando, flutter analyze sem problemas e git diff --check sem erros, com aviso de normalização LF/CRLF no STATUS_DO_PROJETO.md.
+   - Lista de divergências entre documentação e código, com caminhos e linhas para conferência.
+   - Lista de bloqueios para o "fim": revisão humana, PostgreSQL real, decisões pendentes e integrações ainda não implementadas.
+   - Estimativa registrada: cerca de 58% do checklist do STATUS_DO_PROJETO.md (30 de 52 itens prontos, 2 em andamento), 87,5% por fases (7 de 8) e 100% das 41 missões com relatório.
+   - STATUS_DO_PROJETO.md atualizado com a M-042 e o histórico do relatório.
+
+3. O QUE FICOU DE FORA
+   - Codificação de novas funcionalidades.
+   - Decisões D-03 a D-11 e o subitem store_id da D-12: nenhuma foi tomada nesta missão.
+   - Revisão humana efetiva: apenas o material foi preparado.
+   - Execução em PostgreSQL real, navegador, deploy, certificado HTTPS, backup/restauração e webhook real do Mercado Pago.
+   - Novo commit: não solicitado explicitamente.
+
+4. ARQUIVOS CRIADOS OU ALTERADOS
+   - Relatorio_0.42.txt: novo, registro desta missão.
+   - STATUS_DO_PROJETO.md: resumo, Fase 8, próxima missão sugerida e histórico de relatórios atualizados.
+
+5. DECISÕES
+   Tomadas: nenhuma.
+   Aplicadas: D-01, D-02 e D-12 já estavam registradas e não foram alteradas.
+   Surgidas (pendentes): nenhuma nova. Seguem pendentes D-03, D-04, D-05, D-06, D-07, D-08, D-09, D-10, D-11 e o subitem store_id da D-12.
+
+6. TESTES
+   Comando executado: cd backend && python -m pytest -q
+   Resultado: 145 passaram, 0 falharam, 1 aviso de depreciação do Starlette sobre httpx no TestClient (270,59 s).
+
+   Comando executado: cd frontend && flutter analyze
+   Resultado: "No issues found!".
+
+   Comando executado: cd frontend && flutter test
+   Resultado: 9 de 9 testes passaram.
+
+   Comando executado: git status --short e git status --porcelain=v1 --branch
+   Resultado: árvore limpa antes da escrita deste relatório; branch master acompanhando origin/master.
+
+   Comando executado: git diff --check
+   Resultado: nenhum erro de whitespace; aviso de que LF será substituído por CRLF no STATUS_DO_PROJETO.md na próxima vez que o Git tocar no arquivo.
+
+   Comando executado: git log --oneline -10 e git diff --stat e6aeeaf..HEAD
+   Resultado: cinco commits (VS_01 a VS_05); 133 arquivos alterados entre VS_01 e HEAD, com 10731 inserções e 44 remoções.
+
+   Não executado nesta missão: Alembic upgrade/current/check (a verificação anterior registrava 0010 head sem novas operações), PostgreSQL real, testes em navegador, deploy e revisão humana.
+
+7. CRITÉRIOS DE ACEITAÇÃO
+   - [x] Pacote de revisão organizado por commit e faixa de missões.
+   - [x] Verificações atuais executadas e registradas com resultados reais.
+   - [x] Divergências documentação x código listadas.
+   - [x] Bloqueios e decisões pendentes listados.
+   - [x] Próximo relatório sequencial criado.
+   - [x] STATUS_DO_PROJETO.md atualizado.
+   - [ ] Revisão humana (pendente).
+   - [ ] PostgreSQL real (pendente).
+
+8. PROBLEMAS, RISCOS E DÍVIDAS TÉCNICAS
+   - Os relatórios 0.1 a 0.10 afirmam que não havia commits; o histórico real contém o commit e6aeeaf (VS_01). Relatórios antigos não foram reescritos.
+   - O STATUS_DO_PROJETO.md até a M-041 afirmava "sem novos commits" e citava apenas VS_01; o histórico real contém VS_01 a VS_05. Esta divergência foi corrigida no STATUS nesta missão.
+   - docs/05_MODELO_DE_DADOS.md e docs/03_REGRAS_DE_NEGOCIO.md citam coupon_redemptions, que não foi implementada; o relatório de uso apura diretamente os pedidos.
+   - docs/07_API.md mantém rotas propostas e não implementadas, como frete, upload de imagens e configurações.
+   - AGENTS.md descreve a raiz como ecommerce/ e cita docs/00_PROCESSO_E_MISSOES.md; a raiz real é App/ e o arquivo de processo está na raiz como 00_PROCESSO_E_MISSOES.md.
+   - Testes de banco continuam em SQLite local; AGENTS.md e docs/08_TESTES.md exigem PostgreSQL real para concorrência, constraints e transações.
+   - Carrinho do Flutter permanece somente em memória; token de visitante não tem validade definida e o checkout não possui rate limiting específico.
+   - Sem revisão humana, sem deploy em homologação e sem integrações reais de pagamento, frete, armazenamento de imagens e e-mail.
+
+9. DIVERGÊNCIAS ENTRE DOCUMENTAÇÃO E CÓDIGO
+   - App/STATUS_DO_PROJETO.md:12 (antes desta missão) citava apenas VS_01; Git contém VS_01 a VS_05.
+   - Relatorio_0.1.txt a Relatorio_0.10.txt afirmam ausência de commit; commit e6aeeaf VS_01 existe e foi registrado como divergência no Relatorio_0.11.txt.
+   - App/docs/05_MODELO_DE_DADOS.md:24 lista coupon_redemptions, não implementada.
+   - App/docs/07_API.md:21 mantém mapa proposto com rotas ainda não implementadas; contratos efetivos estão a partir de App/docs/07_API.md:90.
+   - App/AGENTS.md:48 usa ecommerce/ como raiz e App/AGENTS.md:129 aponta docs/00_PROCESSO_E_MISSOES.md; caminhos reais são App/ e App/00_PROCESSO_E_MISSOES.md.
+   - App/docs/08_TESTES.md:88 registra SQLite local com TEST_DATABASE_URL para PostgreSQL; a execução real em PostgreSQL ainda não aconteceu.
+
+10. COMO VERIFICAR
+    - cd backend && python -m pytest -q
+    - cd frontend && flutter analyze && flutter test
+    - git status --short
+    - git log --oneline -10
+    - git diff --check
+    - Conferir STATUS_DO_PROJETO.md e Relatorio_0.42.txt.
+
+11. DOCUMENTOS ATUALIZADOS
+    - STATUS_DO_PROJETO.md.
+    - Relatorio_0.42.txt.
+
+12. GIT
+    Branch: master
+    Commits: nenhum novo nesta missão (commit não solicitado explicitamente); pré-existentes e6aeeaf VS_01, 67a7da8 VS_02, 64306da VS_03, e824a5d VS_04 e e1f2b71 VS_05.
+    Estado: STATUS_DO_PROJETO.md e Relatorio_0.42.txt ficam como alterações no diretório de trabalho.
+
+13. PRÓXIMA MISSÃO SUGERIDA
+    - Nenhuma missão automática: revisão humana do pacote e decisões pendentes em docs/DECISOES.md.
