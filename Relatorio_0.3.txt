@@ -1,0 +1,79 @@
+RELATORIO 0.3
+=====================================================
+Missão: M-003 - Frontend mínimo em Flutter Web com rotas da loja e do painel vazias
+Fase: 1 - Fundação
+Início: 2026-11-24
+Conclusão: 2026-11-24
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisão humana ainda não realizada)
+Status final: CONCLUÍDA COM RESSALVAS
+
+1. OBJETIVO
+   Entregar o projeto Flutter Web com as rotas iniciais da loja pública e do painel administrativo, sem funcionalidade de negócio.
+
+2. O QUE FOI ENTREGUE
+   - Projeto Flutter Web gerado com flutter create --platforms=web, incluindo web/index.html, manifesto e ícones.
+   - main.dart substituído pelo widget LojaApp, sem o contador de exemplo.
+   - Rotas nomeadas: / (loja), /admin/login (login) e /admin (painel), centralizadas em lib/app/router.dart.
+   - Páginas placeholder: StorefrontPage, AdminLoginPage e AdminPage.
+   - Navegação da loja para a página de login administrativo.
+   - Três testes de widget cobrindo as rotas e a navegação.
+   - pubspec.yaml simplificado, com cupertino_icons mantido para evitar aviso de fonte no build web.
+
+3. O QUE FICOU DE FORA
+   - Nada. Nenhuma integração com a API, formulário de login real, carrinho ou identidade visual foi implementada.
+
+4. ARQUIVOS CRIADOS OU ALTERADOS
+   - frontend/pubspec.yaml: projeto loja_estatica, SDK ^3.12.0 e dependências mínimas.
+   - frontend/lib/main.dart: ponto de entrada sem o exemplo padrão.
+   - frontend/lib/app/app.dart e lib/app/router.dart: MaterialApp e rotas nomeadas.
+   - frontend/lib/features/storefront/presentation/pages/storefront_page.dart: novo.
+   - frontend/lib/features/authentication/presentation/pages/admin_login_page.dart: novo.
+   - frontend/lib/features/dashboard/presentation/pages/admin_page.dart: novo.
+   - frontend/test/widget_test.dart: 3 testes de rotas.
+   - frontend/web/index.html: título e descrição ajustados.
+   - .gitignore: ignorar arquivos *.iml gerados pela IDE.
+
+5. DECISÕES
+   Tomadas: nenhuma nova nesta missão.
+   Surgidas (pendentes): identidade visual e pontos de quebra continuam em docs/DESIGN.md; proteção real das rotas administrativas fica no backend na Fase 2.
+
+6. TESTES
+   Comando executado: cd frontend && flutter pub get && flutter test && flutter analyze
+   Resultado: 3 testes passaram; analyze sem problemas.
+   Comando executado: flutter build web --release
+   Resultado: build concluído; aviso não bloqueante sobre fonte cupertino_icons, corrigido ao readicionar a dependência.
+   Não executado: repetição do build web após readicionar cupertino_icons; execução em navegador real; testes de integração com a API.
+
+7. CRITÉRIOS DE ACEITAÇÃO
+   - [x] Projeto Flutter Web existe e compila.
+   - [x] Rota inicial da loja renderiza.
+   - [x] Rota /admin/login existe e é acessível pela loja.
+   - [x] Rota /admin existe.
+   - [x] Testes automatizados do frontend passam.
+   - [ ] Revisão humana (pendente).
+
+8. PROBLEMAS, RISCOS E DÍVIDAS TÉCNICAS
+   - As rotas administrativas ainda não têm guarda de autenticação no frontend; a proteção real será implementada no backend e, se necessário, espelhada no frontend.
+   - Páginas são apenas placeholders, sem acesso à API.
+   - Build web demorou cerca de 110 segundos nesta máquina; não há pipeline de CI ainda.
+
+9. DIVERGÊNCIAS ENTRE DOCUMENTAÇÃO E CÓDIGO
+   - docs/DESIGN.md prevê tokens de tema em lib/app/theme/; a pasta existe, mas nenhum token foi definido porque a identidade visual ainda é decisão pendente.
+
+10. COMO VERIFICAR
+    - cd frontend
+    - flutter pub get
+    - flutter test
+    - flutter analyze
+    - flutter run -d chrome
+
+11. DOCUMENTOS ATUALIZADOS
+    - STATUS_DO_PROJETO.md: Fase 1 atualizada e histórico de relatórios.
+
+12. GIT
+    Branch: master
+    Commits: nenhum (commit não solicitado explicitamente)
+
+13. PRÓXIMA MISSÃO SUGERIDA
+    - M-004 - Conexão com PostgreSQL e primeira migration com SQLAlchemy/Alembic, usando UUID e valores em centavos.

@@ -1,0 +1,72 @@
+RELATORIO 0.5
+=====================================================
+Missão: M-005 - Testes iniciais rodando no backend e no frontend, com instruções no README
+Fase: 1 - Fundação
+Início: 2026-11-24
+Conclusão: 2026-11-24
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisão humana ainda não realizada)
+Status final: CONCLUÍDA COM RESSALVAS
+
+1. OBJETIVO
+   Garantir que as suítes iniciais de backend e frontend rodem de forma reproduzível e que os comandos estejam documentados no README.
+
+2. O QUE FOI ENTREGUE
+   - README.md reescrito com pré-requisitos reais, configuração de .env, comandos do backend, migrations, frontend e testes.
+   - docs/08_TESTES.md atualizado com os comandos executados e a distinção entre SQLite local e PostgreSQL real via TEST_DATABASE_URL.
+   - Suíte backend confirmada: 7 testes (saúde, configuração e banco).
+   - Suíte frontend confirmada: 3 testes de widget e rotas, com analyze limpo.
+   - Nenhum teste novo foi escrito nesta missão: os testes das missões anteriores foram executados juntos e documentados.
+
+3. O QUE FICOU DE FORA
+   - Integração contínua (CI): a definir.
+   - Testes de concorrência com PostgreSQL real: Fase 4.
+   - Testes de autenticação: Fase 2.
+
+4. ARQUIVOS CRIADOS OU ALTERADOS
+   - README.md: comandos e estado real do projeto.
+   - docs/08_TESTES.md: execução das suítes e uso de TEST_DATABASE_URL.
+
+5. DECISÕES
+   Tomadas: nenhuma nova nesta missão.
+   Surgidas (pendentes): CI ainda não definida; PostgreSQL real não disponível neste ambiente.
+
+6. TESTES
+   Comando executado: cd backend && python -m pytest -q
+   Resultado: 7 passaram, 0 falharam (1 aviso de depreciação do Starlette sobre httpx no TestClient).
+   Comando executado: cd frontend && flutter test && flutter analyze
+   Resultado: 3 testes passaram; analyze sem problemas.
+   Não executado: suíte com PostgreSQL real (sem servidor/psql/docker na máquina), CI, build web novamente após ajuste de dependência na M-003.
+
+7. CRITÉRIOS DE ACEITAÇÃO
+   - [x] Backend: comando de testes documentado e executado com sucesso.
+   - [x] Frontend: comando de testes documentado e executado com sucesso.
+   - [x] README descreve como configurar ambiente, subir API, aplicar migrations e rodar testes.
+   - [x] Documentação de testes registra PostgreSQL real como alvo e SQLite apenas como verificação local.
+   - [ ] Testes executados em PostgreSQL real (ressalva de ambiente).
+   - [ ] Revisão humana (pendente).
+
+8. PROBLEMAS, RISCOS E DÍVIDAS TÉCNICAS
+   - A suíte backend depende de SECRET_KEY e APP_ENV definidos pelo conftest; em ambiente real, o .env é obrigatório.
+   - Aviso de depreciação do TestClient com httpx continua sem impacto funcional.
+   - O banco de teste SQLite é recriado entre execuções; não cobre diferenças de travamento e concorrência do PostgreSQL.
+
+9. DIVERGÊNCIAS ENTRE DOCUMENTAÇÃO E CÓDIGO
+   - docs/08_TESTES.md e AGENTS.md exigem PostgreSQL real nos testes de banco; o README registra explicitamente que a execução local foi em SQLite e como apontar para Postgres via TEST_DATABASE_URL.
+
+10. COMO VERIFICAR
+    - cd backend && python -m pytest -q
+    - cd frontend && flutter test && flutter analyze
+    - Conferir README.md e docs/08_TESTES.md.
+
+11. DOCUMENTOS ATUALIZADOS
+    - README.md.
+    - docs/08_TESTES.md.
+    - STATUS_DO_PROJETO.md.
+
+12. GIT
+    Branch: master
+    Commits: nenhum (commit não solicitado explicitamente)
+
+13. PRÓXIMA MISSÃO SUGERIDA
+    - M-006 - Modelo de usuário, papéis e sessões no banco, com migration própria e testes.

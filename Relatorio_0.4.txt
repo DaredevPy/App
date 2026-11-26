@@ -1,0 +1,85 @@
+RELATORIO 0.4
+=====================================================
+Missão: M-004 - Conexão com PostgreSQL e primeira migration (SQLAlchemy + Alembic)
+Fase: 1 - Fundação
+Início: 2026-11-24
+Conclusão: 2026-11-24
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisão humana ainda não realizada)
+Status final: CONCLUÍDA COM RESSALVAS
+
+1. OBJETIVO
+   Estabelecer a conexão com banco relacional via SQLAlchemy e criar a primeira migration versionada com Alembic.
+
+2. O QUE FOI ENTREGUE
+   - Base declarativa SQLAlchemy 2.x com convenção de nomes para índices e restrições.
+   - Sessão de banco e dependência get_db para injeção nos endpoints.
+   - Entidade Store com id UUID, nome, subdomínio único e timestamps.
+   - Alembic configurado (alembic.ini, env.py, script.py.mako) lendo DATABASE_URL do Settings.
+   - Migration 0001_initial_schema criando a tabela stores, com downgrade correspondente.
+   - Três testes de integração de banco: conexão, persistência com UUID e unicidade de subdomínio.
+   - Suporte a TEST_DATABASE_URL nos testes, permitindo apontar para PostgreSQL quando disponível.
+
+3. O QUE FICOU DE FORA
+   - Execução contra PostgreSQL real: não há servidor nem psql/docker nesta máquina; os testes locais usaram SQLite e a conexão PostgreSQL permanece configurada por DATABASE_URL.
+   - Tabelas de catálogo, estoque, pedidos e usuários: fases seguintes.
+   - Propagação de store_id nas tabelas comerciais: decisão pendente registrada em DECISOES.md.
+   - Rota de saúde verificando banco: não implementada nesta missão.
+
+4. ARQUIVOS CRIADOS OU ALTERADOS
+   - backend/app/db/base.py: Base declarativa e convenção de nomes.
+   - backend/app/db/session.py: engine, SessionLocal e get_db.
+   - backend/app/models/store.py: entidade Store.
+   - backend/app/models/__init__.py: exportação de modelos.
+   - backend/alembic.ini: configuração do Alembic.
+   - backend/app/db/migrations/env.py: integração com Settings e metadata.
+   - backend/app/db/migrations/script.py.mako: template de revisions.
+   - backend/app/db/migrations/versions/0001_initial_schema.py: primeira migration.
+   - backend/tests/conftest.py: banco de teste configurável e fixture db_session.
+   - backend/tests/integration/test_db.py: 3 testes de integração.
+   - docs/05_MODELO_DE_DADOS.md: decisões D-02/D-12 e tabela stores registradas.
+
+5. DECISÕES
+   Tomadas: nenhuma nova; D-02 e D-12 aplicadas na prática (SQLAlchemy/Alembic, UUID e centavos como convenção futura).
+   Surgidas (pendentes): proposta de store_id nas tabelas comerciais continua em aberto; testes com PostgreSQL real exigem servidor.
+
+6. TESTES
+   Comando executado: cd backend && python -m pytest -q
+   Resultado: 7 passaram, 0 falharam (1 aviso de depreciação do Starlette sobre httpx).
+   Comando executado: SECRET_KEY=... DATABASE_URL=sqlite:///./alembic_check.db alembic upgrade head; alembic current; alembic downgrade base
+   Resultado: upgrade aplicou 0001, current mostrou 0001 (head), downgrade voltou para base.
+   Não executado: upgrade em PostgreSQL real (servidor indisponível), testes de concorrência com Postgres (fase de estoque).
+
+7. CRITÉRIOS DE ACEITAÇÃO
+   - [x] Engine e sessão criados a partir de DATABASE_URL.
+   - [x] Primeira migration versionada criada e aplicável (upgrade e downgrade verificados em SQLite).
+   - [x] Chave primária UUID e subdomínio único implementados.
+   - [x] Testes de integração de banco criados e passando.
+   - [x] Nenhum segredo no código: URL vem do ambiente.
+   - [ ] Migration executada em PostgreSQL real (ressalva: ambiente sem servidor).
+   - [ ] Revisão humana (pendente).
+
+8. PROBLEMAS, RISCOS E DÍVIDAS TÉCNICAS
+   - SQLite foi usado apenas para verificação local; diferenças de tipos e concorrência em PostgreSQL ainda não foram exercitadas.
+   - A entidade Store ainda não é usada por nenhum endpoint; a resolução de subdomínio fica para a fase da Loja.
+   - A fixture de teste recria as tabelas; com TEST_DATABASE_URL apontando para Postgres, o banco precisa ser exclusivo de teste.
+
+9. DIVERGÊNCIAS ENTRE DOCUMENTAÇÃO E CÓDIGO
+   - AGENTS.md e docs/08_TESTES.md exigem PostgreSQL real nos testes de banco; o código suporta isso via TEST_DATABASE_URL, mas a execução local ocorreu em SQLite por limitação do ambiente.
+
+10. COMO VERIFICAR
+    - cd backend
+    - python -m pytest -q
+    - Definir SECRET_KEY e DATABASE_URL, depois: alembic upgrade head
+    - Para testar em Postgres real: definir TEST_DATABASE_URL com a URL de um banco de teste e rodar pytest.
+
+11. DOCUMENTOS ATUALIZADOS
+    - docs/05_MODELO_DE_DADOS.md: decisões e tabela stores.
+    - STATUS_DO_PROJETO.md: Fase 1 atualizada e histórico de relatórios.
+
+12. GIT
+    Branch: master
+    Commits: nenhum (commit não solicitado explicitamente)
+
+13. PRÓXIMA MISSÃO SUGERIDA
+    - M-005 - Testes iniciais rodando no backend e no frontend, com instruções claras no README.md.

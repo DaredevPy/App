@@ -1,0 +1,78 @@
+RELATORIO 0.6
+=====================================================
+Missão: M-006 - Modelo de usuário e papéis
+Fase: 2 - Segurança
+Início: 2026-11-24
+Conclusão: 2026-11-24
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisão humana ainda não realizada)
+Status final: CONCLUÍDA COM RESSALVAS
+
+1. OBJETIVO
+   Criar o modelo de usuários, papéis e sessões de autenticação, com migration versionada e testes de integridade.
+
+2. O QUE FOI ENTREGUE
+   - Entidades Role, User e UserSession em app/models/user.py, com UUID, timestamps, relacionamentos e restrições de unicidade.
+   - Campo is_active, role_id com FK e last_login_at preparado para o login da M-007.
+   - Tabela user_sessions com token_hash único, expiração, último acesso e revogação.
+   - Repositório de usuários com busca por e-mail e por id.
+   - Migration 0002_security_tables criando roles, users e user_sessions, com índices e downgrade.
+   - Três testes de integração: vínculo usuário-papel, e-mail único e token de sessão único.
+
+3. O QUE FICOU DE FORA
+   - Geração de hash Argon2id e endpoint de login: M-007.
+   - Rate limiting de login: M-008.
+   - Auditoria de autenticação: M-010.
+   - Seed de usuário administrador: não implementado; o cadastro inicial precisa de decisão operacional.
+
+4. ARQUIVOS CRIADOS OU ALTERADOS
+   - backend/app/models/user.py: entidades Role, User e UserSession.
+   - backend/app/models/__init__.py: exportação dos novos modelos.
+   - backend/app/repositories/users.py: UserRepository.
+   - backend/app/db/migrations/versions/0002_security_tables.py: nova migration.
+   - backend/tests/integration/test_user_model.py: 3 testes.
+   - docs/05_MODELO_DE_DADOS.md: tabelas roles, users e user_sessions registradas.
+
+5. DECISÕES
+   Tomadas: nenhuma nova; D-01 orientou o desenho de user_sessions com token armazenado como hash.
+   Surgidas (pendentes): como criar o primeiro administrador (seed manual, comando CLI ou outro meio) não foi decidido; não foi implementado.
+
+6. TESTES
+   Comando executado: cd backend && python -m pytest -q
+   Resultado: 10 passaram, 0 falharam (1 aviso de depreciação do Starlette sobre httpx).
+   Comando executado: alembic upgrade head; alembic check; alembic downgrade base
+   Resultado: migration aplicada, check reportou "No new upgrade operations detected.", downgrade concluído.
+   Não executado: migration e testes em PostgreSQL real (servidor indisponível).
+
+7. CRITÉRIOS DE ACEITAÇÃO
+   - [x] Modelos de usuário, papel e sessão criados com UUID e timestamps.
+   - [x] E-mail e token_hash únicos, com testes cobrindo violação.
+   - [x] Relação usuário-papel testada.
+   - [x] Migration versionada com upgrade e downgrade verificados.
+   - [x] Nenhuma senha em texto puro é prevista no modelo (apenas password_hash).
+   - [ ] Seed do administrador (fora do escopo, decisão pendente).
+   - [ ] Revisão humana (pendente).
+
+8. PROBLEMAS, RISCOS E DÍVIDAS TÉCNICAS
+   - `alembic check` inicialmente apontou divergência entre os modelos (índice único implícito) e a migration (constraint única + índice comum); os modelos foram ajustados e a verificação passou. A correção está registrada nesta missão, não em relatório posterior.
+   - O hash de senha ainda não é gerado; campo password_hash apenas armazena o valor que a M-007 produzir.
+   - Chaves estrangeiras não foram exercitadas em PostgreSQL real; SQLite não aplica FK por padrão nesta configuração.
+
+9. DIVERGÊNCIAS ENTRE DOCUMENTAÇÃO E CÓDIGO
+   - docs/06_SEGURANCA.md cita `user_sessions` como parte da estratégia de sessões; agora existe no banco, mas o fluxo de login ainda será implementado na M-007.
+
+10. COMO VERIFICAR
+    - cd backend && python -m pytest -q
+    - Definir SECRET_KEY e DATABASE_URL, depois: alembic upgrade head && alembic check
+    - Conferir app/models/user.py e a migration 0002.
+
+11. DOCUMENTOS ATUALIZADOS
+    - docs/05_MODELO_DE_DADOS.md.
+    - STATUS_DO_PROJETO.md.
+
+12. GIT
+    Branch: master
+    Commits: nenhum (commit não solicitado explicitamente)
+
+13. PRÓXIMA MISSÃO SUGERIDA
+    - M-007 - Login administrativo com Argon2id e criação de sessão em cookie seguro.

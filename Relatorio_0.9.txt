@@ -1,0 +1,81 @@
+RELATORIO 0.9
+=====================================================
+Missão: M-009 - Logout, /me, expiração e limpeza de sessões
+Fase: 2 - Segurança
+Início: 2026-11-24
+Conclusão: 2026-11-24
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisão humana ainda não realizada)
+Status final: CONCLUÍDA COM RESSALVAS
+
+1. OBJETIVO
+   Completar o ciclo de sessão administrativa com logout, consulta da sessão atual, expiração testável e limpeza de registros antigos.
+
+2. O QUE FOI ENTREGUE
+   - GET /api/v1/admin/auth/me: retorna usuário, validade absoluta da sessão e timeout de inatividade.
+   - POST /api/v1/admin/auth/logout: revoga a sessão no banco e remove os cookies admin_session e csrf_token.
+   - get_current_admin passou a devolver AdminContext (usuário + sessão), evitando consulta duplicada nas rotas protegidas.
+   - Teste de SESSION_EXPIRED com relógio controlled por monkeypatch, fechando a pendência registrada no Relatorio_0.8.txt.
+   - Limpeza de sessões expiradas ou revogadas antes da janela de bloqueio de login, executada a cada login bem-sucedido.
+   - Seis testes novos de gerenciamento de sessão.
+
+3. O QUE FICOU DE FORA
+   - Auditoria dos eventos de login, logout, expiração e bloqueio: M-010.
+   - Job agendado de limpeza: não implementado; a limpeza acontece no login.
+   - Logout tolerante a sessão ausente/expirada: não implementado; o endpoint exige sessão válida e CSRF. O cookie também expira por Max-Age no navegador.
+   - Proteção da rota /admin no frontend: continua fora do escopo; não há login na interface ainda.
+
+4. ARQUIVOS CRIADOS OU ALTERADOS
+   - backend/app/api/deps.py: AdminContext e retorno da dependência com usuário e sessão.
+   - backend/app/api/v1/endpoints/auth.py: endpoints /me e /logout; remoção dos cookies no logout.
+   - backend/app/api/v1/endpoints/admin.py: adaptado ao AdminContext.
+   - backend/app/schemas/auth.py: MeResponse, SessionInfo e LogoutResponse.
+   - backend/app/repositories/sessions.py: delete_stale().
+   - backend/app/services/auth.py: limpeza de sessões no login.
+   - backend/tests/api/test_session_management.py: 6 testes novos.
+   - docs/06_SEGURANCA.md: D-01 registrada como decidida; checklist atualizado.
+   - docs/07_API.md: contratos de /me, /logout e limpeza de sessões.
+   - STATUS_DO_PROJETO.md: M-009 marcada como concluída e histórico atualizado.
+
+5. DECISÕES
+   Tomadas: nenhuma nova. D-01 continua como base da sessão em cookie seguro.
+   Surgidas (pendentes): logout sem sessão válida e job de limpeza não foram aprovados; registrados como fora do escopo.
+
+6. TESTES
+   Comando executado: cd backend && python -m pytest -q
+   Resultado: 29 passaram, 0 falharam (1 aviso de depreciação do Starlette sobre httpx).
+   Não executado: PostgreSQL real; remoção de cookie em navegador real; job de limpeza agendado (não existe).
+
+7. CRITÉRIOS DE ACEITAÇÃO
+   - [x] /me devolve usuário autenticado e dados da sessão.
+   - [x] /logout revoga a sessão e exige CSRF.
+   - [x] Cookie de sessão e cookie CSRF são removidos na resposta de logout.
+   - [x] Sessão com inatividade acima do limite retorna 401 SESSION_EXPIRED.
+   - [x] Sessão com TTL vencido retorna 401 UNAUTHENTICATED.
+   - [x] Login remove sessões antigas expiradas e revogadas.
+   - [x] Suíte backend completa passa.
+   - [ ] Revisão humana (pendente).
+
+8. PROBLEMAS, RISCOS E DÍVIDAS TÉCNICAS
+   - A limpeza depende de um login futuro; sem tráfego administrativo, sessões antigas podem permanecer no banco.
+   - /logout com sessão expirada responde 401 e não apaga cookies explicitamente; o navegador remove o cookie pelo Max-Age configurado.
+   - O teste de inatividade modifica app.api.deps.datetime; se a implementação passar a usar outro relógio, o teste precisa ser ajustado.
+   - A auditoria ainda não registra quem revogou a sessão nem o motivo da expiração; M-010 tratará.
+
+9. DIVERGÊNCIAS ENTRE DOCUMENTAÇÃO E CÓDIGO
+   - docs/06_SEGURANCA.md dizia que a estratégia de sessões estava pendente; foi corrigido para D-01 nesta missão.
+   - Nenhuma outra divergência observada.
+
+10. COMO VERIFICAR
+    - cd backend && python -m pytest -q
+    - Após login: GET /api/v1/admin/auth/me retorna 200; POST /api/v1/admin/auth/logout com X-CSRF-Token retorna 200; GET /me com o token antigo retorna 401.
+
+11. DOCUMENTOS ATUALIZADOS
+    - docs/06_SEGURANCA.md, docs/07_API.md e STATUS_DO_PROJETO.md.
+
+12. GIT
+    Branch: master
+    Commits: nenhum (commit não solicitado explicitamente)
+
+13. PRÓXIMA MISSÃO SUGERIDA
+    - M-010 - Auditoria de eventos de autenticação e testes de segurança.

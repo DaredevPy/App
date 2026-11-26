@@ -1,0 +1,74 @@
+RELATORIO 0.1
+=====================================================
+Missão: M-001 - Repositório Git, .gitignore, .env.example e estrutura de pastas
+Fase: 1 - Fundação
+Início: 2026-11-24
+Conclusão: 2026-11-24
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisão humana ainda não realizada)
+Status final: CONCLUÍDA COM RESSALVAS
+
+1. OBJETIVO
+   Criar o repositório Git e a estrutura inicial de pastas, com configuração de ambiente sem segredos.
+
+2. O QUE FOI ENTREGUE
+   - Repositório Git inicializado na raiz do projeto (pasta App, onde estão AGENTS.md e docs/).
+   - .gitignore cobrindo Python, ambiente (.env), banco local, Flutter e IDE.
+   - .env.example com todas as variáveis previstas e sem valores reais.
+   - Estrutura backend/app (api, core, db/migrations, models, schemas, repositories, services, integrations) e backend/tests (unit, integration, api).
+   - Estrutura frontend/lib (app, core, features, shared) e frontend/test.
+   - Pasta docs/missoes criada para as fichas futuras.
+
+3. O QUE FICOU DE FORA
+   - Commits: o repositório foi iniciado, mas nenhum commit foi feito porque a instrução explícita de commitar não foi dada.
+   - Código de backend e frontend: ficou para M-002 e M-003.
+   - Migration de banco: ficou para M-004.
+
+4. ARQUIVOS CRIADOS OU ALTERADOS
+   - .gitignore: novo, regras de ignoramento.
+   - .env.example: novo, variáveis de ambiente sem segredos.
+   - backend/app/** e backend/tests/**: nova estrutura com marcadores .gitkeep.
+   - frontend/lib/** e frontend/test/**: nova estrutura com marcadores .gitkeep.
+   - docs/missoes/.gitkeep: novo.
+
+5. DECISÕES
+   Tomadas: D-01 (sessão em cookie seguro), D-02 (SQLAlchemy + Alembic), D-12 (centavos inteiros e UUID), aprovadas pelo Product Owner nesta sessão e registradas em docs/DECISOES.md.
+   Surgidas (pendentes): D-12 continua com subitem em aberto sobre propagar store_id nas tabelas comerciais; registrado separadamente.
+
+6. TESTES
+   Comando executado: git status --short; git rev-parse --abbrev-ref HEAD
+   Resultado: estrutura listada como não rastreada; branch atual master; nenhum commit (git log --oneline -1 falhou por ausência de commit).
+   Não executado: suíte de testes (backend e frontend ainda não existem nesta missão).
+
+7. CRITÉRIOS DE ACEITAÇÃO
+   - [x] Repositório Git criado.
+   - [x] .gitignore presente e cobrindo .env e artefatos de Python/Flutter.
+   - [x] .env.example presente, sem valores reais de segredo.
+   - [x] Estrutura de pastas do backend criada conforme AGENTS.md.
+   - [x] Estrutura de pastas do frontend criada conforme AGENTS.md.
+   - [ ] Commit inicial (não solicitado explicitamente; registrado como ressalva).
+
+8. PROBLEMAS, RISCOS E DÍVIDAS TÉCNICAS
+   - Nenhum commit: todo o trabalho está como alterações não versionadas até decisão do Product Owner.
+   - A documentação original está em português e a raiz escolhida foi App/; o arquivo Inicio.txt na pasta superior está vazio e não foi alterado.
+   - Postgres não está disponível na máquina (psql/docker ausentes), o que será tratado na M-004 e nos testes.
+
+9. DIVERGÊNCIAS ENTRE DOCUMENTAÇÃO E CÓDIGO
+   - AGENTS.md descreve a raiz como "ecommerce/"; a raiz real é App/ e foi respeitada.
+   - docs/00_PROCESSO_E_MISSOES.md cita docs/00_PROCESSO_E_MISSOES.md no prompt, mas o arquivo está na raiz como 00_PROCESSO_E_MISSOES.md; caminho real prevaleceu.
+
+10. COMO VERIFICAR
+    - git status --short
+    - Conferir .env.example e .gitignore na raiz do projeto.
+    - Conferir as pastas backend/app e frontend/lib.
+
+11. DOCUMENTOS ATUALIZADOS
+    - docs/DECISOES.md: D-01, D-02 e D-12 movidas para Decididas; subitem de store_id mantido como pendente.
+    - STATUS_DO_PROJETO.md: fase 1 atualizada e histórico de relatórios iniciado.
+
+12. GIT
+    Branch: master
+    Commits: nenhum (commit não solicitado explicitamente)
+
+13. PRÓXIMA MISSÃO SUGERIDA
+    - M-002 - Backend mínimo em FastAPI com rota /health e configuração por ambiente; entrega a primeira parte executável do sistema.

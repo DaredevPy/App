@@ -1,0 +1,84 @@
+RELATORIO 0.2
+=====================================================
+Missão: M-002 - Backend mínimo em FastAPI com rota de saúde e configuração por ambiente
+Fase: 1 - Fundação
+Início: 2026-11-24
+Conclusão: 2026-11-24
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisão humana ainda não realizada)
+Status final: CONCLUÍDA COM RESSALVAS
+
+1. OBJETIVO
+   Entregar um backend FastAPI executável, com configuração por variáveis de ambiente e rota de saúde.
+
+2. O QUE FOI ENTREGUE
+   - Aplicação FastAPI criada em backend/app/main.py, com fábrica create_app() e instância app.
+   - GET /health e GET /api/v1/health retornando {"status": "ok", "environment": "..."}.
+   - Configuração centralizada em app/core/config.py via pydantic-settings, lendo .env e variáveis de ambiente; SECRET_KEY obrigatório (sem valor padrão em código).
+   - Logging estruturado básico em app/core/logging.py, sem registro de segredos.
+   - requirements.txt com versões fixadas e pytest.ini com pythonpath.
+   - Documentação automática em /docs e schema OpenAPI disponíveis.
+   - Testes de saúde e de leitura de configuração por ambiente.
+
+3. O QUE FICOU DE FORA
+   - Conexão com banco e migrations: M-004.
+   - Autenticação e endpoints administrativos: Fase 2.
+   - Frontend: M-003.
+   - Persistência em Postgres nos testes: depende de servidor disponível.
+
+4. ARQUIVOS CRIADOS OU ALTERADOS
+   - backend/requirements.txt: dependências fixadas.
+   - backend/pytest.ini: configuração do Pytest.
+   - backend/app/main.py: fábrica da aplicação e rotas de saúde.
+   - backend/app/core/config.py: Settings e get_settings com cache.
+   - backend/app/core/logging.py: configure_logging.
+   - backend/app/api/v1/router.py: roteador da v1.
+   - backend/app/api/v1/endpoints/health.py: endpoint de saúde.
+   - backend/app/schemas/health.py: schema de resposta.
+   - backend/tests/conftest.py: variáveis de ambiente de teste e cliente HTTP.
+   - backend/tests/api/test_health.py: 3 testes da rota de saúde e /docs.
+   - backend/tests/unit/test_config.py: 1 teste de configuração por ambiente.
+   - docs/07_API.md: contrato de GET /health registrado.
+
+5. DECISÕES
+   Tomadas: nenhuma nova nesta missão; D-01, D-02 e D-12 já registradas.
+   Surgidas (pendentes): manter SECRET_KEY obrigatório impede subir o servidor sem .env; comportamento documentado no README na M-005.
+
+6. TESTES
+   Comando executado: cd backend && python -m pytest -q
+   Resultado: 4 passaram, 0 falharam (1 aviso de depreciação do Starlette sobre httpx no TestClient).
+   Não executado: testes de integração com PostgreSQL (servidor indisponível nesta máquina), execução real do uvicorn em browser.
+
+7. CRITÉRIOS DE ACEITAÇÃO
+   - [x] Aplicação FastAPI sobe via create_app()/app.
+   - [x] GET /health responde 200 com status ok.
+   - [x] GET /api/v1/health responde 200 com status ok.
+   - [x] Configuração lida de ambiente, com teste cobrindo APP_ENV e DEBUG.
+   - [x] Nenhum segredo no código: SECRET_KEY sem valor padrão.
+   - [x] Testes novos criados e suíte passando.
+   - [ ] Revisão humana (pendente).
+
+8. PROBLEMAS, RISCOS E DÍVIDAS TÉCNICAS
+   - Aviso de depreciação do Starlette: TestClient com httpx; não afeta os testes, mas deve ser revisado quando houver httpx2.
+   - O valor de SECRET_KEY de teste vive apenas em backend/tests/conftest.py; nunca em produção.
+   - A rota /health não verifica banco; isso será avaliado na M-004.
+
+9. DIVERGÊNCIAS ENTRE DOCUMENTAÇÃO E CÓDIGO
+   - docs/07_API.md prevê prefixo /api/v1 para toda a API; /health foi mantido também na raiz porque as missões iniciais o descrevem assim. Ambos estão documentados.
+
+10. COMO VERIFICAR
+    - cd backend
+    - python -m pytest -q
+    - Definir SECRET_KEY no ambiente e rodar: python -m uvicorn app.main:app --reload
+    - Acessar http://localhost:8000/health e http://localhost:8000/docs
+
+11. DOCUMENTOS ATUALIZADOS
+    - docs/07_API.md: contrato do endpoint GET /health.
+    - STATUS_DO_PROJETO.md: Fase 1 atualizada e histórico de relatórios.
+
+12. GIT
+    Branch: master
+    Commits: nenhum (commit não solicitado explicitamente)
+
+13. PRÓXIMA MISSÃO SUGERIDA
+    - M-003 - Frontend mínimo em Flutter Web com as rotas da loja e do painel vazias; completa a fundação das duas interfaces.

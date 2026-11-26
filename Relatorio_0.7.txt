@@ -1,0 +1,86 @@
+RELATORIO 0.7
+=====================================================
+Missão: M-007 - Login administrativo com Argon2id e sessão em cookie seguro
+Fase: 2 - Segurança
+Início: 2026-11-24
+Conclusão: 2026-11-24
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisão humana ainda não realizada)
+Status final: CONCLUÍDA COM RESSALVAS
+
+1. OBJETIVO
+   Permitir login administrativo com senha armazenada em hash Argon2id e sessão mantida por cookie seguro no backend.
+
+2. O QUE FOI ENTREGUE
+   - POST /api/v1/admin/auth/login com validação de entrada por schema (EmailStr e senha obrigatória).
+   - Hash de senha com Argon2id (argon2-cffi) e verificação com tratamento de hashes inválidos.
+   - Token de sessão aleatório (32 bytes), enviado somente em cookie HttpOnly/SameSite=Lax/Secure conforme ambiente; o banco guarda apenas SHA-256 do token.
+   - Criação de UserSession com expiração configurável e atualização de last_login_at em transação.
+   - Erro único de credenciais (INVALID_CREDENTIALS) para e-mail desconhecido, senha errada e usuário inativo, evitando enumeração.
+   - Handler de erro no formato previsto em docs/07_API.md.
+   - Dois testes unitários de segurança e quatro testes de API de login.
+
+3. O QUE FICOU DE FORA
+   - Limite de tentativas e bloqueio temporário: M-008.
+   - Proteção das rotas administrativas: M-008.
+   - Logout, consulta da sessão e renovação: M-009.
+   - Registro de auditoria das autenticações: M-010.
+   - Seed do primeiro administrador: sem decisão operacional; os testes criam o usuário no banco.
+
+4. ARQUIVOS CRIADOS OU ALTERADOS
+   - backend/app/core/security.py: hash/verificação Argon2id e hash do token de sessão.
+   - backend/app/core/exceptions.py: ApiError e handler no formato de erro da API.
+   - backend/app/repositories/sessions.py: SessionRepository (create, consulta ativa, revogação e touch).
+   - backend/app/services/auth.py: AuthService.login.
+   - backend/app/schemas/auth.py: LoginRequest, UserInfo e LoginResponse.
+   - backend/app/api/v1/endpoints/auth.py: endpoint de login.
+   - backend/app/api/v1/router.py: inclusão do roteador de autenticação.
+   - backend/app/main.py: registro do handler de ApiError.
+   - backend/tests/unit/test_security.py: 2 testes de hash e token.
+   - backend/tests/api/test_auth.py: 4 testes de login.
+   - backend/tests/conftest.py: cookie inseguro apenas em teste.
+   - docs/07_API.md: contrato do login.
+
+5. DECISÕES
+   Tomadas: nenhuma nova; D-01 aplicada com cookie seguro e sessão server-side.
+   Surgidas (pendentes): seed inicial do administrador; política de envio de e-mail/recuperação depende de D-08.
+
+6. TESTES
+   Comando executado: cd backend && python -m pytest -q
+   Resultado: 16 passaram, 0 falharam (1 aviso de depreciação do Starlette sobre httpx).
+   Não executado: login em PostgreSQL real, teste de cookie Secure=true em HTTPS (em teste o cookie é inseguro por configuração), revisão de segurança humana.
+
+7. CRITÉRIOS DE ACEITAÇÃO
+   - [x] Senha nunca armazenada em texto puro; hash Argon2id verificado por teste.
+   - [x] Login com credenciais válidas cria sessão e cookie HttpOnly/SameSite=Lax.
+   - [x] Login com senha errada, usuário inativo ou e-mail desconhecido retorna 401 com a mesma mensagem.
+   - [x] Token bruto não aparece no corpo da resposta; banco guarda apenas o hash.
+   - [x] Entrada validada por schema.
+   - [x] Nenhum segredo ou senha em log.
+   - [ ] Rotas administrativas protegidas (M-008).
+   - [ ] Testes de acesso negado por falta de permissão (M-008).
+
+8. PROBLEMAS, RISCOS E DÍVIDAS TÉCNICAS
+   - O cookie Secure é controlado por SESSION_COOKIE_SECURE; em produção deve ser true e o backend deve estar atrás de HTTPS (D-07 não decidida).
+   - Ainda não há proteção CSRF em endpoints que alteram estado; SameSite=Lax reduz o risco, mas a proteção explícita fica para M-008/M-010.
+   - Sessões expiradas ainda não são limpas automaticamente; M-009 tratará expiração e limpeza.
+   - Testes usam SQLite; comportamento de datas com timezone em PostgreSQL ainda não foi verificado.
+
+9. DIVERGÊNCIAS ENTRE DOCUMENTAÇÃO E CÓDIGO
+   - docs/07_API.md define formato de erro com `"error": {...}`; o login usa esse formato, mas erros automáticos do FastAPI (422) ainda usam o formato padrão `detail`. Será uniformizado se necessário em missão futura.
+
+10. COMO VERIFICAR
+    - cd backend && python -m pytest -q
+    - Subir API com SECRET_KEY definida e um usuário no banco, depois: POST /api/v1/admin/auth/login
+    - Conferir Set-Cookie e a tabela user_sessions.
+
+11. DOCUMENTOS ATUALIZADOS
+    - docs/07_API.md: contrato do login.
+    - STATUS_DO_PROJETO.md: Fase 2 atualizada e histórico de relatórios.
+
+12. GIT
+    Branch: master
+    Commits: nenhum (commit não solicitado explicitamente)
+
+13. PRÓXIMA MISSÃO SUGERIDA
+    - M-008 - Proteger rotas administrativas no backend, adicionar limite de tentativas de login e CSRF para operações que alteram estado.

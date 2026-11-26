@@ -1,0 +1,89 @@
+RELATORIO 0.10
+=====================================================
+Missão: M-010 - Auditoria e testes de segurança
+Fase: 2 - Segurança
+Início: 2026-11-24
+Conclusão: 2026-11-24
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisão humana ainda não realizada)
+Status final: CONCLUÍDA COM RESSALVAS
+
+1. OBJETIVO
+   Registrar eventos de segurança da autenticação e fechar a Fase 2 com testes de segurança automatizados.
+
+2. O QUE FOI ENTREGUE
+   - Tabela audit_events (migration 0004) com ID UUID, tipo de evento, autor opcional, e-mail, IP, user-agent, detalhes JSON e data de criação.
+   - AuditRepository.record() usado pelas camadas de serviço e API.
+   - Eventos auditados: LOGIN_SUCCESS, LOGIN_FAILED, LOGIN_BLOCKED, LOGOUT, ACCESS_DENIED, CSRF_REJECTED e SESSION_EXPIRED.
+   - Nenhum evento registra senha, token bruto, hash de sessão ou dados de pagamento; user-agent é limitado a 500 caracteres.
+   - Sete testes novos de auditoria, incluindo verificação de que a senha enviada não aparece na resposta nem no registro.
+   - Fase 2 marcada como concluída no STATUS_DO_PROJETO.md.
+
+3. O QUE FICOU DE FORA
+   - Endpoint administrativo para consultar/paginar auditoria: não há critério de acesso aprovado para isso.
+   - Política de retenção, rotação e anonimização de logs: decisão pendente.
+   - Auditoria de produto, preço, estoque, cupom, status de pedido e pagamento: essas rotas ainda não existem; entrarão com suas missões.
+   - Notificações de segurança e bloqueio por IP: fora do escopo aprovado.
+
+4. ARQUIVOS CRIADOS OU ALTERADOS
+   - backend/app/models/audit_event.py: novo modelo.
+   - backend/app/db/migrations/versions/0004_audit_events.py: nova migration.
+   - backend/app/repositories/audit.py: registro de eventos.
+   - backend/app/services/auth.py: auditoria de sucesso, falha e bloqueio de login.
+   - backend/app/api/v1/endpoints/auth.py: IP/user-agent no login e auditoria de logout.
+   - backend/app/api/deps.py: auditoria de expiração, acesso negado e CSRF rejeitado.
+   - backend/app/models/__init__.py: exportação do novo modelo.
+   - backend/tests/api/test_audit.py: 7 testes novos.
+   - backend/tests/api/test_auth.py, test_admin_protection.py e test_session_management.py: limpeza de audit_events nas fixtures.
+   - docs/05_MODELO_DE_DADOS.md, docs/06_SEGURANCA.md e STATUS_DO_PROJETO.md: atualizados.
+
+5. DECISÕES
+   Tomadas: nenhuma nova. D-01 e D-12 continuam como base da sessão e dos IDs UUID.
+   Surgidas (pendentes): retenção dos registros de auditoria e permissão para consulta futura do histórico.
+
+6. TESTES
+   Comando executado: cd backend && python -m pytest -q
+   Resultado: 36 passaram, 0 falharam (1 aviso de depreciação do Starlette sobre httpx).
+   Comando executado: alembic upgrade head; alembic check; alembic downgrade base
+   Resultado: migration aplicada, check reportou "No new upgrade operations detected.", downgrade concluído.
+   Comando executado: flutter analyze
+   Resultado: "No issues found!" (sem alterações no frontend nesta missão).
+   Não executado: PostgreSQL real; consulta de auditoria em ambiente operacional; teste de retenção/rotação (não implementada).
+
+7. CRITÉRIOS DE ACEITAÇÃO
+   - [x] Login bem-sucedido gera LOGIN_SUCCESS com autor e papel.
+   - [x] Falha gera LOGIN_FAILED sem registrar a senha.
+   - [x] Bloqueio gera LOGIN_BLOCKED.
+   - [x] Logout gera LOGOUT com autor.
+   - [x] Acesso negado por papel gera ACCESS_DENIED com caminho e papel.
+   - [x] CSRF inválido gera CSRF_REJECTED com caminho.
+   - [x] Expiração por inatividade gera SESSION_EXPIRED.
+   - [x] Migration versionada e consistente com o modelo.
+   - [x] Suíte backend completa passa.
+   - [ ] Revisão humana (pendente).
+
+8. PROBLEMAS, RISCOS E DÍVIDAS TÉCNICAS
+   - A tabela cresce sem política de retenção; isso precisa de decisão antes da homologação.
+   - A auditoria não é consultável pela API nem pelo painel; por enquanto só o banco a contém.
+   - Eventos de falha com e-mail inexistente têm actor_id nulo; isso é intencional, mas limita a rastreabilidade por usuário.
+   - O IP é o informado pelo cliente HTTP testserver/direto; em produção atrás de proxy, pode ser necessário considerar cabeçalhos confiáveis, o que exigiria decisão de configuração.
+   - A auditoria usa JSON simples, não JSONB; em PostgreSQL isso pode ser refinado se houver necessidade de consulta por detalhes.
+
+9. DIVERGÊNCIAS ENTRE DOCUMENTAÇÃO E CÓDIGO
+   - docs/06_SEGURANCA.md listava auditoria como requisito geral sem distinção do que já estava implementado; foi esclarecido que apenas eventos de autenticação estão cobertos até M-010.
+   - Nenhuma outra divergência observada.
+
+10. COMO VERIFICAR
+    - cd backend && python -m pytest -q
+    - alembic upgrade head && alembic check
+    - Após login/logout, consultar audit_events: os tipos LOGIN_SUCCESS e LOGOUT devem estar presentes, sem senha nem token.
+
+11. DOCUMENTOS ATUALIZADOS
+    - docs/05_MODELO_DE_DADOS.md, docs/06_SEGURANCA.md e STATUS_DO_PROJETO.md.
+
+12. GIT
+    Branch: master
+    Commits: nenhum (commit não solicitado explicitamente)
+
+13. PRÓXIMA MISSÃO SUGERIDA
+    - Fase 3 (Catálogo), iniciando por M-011 - Categorias, somente após aprovação do Product Owner.

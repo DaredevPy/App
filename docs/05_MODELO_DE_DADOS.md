@@ -1,0 +1,118 @@
+# 05. Modelo de Dados
+
+> Versão 0.1. Baseada no Relatório Técnico v1.0. Cardinalidades, índices, restrições, chaves estrangeiras e a estratégia de migrations serão detalhadas na missão específica de modelagem. Campos marcados **(proposta)** são sugestões, não decisões.
+
+## 1. Princípios
+
+- Priorizar integridade referencial, consistência, rastreabilidade e prevenção de duplicidades.
+- PostgreSQL como banco único.
+- Migrations versionadas.
+- Pedido guarda snapshot dos dados comerciais.
+- Arquivos de imagem nunca ficam no banco, só metadados.
+- Toda alteração de saldo gera movimentação.
+
+## 2. Entidades
+
+| Área | Entidades | Responsabilidade |
+|---|---|---|
+| Usuários e segurança | `users`, `roles`, `user_sessions` | Identificação, autenticação e autorização administrativa |
+| Produtos | `products`, `categories`, `product_images`, `product_variants` | Catálogo, imagens, categorias e variações |
+| Estoque | `inventory`, `inventory_movements`, `stock_reservations` | Saldo, movimentações e reservas temporárias |
+| Clientes | `customers`, `customer_addresses` | Consumidores e endereços |
+| Pedidos | `orders`, `order_items`, `order_status_history` | Pedidos, itens e histórico de status |
+| Pagamentos | `payments`, `payment_events` | Cobranças, estados e eventos recebidos |
+| Cupons | `coupons`, `coupon_redemptions` | Regras promocionais e uso |
+| Entrega | `shipping_methods`, `shipping_quotes`, `shipments` | Modalidades, cotações e acompanhamento |
+| Configurações | `store_settings` | Dados comerciais e configurações da loja |
+
+## 3. Relacionamentos conceituais
+
+```
+CATEGORIAS
+    |
+    v
+PRODUTOS
+    |
+    v
+VARIAÇÕES -----> ESTOQUE -----> MOVIMENTAÇÕES
+    |
+    v
+ITENS DO PEDIDO
+    |
+    v
+PEDIDOS -------> PAGAMENTOS
+    |            ENTREGA
+    v
+CLIENTES
+
+CUPONS -------> PEDIDOS
+```
+
+## 4. Regras de modelagem
+
+### 4.1. Produtos e variações
+
+- Uma variação é a combinação comercializável (ex.: camiseta preta P).
+- Cada variação tem identificador próprio e controle individual de estoque.
+
+### 4.2. Pedido e snapshot
+
+- `order_items` guarda descrição, variação e preço unitário no momento da compra.
+- Alterar o produto depois não muda o histórico.
+
+### 4.3. Pedido e pagamento
+
+- `orders` e `payments` são tabelas separadas.
+- Um pedido pode existir com pagamento pendente, recusado ou em processamento.
+- `payment_events` guarda cada notificação recebida, com identificador do evento do provedor para impedir processamento duplicado.
+
+### 4.4. Estoque
+
+- `inventory` guarda o saldo por variação.
+- `inventory_movements` é o histórico de entradas, saídas, baixas e liberações.
+- `stock_reservations` guarda reservas com prazo de validade.
+
+### 4.5. Imagens
+
+- `product_images` guarda: identificador do arquivo, produto associado, endereço de acesso, ordem de exibição e indicação de imagem principal.
+
+## 5. Campos sugeridos (proposta)
+
+- Todas as tabelas: `id`, `created_at`, `updated_at`.
+- `products`: nome, descrição, categoria, status (ativo, inativo, arquivado).
+- `product_variants`: produto, atributos (cor, tamanho), identificador comercial, preço, peso e dimensões.
+- `orders`: cliente, totais (itens, desconto, frete, total), modalidade de entrega, status, chave de idempotência.
+- `order_items`: pedido, variação, descrição e preço no momento, quantidade.
+- `payments`: pedido, provedor, identificador externo, valor, status.
+- `coupons`: código, tipo, valor, validade, mínimo, limite total, limite por consumidor, ativo.
+
+## 6. Restrições importantes (proposta)
+
+- Quantidade em estoque não negativa.
+- Código de cupom único.
+- Identificador externo de pagamento único por provedor.
+- Identificador de evento do provedor único em `payment_events`.
+- Chave de idempotência única em `orders`.
+- Chaves estrangeiras em todas as relações.
+- Pedido, pagamento e movimentações nunca são apagados fisicamente.
+
+## 7. Decisões
+
+- **D-12 (decidida em 2026-11-24):** valores monetários como inteiros em centavos; chaves primárias como UUID; nunca ponto flutuante.
+- **D-02 (decidida em 2026-11-24):** SQLAlchemy 2.x com Alembic para migrations versionadas.
+- **Exclusão:** lógica (`deleted_at`) ou arquivamento por status — a definir na missão de modelagem.
+- **Multi-loja:** a tabela `stores` existe desde a M-004; propagar `store_id` nas tabelas comerciais segue pendente em `DECISOES.md`.
+
+## 8. Tabelas implementadas
+
+- `stores` (M-004, migration `0001_initial_schema`): `id` UUID, `name`, `subdomain` único, `created_at` e `updated_at`. A resolução do subdomínio será feita no backend.
+- `roles` (M-006, migration `0002_security_tables`): `id` UUID, `name` único, `description` e timestamps.
+- `users` (M-006): `id` UUID, `email` único, `password_hash`, `full_name`, `is_active`, `role_id` (FK), `last_login_at` e timestamps.
+- `user_sessions` (M-006): `id` UUID, `user_id` (FK), `token_hash` único, `expires_at`, `last_seen_at`, `revoked_at` e `created_at`.
+- `login_attempts` (M-008, migration `0003_login_attempts`): `id` UUID, `email`, `success`, `attempted_at` e `created_at`; usada para limite de tentativas.
+- `audit_events` (M-010, migration `0004_audit_events`): `id` UUID, `event_type`, `actor_id` e `actor_email` opcionais, `ip_address`, `user_agent`, `details` JSON e `created_at`; sem senha nem token de sessão.
+
+## 9. Estratégia de testes de banco
+
+- Testes de banco usam PostgreSQL real, não só SQLite.
+- Testes de concorrência cobrem disputa pela última unidade e eventos repetidos.

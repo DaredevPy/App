@@ -1,0 +1,87 @@
+RELATORIO 0.8
+=====================================================
+Missão: M-008 - Proteção de rotas administrativas e limite de tentativas
+Fase: 2 - Segurança
+Início: 2026-11-24
+Conclusão: 2026-11-24
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisão humana ainda não realizada)
+Status final: CONCLUÍDA COM RESSALVAS
+
+1. OBJETIVO
+   Proteger as rotas administrativas no backend e limitar tentativas abusivas de login.
+
+2. O QUE FOI ENTREGUE
+   - Dependência get_current_admin: exige cookie de sessão válido, verifica expiração por inatividade, usuário ativo e papel admin/manager; atualiza last_seen_at.
+   - Proteção CSRF por double-submit: cookie csrf_token definido no login e cabeçalho X-CSRF-Token exigido em POST/PUT/PATCH/DELETE nas rotas administrativas.
+   - Endpoints de verificação GET e POST /api/v1/admin/ping.
+   - Tabela login_attempts (migration 0003) e repositório para contar, registrar e limpar falhas.
+   - Limite de tentativas: após 3 falhas em 15 minutos (valores de teste; produção usa .env), login responde 429 TOO_MANY_ATTEMPTS; login bem-sucedido limpa o histórico de falhas do e-mail.
+   - Códigos de erro padronizados: UNAUTHENTICATED, SESSION_EXPIRED, FORBIDDEN, CSRF_INVALID e TOO_MANY_ATTEMPTS.
+   - Cinco testes de proteção administrativa e dois testes de limite de tentativas.
+
+3. O QUE FICOU DE FORA
+   - Logout, consulta /me e renovação de sessão: M-009.
+   - Auditoria de eventos de autenticação: M-010.
+   - Proteção de rotas no frontend: não implementada; o backend é a barreira real e a interface ainda não tem login funcional.
+   - Bloqueio por IP: não implementado; o controle é por e-mail normalizado.
+
+4. ARQUIVOS CRIADOS OU ALTERADOS
+   - backend/app/models/login_attempt.py: novo modelo.
+   - backend/app/db/migrations/versions/0003_login_attempts.py: nova migration.
+   - backend/app/repositories/login_attempts.py: consulta, registro e limpeza de tentativas.
+   - backend/app/services/auth.py: limite de tentativas integrado ao login.
+   - backend/app/api/deps.py: dependência de autenticação, papéis, inatividade e CSRF.
+   - backend/app/api/v1/endpoints/admin.py: endpoints protegidos de verificação.
+   - backend/app/api/v1/endpoints/auth.py: cookie csrf_token no login.
+   - backend/app/api/v1/router.py: roteador admin incluído.
+   - backend/app/models/__init__.py: exportação do novo modelo.
+   - backend/tests/conftest.py: limites de teste (3 tentativas / 15 minutos).
+   - backend/tests/api/test_admin_protection.py: 5 testes.
+   - backend/tests/api/test_auth.py: 2 testes de limite de tentativas.
+   - docs/05_MODELO_DE_DADOS.md, docs/06_SEGURANCA.md e docs/07_API.md: atualizados.
+
+5. DECISÕES
+   Tomadas: nenhuma nova. D-01 aplicada com verificação no backend, papéis e CSRF.
+   Surgidas (pendentes): frontend ainda não espelha a proteção; bloqueio por IP e notificação de bloqueio não fazem parte do escopo aprovado.
+
+6. TESTES
+   Comando executado: cd backend && python -m pytest -q
+   Resultado: 23 passaram, 0 falharam (1 aviso de depreciação do Starlette sobre httpx).
+   Comando executado: alembic upgrade head; alembic check; alembic downgrade base
+   Resultado: migration aplicada, check reportou "No new upgrade operations detected.", downgrade concluído.
+   Não executado: testes em PostgreSQL real, teste de SESSION_EXPIRED com relógio simulado (será coberto na M-009), fluxo CSRF em navegador real.
+
+7. CRITÉRIOS DE ACEITAÇÃO
+   - [x] Rota admin sem sessão retorna 401.
+   - [x] Rota admin com cookie inválido retorna 401.
+   - [x] Rota admin com papel sem permissão retorna 403.
+   - [x] Escrita admin sem CSRF retorna 403; com CSRF válido retorna 200.
+   - [x] Login bloqueia após limite de falhas e libera após sucesso.
+   - [x] Migration versionada e consistente com os modelos.
+   - [x] Checklist de segurança de docs/06_SEGURANCA.md atualizado para os itens aplicáveis.
+   - [ ] Revisão humana (pendente).
+
+8. PROBLEMAS, RISCOS E DÍVIDAS TÉCNICAS
+   - Limite de tentativas é por e-mail; um atacante pode distribuir tentativas entre e-mails. Bloqueio por IP ficou de fora.
+   - Sessões velhas ainda não são removidas do banco automaticamente; M-009 tratará expiração/limpeza.
+   - O cookie csrf_token não é HttpOnly por definição do double-submit; a proteção depende de SameSite e HTTPS em produção.
+   - A dependência usa papel fixo em ALLOWED_ROLES; quando houver configuração de permissões no painel, isso deve ser revisado.
+
+9. DIVERGÊNCIAS ENTRE DOCUMENTAÇÃO E CÓDIGO
+   - docs/08_TESTES.md prevê teste de rota protegida no frontend; como não há login na interface, a verificação foi feita somente no backend e o item segue em aberto.
+
+10. COMO VERIFICAR
+    - cd backend && python -m pytest -q
+    - alembic upgrade head && alembic check
+    - Sem cookie: GET /api/v1/admin/ping retorna 401. Após login, GET retorna 200; POST exige X-CSRF-Token.
+
+11. DOCUMENTOS ATUALIZADOS
+    - docs/05_MODELO_DE_DADOS.md, docs/06_SEGURANCA.md, docs/07_API.md e STATUS_DO_PROJETO.md.
+
+12. GIT
+    Branch: master
+    Commits: nenhum (commit não solicitado explicitamente)
+
+13. PRÓXIMA MISSÃO SUGERIDA
+    - M-009 - Logout, consulta da sessão atual (/me), expiração e limpeza segura de sessões.
