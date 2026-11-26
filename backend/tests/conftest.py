@@ -5,6 +5,7 @@ os.environ.setdefault("APP_ENV", "test")
 os.environ.setdefault("SESSION_COOKIE_SECURE", "false")
 os.environ.setdefault("LOGIN_MAX_ATTEMPTS", "3")
 os.environ.setdefault("LOGIN_BLOCK_MINUTES", "15")
+os.environ["TEST_ARGON2_FAST"] = "1"
 os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL", "sqlite:///./test_backend.db")
 
 import pytest

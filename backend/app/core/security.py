@@ -1,10 +1,34 @@
 import hashlib
+import os
 import secrets
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
 
-_password_hasher = PasswordHasher()
+PRODUCTION_ARGON2_PARAMETERS = {
+    "time_cost": 3,
+    "memory_cost": 65536,
+    "parallelism": 4,
+    "hash_len": 32,
+    "salt_len": 16,
+}
+
+TEST_ARGON2_PARAMETERS = {
+    "time_cost": 1,
+    "memory_cost": 8192,
+    "parallelism": 1,
+    "hash_len": 32,
+    "salt_len": 16,
+}
+
+
+def argon2_parameters() -> dict[str, int]:
+    if os.getenv("TEST_ARGON2_FAST") == "1":
+        return dict(TEST_ARGON2_PARAMETERS)
+    return dict(PRODUCTION_ARGON2_PARAMETERS)
+
+
+_password_hasher = PasswordHasher(**argon2_parameters())
 
 
 def hash_password(password: str) -> str:

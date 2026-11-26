@@ -1,4 +1,10 @@
-from app.core.security import hash_password, hash_token, verify_password
+from app.core.security import (
+    PRODUCTION_ARGON2_PARAMETERS,
+    argon2_parameters,
+    hash_password,
+    hash_token,
+    verify_password,
+)
 
 
 def test_password_hash_and_verification() -> None:
@@ -14,3 +20,12 @@ def test_session_token_hash_is_stable_and_not_the_token() -> None:
     assert len(digest) == 64
     assert digest == hash_token(token)
     assert token not in digest
+
+
+def test_default_argon2_parameters_are_strong(monkeypatch) -> None:
+    monkeypatch.delenv("TEST_ARGON2_FAST", raising=False)
+    params = argon2_parameters()
+    assert params == PRODUCTION_ARGON2_PARAMETERS
+    assert params["time_cost"] >= 3
+    assert params["memory_cost"] >= 65536
+    assert params["parallelism"] >= 4
