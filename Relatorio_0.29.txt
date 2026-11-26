@@ -1,0 +1,64 @@
+RELATORIO 0.29
+=====================================================
+Missão: M-029 - Relatório de uso de cupons
+Fase: 7 - Administração
+Início: 2026-11-26
+Conclusão: 2026-11-26
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisão humana ainda não realizada)
+Status final: CONCLUÍDA COM RESSALVAS
+
+1. OBJETIVO
+   Mostrar ao administrador quantas vezes cada cupom foi usado e quanto desconto foi concedido.
+
+2. O QUE FOI ENTREGUE
+   - `GET /api/v1/admin/coupons/usage` protegido por sessão administrativa.
+   - Agrupamento dos pedidos por `coupon_code`.
+   - Contador do cupom, número de pedidos e soma de desconto por cupom.
+   - Totais gerais de pedidos com cupom e desconto concedido.
+
+3. O QUE FICOU DE FORA
+   - Tabela `coupon_redemptions` prevista em regras de negócio: ainda não criada.
+   - Relatório de vendas: M-030.
+   - Dashboard e filtros: M-031 e fase administrativa futura.
+   - PostgreSQL real, navegador e novos commits.
+
+4. ARQUIVOS CRIADOS OU ALTERADOS
+   - backend/app/schemas/coupon.py, services/coupon.py e api/v1/endpoints/coupons.py.
+   - backend/tests/api/test_admin_coupons.py.
+   - docs/07_API.md e STATUS_DO_PROJETO.md.
+   - Relatorio_0.29.txt: novo.
+
+5. DECISÕES
+   Tomadas: nenhuma nova.
+
+6. TESTES
+   - `python -m pytest -q tests/api/test_admin_coupons.py`: 7 passaram.
+   - Cenários: acesso negado e agrupamento com dois pedidos com cupom e um sem cupom.
+
+7. CRITÉRIOS DE ACEITAÇÃO
+   - [x] Rota administrativa protegida.
+   - [x] Valores vêm dos pedidos gravados no banco.
+   - [x] Pedidos sem cupom ignorados.
+   - [x] Sem cálculo de lucro.
+
+8. PROBLEMAS, RISCOS E DÍVIDAS TÉCNICAS
+   - `used_count` e `orders_count` podem divergir se lógica futura permitir cancelamento; ainda não há status de pedido.
+   - Relatório usa todos os pedidos em memória; paginação/filtros virão em M-031.
+   - `coupon_redemptions` continua documentado mas não implementado; o contador atual basta para o MVP.
+
+9. DIVERGÊNCIAS ENTRE DOCUMENTAÇÃO E CÓDIGO
+   - `docs/05_MODELO_DE_DADOS.md` e `docs/03_REGRAS_DE_NEGOCIO.md` mencionam `coupon_redemptions`; esta missão apura o uso diretamente dos pedidos.
+
+10. COMO VERIFICAR
+    - python -m pytest -q tests/api/test_admin_coupons.py
+    - GET /api/v1/admin/coupons/usage com sessão administrativa.
+
+11. DOCUMENTOS ATUALIZADOS
+    - docs/07_API.md e STATUS_DO_PROJETO.md.
+
+12. GIT
+    Branch: master; nenhum commit; pré-existente e6aeeaf VS_01.
+
+13. PRÓXIMA MISSÃO SUGERIDA
+    - M-030 - Relatório administrativo de vendas.

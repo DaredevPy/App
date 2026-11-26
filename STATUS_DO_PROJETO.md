@@ -8,7 +8,7 @@ Legenda: `[x]` pronto · `[~]` em andamento ou aguardando revisão · `[ ]` não
 
 ## Resumo
 
-Fase 1 concluída. Fase 2 concluída com autenticação, sessões, proteção administrativa e auditoria. Bloco de 10 missões adicionais concluído: M-012 a M-021 entregaram catálogo, estoque, carrinho e cupons no backend/frontend. Suítes com 107 testes backend e 7 testes frontend passando.
+Fase 1 concluída. Fase 2 concluída com autenticação, sessões, proteção administrativa e auditoria. Bloco M-022 a M-031 concluído: pedidos, checkout, consultas, confirmação no Flutter, relatórios, filtros, paginação e teste de concorrência. Suítes com 127 testes backend e 9 testes frontend passando; Alembic 0010 sem divergências.
  Ainda sem revisão humana, sem novos commits (existe o commit pré-existente `e6aeeaf VS_01`) e sem PostgreSQL real neste ambiente.
 
 ## Fase 1. Fundação
@@ -59,12 +59,12 @@ Fase 1 concluída. Fase 2 concluída com autenticação, sessões, proteção ad
 - [x] Detalhe do produto no backend (M-014) e no Flutter Web (M-019)
 - [x] Validação de carrinho no backend (M-018; sem reserva)
 - [x] Carrinho no Flutter Web com validação no backend (M-020, sem reserva)
-- [ ] Checkout como visitante
+- [x] Checkout como visitante (M-024) e no Flutter Web (M-027)
 - [ ] Identidade visual definida (`docs/DESIGN.md`)
 
 ## Fase 6. Comercial
 
-- [ ] Pedidos com snapshot e histórico de status
+- [x] Pedidos com snapshot e checkout com débito atômico (M-022/M-024; status depende de D-11)
 - [ ] Decisão D-11 (status do pedido)
 - [ ] Mercado Pago em ambiente de testes
 - [ ] Webhook validado e idempotente
@@ -93,7 +93,7 @@ D-01, D-02 e D-12 estão decididas. O subitem de `store_id` da D-12 segue penden
 
 ## Próxima missão sugerida
 
-1. Revisão do Product Owner sobre o bloco M-012 a M-021; próxima decisão pendente mais próxima é D-05 (reserva e expiração de estoque), antes de checkout/pedidos.
+1. M-032 - Pagamento Mercado Pago, status do pedido ou painel administrativo, conforme decisão do Product Owner (D-11, D-04 e priorização).
 
 ## Histórico de relatórios
 
@@ -120,3 +120,13 @@ D-01, D-02 e D-12 estão decididas. O subitem de `store_id` da D-12 segue penden
 | Relatorio_0.19.txt | M-019 - Catálogo no Flutter Web | 2026-11-26 |
 | Relatorio_0.20.txt | M-020 - Carrinho no Flutter Web | 2026-11-26 |
 | Relatorio_0.21.txt | M-021 - Cupons e validação no carrinho | 2026-11-26 |
+| Relatorio_0.22.txt | M-022 - Pedidos e itens com snapshot | 2026-11-26 |
+| Relatorio_0.23.txt | M-023 - Serviço de checkout | 2026-11-26 |
+| Relatorio_0.24.txt | M-024 - Checkout público | 2026-11-26 |
+| Relatorio_0.25.txt | M-025 - Consulta pública do pedido | 2026-11-26 |
+| Relatorio_0.26.txt | M-026 - Consulta administrativa de pedidos | 2026-11-26 |
+| Relatorio_0.27.txt | M-027 - Checkout no Flutter | 2026-11-26 |
+| Relatorio_0.28.txt | M-028 - Confirmação do pedido no Flutter | 2026-11-26 |
+| Relatorio_0.29.txt | M-029 - Relatório de uso de cupons | 2026-11-26 |
+| Relatorio_0.30.txt | M-030 - Relatório administrativo de vendas | 2026-11-26 |
+| Relatorio_0.31.txt | M-031 - Filtros, paginação e concorrência | 2026-11-26 |

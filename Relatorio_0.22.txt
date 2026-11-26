@@ -1,0 +1,68 @@
+RELATORIO 0.22
+=====================================================
+Missão: M-022 - Pedidos e itens com snapshot
+Fase: 6 - Comercial
+Início: 2026-11-26
+Conclusão: 2026-11-26
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisão humana ainda não realizada)
+Status final: CONCLUÍDA COM RESSALVAS
+
+1. OBJETIVO
+   Criar a estrutura de pedidos e itens com snapshot, sem definir transições de status.
+
+2. O QUE FOI ENTREGUE
+   - Tabelas `orders` e `order_items` com migration `0010_order_tables`.
+   - Snapshot de nome do produto, SKU, cor, tamanho, preço unitário, quantidade e total da linha.
+   - Hash único de token de acesso para consulta futura pelo visitante.
+   - Repositório e schemas de leitura.
+   - docs/05_MODELO_DE_DADOS.md e STATUS_DO_PROJETO.md atualizados.
+
+3. O QUE FICOU DE FORA
+   - Coluna e transições de status: dependem de D-11.
+   - Checkout, débito de estoque e incremento de cupom: M-023.
+   - Endpoints públicos/administrativos: M-024 a M-026.
+   - PostgreSQL real, navegador e novos commits.
+
+4. ARQUIVOS CRIADOS OU ALTERADOS
+   - backend/app/models/order.py e order_item.py.
+   - backend/app/repositories/order.py e schemas/order.py.
+   - backend/app/db/migrations/versions/0010_order_tables.py.
+   - backend/tests/integration/test_order_model.py.
+   - docs/05_MODELO_DE_DADOS.md e STATUS_DO_PROJETO.md.
+   - Relatorio_0.22.txt: novo.
+
+5. DECISÕES
+   Tomadas: nenhuma nova. Aplicadas D-02 e D-12. D-11 continua pendente e não foi decidida.
+
+6. TESTES
+   - `python -m pytest -q tests/integration/test_order_model.py`: 2 passaram.
+   - `alembic upgrade head/current/check`: `0010 (head)`, "No new upgrade operations detected."
+   - Suíte completa ainda será executada no fechamento do bloco.
+
+7. CRITÉRIOS DE ACEITAÇÃO
+   - [x] Snapshot separado do catálogo vivo.
+   - [x] Token de acesso armazenado como hash.
+   - [x] Migration aplicada e consistente.
+   - [ ] Integração com checkout e revisão humana (pendentes).
+
+8. PROBLEMAS, RISCOS E DÍVIDAS TÉCNICAS
+   - Token de visitante não possui validade definida; política depende de decisão futura.
+   - Sem status, não há como cancelar ou pagar ainda.
+   - FK para produto/variacao usa RESTRICT; exclusão física não é praticada no projeto.
+
+9. DIVERGÊNCIAS ENTRE DOCUMENTAÇÃO E CÓDIGO
+   - Nenhuma.
+
+10. COMO VERIFICAR
+    - python -m pytest -q tests/integration/test_order_model.py
+    - alembic upgrade head && alembic check
+
+11. DOCUMENTOS ATUALIZADOS
+    - docs/05_MODELO_DE_DADOS.md e STATUS_DO_PROJETO.md.
+
+12. GIT
+    Branch: master; nenhum commit; pré-existente e6aeeaf VS_01.
+
+13. PRÓXIMA MISSÃO SUGERIDA
+    - M-023 - Serviço de criação de pedido com débito atômico e uso de cupom.

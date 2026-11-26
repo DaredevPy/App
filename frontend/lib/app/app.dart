@@ -4,6 +4,7 @@ import '../core/network/api_client.dart';
 import '../features/authentication/presentation/pages/admin_login_page.dart';
 import '../features/cart/domain/cart_store.dart';
 import '../features/cart/presentation/pages/cart_page.dart';
+import '../features/checkout/presentation/pages/order_confirmation_page.dart';
 import '../features/dashboard/presentation/pages/admin_page.dart';
 import '../features/products/data/repositories/catalog_repository.dart';
 import '../features/storefront/presentation/pages/storefront_page.dart';
@@ -32,6 +33,11 @@ class LojaApp extends StatelessWidget {
               cart: cart,
             ),
         AppRoutes.cart: (_) => CartPage(cart: cart, repository: repository),
+        AppRoutes.orderConfirmation: (context) => OrderConfirmationPage(
+              args: ModalRoute.of(context)!.settings.arguments
+                  as OrderConfirmationArgs,
+              repository: repository,
+            ),
         AppRoutes.adminLogin: (_) => const AdminLoginPage(),
         AppRoutes.admin: (_) => const AdminPage(),
       },

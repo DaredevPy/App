@@ -1,0 +1,70 @@
+RELATORIO 0.28
+=====================================================
+Missão: M-028 - Confirmação do pedido no Flutter
+Fase: 6 - Comercial
+Início: 2026-11-26
+Conclusão: 2026-11-26
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisão humana ainda não realizada)
+Status final: CONCLUÍDA COM RESSALVAS
+
+1. OBJETIVO
+   Confirmar visualmente a criação do pedido e permitir consultá-lo pelo token sem expor o segredo na URL.
+
+2. O QUE FOI ENTREGUE
+   - Rota `/order/confirmation` no Flutter.
+   - Consulta `GET /store/orders/{id}` com `X-Order-Token`.
+   - Tela com dados do pedido, itens, totais e aviso de que pagamento não foi confirmado.
+   - Navegação automática após checkout.
+
+3. O QUE FICOU DE FORA
+   - Persistência segura do token entre sessões do navegador: sem decisão aprovada.
+   - Status/pagamento: D-11 e missões futuras.
+   - Painel administrativo Flutter.
+   - PostgreSQL real, navegador e novos commits.
+
+4. ARQUIVOS CRIADOS OU ALTERADOS
+   - frontend/lib/features/checkout/presentation/pages/order_confirmation_page.dart.
+   - frontend/lib/core/network/api_client.dart.
+   - frontend/lib/features/products/data/repositories/catalog_repository.dart.
+   - frontend/lib/features/cart/presentation/pages/cart_page.dart.
+   - frontend/lib/app/app.dart e app/router.dart.
+   - frontend/test/widget_test.dart.
+   - docs/06_SEGURANCA.md e STATUS_DO_PROJETO.md.
+   - Relatorio_0.28.txt: novo.
+
+5. DECISÕES
+   Tomadas: nenhuma nova. D-11 continua pendente.
+
+6. TESTES
+   - `flutter analyze`: sem issues.
+   - `flutter test`: 9 testes passaram.
+   - Novo cenário: confirmação consulta pedido com token e exibe itens.
+
+7. CRITÉRIOS DE ACEITAÇÃO
+   - [x] Token fora da URL.
+   - [x] Consulta usa backend como fonte dos dados.
+   - [x] Snapshot exibido sem depender do carrinho local.
+   - [x] Nenhuma afirmação de pagamento aprovado.
+
+8. PROBLEMAS, RISCOS E DÍVIDAS TÉCNICAS
+   - Tokens passam por argumentos de rota em memória; perdem-se ao recarregar a página.
+   - Sem renovação, expiração ou revogação de token de visitante.
+   - Sem persistência local, o cliente precisa guardar o token manualmente para consultas futuras.
+   - Erro para pedidos inexistentes depende do backend.
+
+9. DIVERGÊNCIAS ENTRE DOCUMENTAÇÃO E CÓDIGO
+    - Nenhuma.
+
+10. COMO VERIFICAR
+    - flutter analyze
+    - flutter test
+
+11. DOCUMENTOS ATUALIZADOS
+    - docs/06_SEGURANCA.md e STATUS_DO_PROJETO.md.
+
+12. GIT
+    Branch: master; nenhum commit; pré-existente e6aeeaf VS_01.
+
+13. PRÓXIMA MISSÃO SUGERIDA
+    - M-029 - Relatório de uso de cupons.

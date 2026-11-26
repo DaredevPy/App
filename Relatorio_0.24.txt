@@ -1,0 +1,62 @@
+RELATORIO 0.24
+=====================================================
+Missão: M-024 - Checkout público como visitante
+Fase: 6 - Comercial
+Início: 2026-11-26
+Conclusão: 2026-11-26
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisão humana ainda não realizada)
+Status final: CONCLUÍDA COM RESSALVAS
+
+1. OBJETIVO
+   Expor o serviço de checkout como uma rota pública para o visitante.
+
+2. O QUE FOI ENTREGUE
+   - `POST /api/v1/store/checkout` com 201 e resposta `{order, access_token}`.
+   - Revalidação de e-mail, carrinho, estoque e cupom no backend.
+   - Contrato registrado em docs/07_API.md.
+
+3. O QUE FICOU DE FORA
+   - Consulta do pedido pelo token e pelo painel: M-025/M-026.
+   - Status, pagamento, frete e cancelamento: D-11, D-04 e D-06.
+   - PostgreSQL real, navegador e novos commits.
+
+4. ARQUIVOS CRIADOS OU ALTERADOS
+   - backend/app/api/v1/endpoints/checkout.py e api/v1/router.py.
+   - backend/tests/api/test_checkout.py.
+   - docs/07_API.md e STATUS_DO_PROJETO.md.
+   - Relatorio_0.24.txt: novo.
+
+5. DECISÕES
+   Tomadas: nenhuma nova. D-05, D-06 e D-11 permanecem pendentes.
+
+6. TESTES
+   - `python -m pytest -q tests/api/test_checkout.py`: 4 passaram.
+   - Cenários: sucesso, e-mail inválido, cupom inexistente e estoque insuficiente.
+
+7. CRITÉRIOS DE ACEITAÇÃO
+   - [x] Rota pública sem sessão/CSRF.
+   - [x] Pedido e token retornados.
+   - [x] Estoque e cupom atualizados na transação.
+   - [x] Erros padronizados.
+
+8. PROBLEMAS, RISCOS E DÍVIDAS TÉCNICAS
+   - Token em claro apenas na resposta; cliente deve armazená-lo com cuidado.
+   - Sem rate limiting específico para checkout.
+   - Sem status ou confirmação de pagamento.
+
+9. DIVERGÊNCIAS ENTRE DOCUMENTAÇÃO E CÓDIGO
+   - Nenhuma.
+
+10. COMO VERIFICAR
+    - python -m pytest -q tests/api/test_checkout.py
+    - POST /api/v1/store/checkout com itens válidos.
+
+11. DOCUMENTOS ATUALIZADOS
+    - docs/07_API.md e STATUS_DO_PROJETO.md.
+
+12. GIT
+    Branch: master; nenhum commit; pré-existente e6aeeaf VS_01.
+
+13. PRÓXIMA MISSÃO SUGERIDA
+    - M-025 - Consulta pública do pedido por token.

@@ -1,0 +1,65 @@
+RELATORIO 0.30
+=====================================================
+Missão: M-030 - Relatório administrativo de vendas
+Fase: 7 - Administração
+Início: 2026-11-26
+Conclusão: 2026-11-26
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisão humana ainda não realizada)
+Status final: CONCLUÍDA COM RESSALVAS
+
+1. OBJETIVO
+   Fornecer ao administrador um resumo de vendas a partir dos pedidos gravados no banco.
+
+2. O QUE FOI ENTREGUE
+   - `GET /api/v1/admin/reports/sales` protegido por sessão administrativa.
+   - Total de pedidos, faturamento bruto, desconto total, itens vendidos e ticket médio.
+   - Agrupamento por dia da criação do pedido.
+
+3. O QUE FICOU DE FORA
+   - Lucro real: depende de custo de mercadoria, taxas, frete e despesas.
+   - Filtros por período, cliente, cupom e status: M-031 e decisões futuras.
+   - Painel visual Flutter.
+   - PostgreSQL real, navegador e novos commits.
+
+4. ARQUIVOS CRIADOS OU ALTERADOS
+   - backend/app/schemas/report.py e backend/app/services/report.py.
+   - backend/app/api/v1/endpoints/reports.py e api/v1/router.py.
+   - backend/tests/api/test_admin_sales_report.py.
+   - docs/07_API.md e STATUS_DO_PROJETO.md.
+   - Relatorio_0.30.txt: novo.
+
+5. DECISÕES
+   Tomadas: nenhuma nova.
+
+6. TESTES
+   - `python -m pytest -q tests/api/test_admin_sales_report.py`: 2 passaram.
+   - Cenários: acesso negado e dois pedidos com desconto parcial.
+
+7. CRITÉRIOS DE ACEITAÇÃO
+   - [x] Rota administrativa protegida.
+   - [x] Totais calculados no backend.
+   - [x] Faturamento não é chamado de lucro.
+   - [x] Snapshot dos itens usado para contar quantidades.
+
+8. PROBLEMAS, RISCOS E DÍVIDAS TÉCNICAS
+   - Ticket médio usa divisão inteira em centavos.
+   - Relatório carrega todos os pedidos; paginação e filtros ainda não existem.
+   - Sem status de pedido, todos os pedidos criados entram no relatório.
+   - Agrupamento por dia usa o timezone do banco/SQLite.
+
+9. DIVERGÊNCIAS ENTRE DOCUMENTAÇÃO E CÓDIGO
+   - Nenhuma.
+
+10. COMO VERIFICAR
+    - python -m pytest -q tests/api/test_admin_sales_report.py
+    - GET /api/v1/admin/reports/sales com sessão administrativa.
+
+11. DOCUMENTOS ATUALIZADOS
+    - docs/07_API.md e STATUS_DO_PROJETO.md.
+
+12. GIT
+    Branch: master; nenhum commit; pré-existente e6aeeaf VS_01.
+
+13. PRÓXIMA MISSÃO SUGERIDA
+    - M-031 - Filtros, paginação e testes de concorrência.

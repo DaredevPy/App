@@ -8,8 +8,15 @@ from app.db.base import Base
 from app.db.session import SessionLocal, engine
 from app.main import create_app
 from app.models.audit_event import AuditEvent
+from app.models.category import Category
 from app.models.coupon import Coupon
+from app.models.inventory import Inventory
+from app.models.inventory_movement import InventoryMovement
 from app.models.login_attempt import LoginAttempt
+from app.models.order import Order
+from app.models.order_item import OrderItem
+from app.models.product import Product
+from app.models.product_variant import ProductVariant
 from app.models.user import Role, User, UserSession
 
 EMAIL = "admin@example.com"
@@ -34,7 +41,14 @@ def clean_db():
     yield
     with SessionLocal() as db:
         db.query(AuditEvent).delete()
+        db.query(OrderItem).delete()
+        db.query(Order).delete()
+        db.query(InventoryMovement).delete()
+        db.query(Inventory).delete()
         db.query(Coupon).delete()
+        db.query(ProductVariant).delete()
+        db.query(Product).delete()
+        db.query(Category).delete()
         db.query(LoginAttempt).delete()
         db.query(UserSession).delete()
         db.query(User).delete()
@@ -54,6 +68,53 @@ def authenticated_client() -> TestClient:
 
 def csrf_header(client: TestClient) -> dict[str, str]:
     return {"X-CSRF-Token": client.cookies.get("csrf_token")}
+
+
+def seed_catalog_and_orders() -> None:
+    variant_id = uuid.uuid4()
+    with SessionLocal() as db:
+        category = Category(id=uuid.uuid4(), name="Categoria", slug="categoria")
+        product = Product(id=uuid.uuid4(), category_id=category.id, name="Produto")
+        variant = ProductVariant(
+            id=variant_id,
+            product_id=product.id,
+            sku="CUPOM-RELATORIO",
+            price_cents=1000,
+        )
+        db.add_all(
+            [
+                category,
+                product,
+                variant,
+                Inventory(
+                    id=uuid.uuid4(),
+                    variant_id=variant_id,
+                    quantity=10,
+                    low_stock_threshold=1,
+                ),
+                Coupon(
+                    id=uuid.uuid4(),
+                    code="DEZ",
+                    discount_type="percentual",
+                    percent_basis_points=1000,
+                    used_count=0,
+                    is_active=True,
+                ),
+            ]
+        )
+        db.commit()
+
+    client = TestClient(create_app())
+    for coupon in ("DEZ", "DEZ", None):
+        payload = {
+            "customer_name": "Cliente Teste",
+            "customer_email": "cliente@example.com",
+            "items": [{"variant_id": str(variant_id), "quantity": 1}],
+        }
+        if coupon is not None:
+            payload["coupon_code"] = coupon
+        response = client.post("/api/v1/store/checkout", json=payload)
+        assert response.status_code == 201
 
 
 def test_requires_admin(clean_db) -> None:
@@ -124,3 +185,29 @@ def test_patch_deactivates_coupon(clean_db) -> None:
 
     assert patched.status_code == 200
     assert patched.json()["is_active"] is False
+
+
+def test_usage_report_requires_admin(clean_db) -> None:
+    response = TestClient(create_app()).get(f"{BASE_URL}/usage")
+
+    assert response.status_code == 401
+
+
+def test_usage_report_groups_orders_and_discounts(clean_db) -> None:
+    seed_catalog_and_orders()
+    client = authenticated_client()
+
+    response = client.get(f"{BASE_URL}/usage")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["total_orders"] == 2
+    assert body["total_discount_cents"] == 200
+    assert body["items"] == [
+        {
+            "code": "DEZ",
+            "used_count": 2,
+            "orders_count": 2,
+            "total_discount_cents": 200,
+        }
+    ]

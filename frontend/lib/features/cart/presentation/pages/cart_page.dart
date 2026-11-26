@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../app/router.dart';
+import '../../../checkout/presentation/pages/order_confirmation_page.dart';
 import '../../../products/data/models/catalog_product.dart';
 import '../../../products/data/models/catalog_variant.dart';
 import '../../../products/data/repositories/catalog_repository.dart';
@@ -17,10 +19,13 @@ class CartPage extends StatefulWidget {
 }
 
 class _CartPageState extends State<CartPage> {
+  final TextEditingController _nameController = TextEditingController();
+  final TextEditingController _emailController = TextEditingController();
   final TextEditingController _couponController = TextEditingController();
   CartValidation? _validation;
   String? _error;
   bool _validating = false;
+  bool _checkingOut = false;
 
   Future<void> _validate() async {
     setState(() {
@@ -47,8 +52,44 @@ class _CartPageState extends State<CartPage> {
     }
   }
 
+  Future<void> _checkout() async {
+    setState(() {
+      _checkingOut = true;
+      _error = null;
+    });
+    try {
+      final result = await widget.repository.checkout(
+        customerName: _nameController.text,
+        customerEmail: _emailController.text,
+        items: widget.cart.toPayload(),
+        couponCode: _couponController.text.trim(),
+      );
+      if (!mounted) return;
+      widget.cart.clear();
+      setState(() {
+        _validation = null;
+        _checkingOut = false;
+      });
+      Navigator.of(context).pushNamed(
+        AppRoutes.orderConfirmation,
+        arguments: OrderConfirmationArgs(
+          orderId: result.order.id,
+          accessToken: result.accessToken,
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = error.toString();
+        _checkingOut = false;
+      });
+    }
+  }
+
   @override
   void dispose() {
+    _nameController.dispose();
+    _emailController.dispose();
     _couponController.dispose();
     super.dispose();
   }
@@ -101,32 +142,70 @@ class _CartPageState extends State<CartPage> {
                 ),
               ),
             const SizedBox(height: 8),
-            TextField(
-              controller: _couponController,
-              decoration: const InputDecoration(
-                labelText: 'Cupom',
-                border: OutlineInputBorder(),
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextField(
+                      controller: _nameController,
+                      decoration: const InputDecoration(
+                        labelText: 'Nome do cliente',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: _emailController,
+                      keyboardType: TextInputType.emailAddress,
+                      decoration: const InputDecoration(
+                        labelText: 'E-mail do cliente',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: _couponController,
+                      decoration: const InputDecoration(
+                        labelText: 'Cupom',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    FilledButton(
+                      onPressed:
+                          widget.cart.isEmpty || _validating ? null : _validate,
+                      child: _validating
+                          ? const CircularProgressIndicator()
+                          : const Text('Validar carrinho'),
+                    ),
+                    const SizedBox(height: 8),
+                    FilledButton.tonal(
+                      onPressed: widget.cart.isEmpty || _checkingOut
+                          ? null
+                          : _checkout,
+                      child: _checkingOut
+                          ? const CircularProgressIndicator()
+                          : const Text('Finalizar pedido'),
+                    ),
+                    if (_error != null) Text('Erro: $_error'),
+                    if (_validation != null)
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Subtotal validado: ${_validation!.formattedSubtotal}',
+                          ),
+                          Text('Desconto: ${_validation!.formattedDiscount}'),
+                          Text('Total: ${_validation!.formattedTotal}'),
+                          if (_validation!.couponCode != null)
+                            Text('Cupom: ${_validation!.couponCode}'),
+                        ],
+                      ),
+                  ],
+                ),
               ),
             ),
-            const SizedBox(height: 8),
-            FilledButton(
-              onPressed: widget.cart.isEmpty || _validating ? null : _validate,
-              child: _validating
-                  ? const CircularProgressIndicator()
-                  : const Text('Validar carrinho'),
-            ),
-            if (_error != null) Text('Erro: $_error'),
-            if (_validation != null)
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Subtotal validado: ${_validation!.formattedSubtotal}'),
-                  Text('Desconto: ${_validation!.formattedDiscount}'),
-                  Text('Total: ${_validation!.formattedTotal}'),
-                  if (_validation!.couponCode != null)
-                    Text('Cupom: ${_validation!.couponCode}'),
-                ],
-              ),
           ],
         ),
       ),

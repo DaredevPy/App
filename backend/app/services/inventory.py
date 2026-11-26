@@ -162,7 +162,9 @@ class InventoryService:
         self.db.commit()
         return record
 
-    def debit(self, variant_id: uuid.UUID, quantity: int) -> Inventory:
+    def debit(
+        self, variant_id: uuid.UUID, quantity: int, *, commit: bool = True
+    ) -> Inventory:
         if quantity <= 0:
             raise ApiError(
                 status_code=422,
@@ -206,6 +208,7 @@ class InventoryService:
                 "quantity": quantity,
             },
         )
-        self.db.commit()
-        self.db.refresh(record)
+        if commit:
+            self.db.commit()
+            self.db.refresh(record)
         return record

@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 
 import '../../features/cart/data/models/cart_validation.dart';
 import '../../features/cart/domain/cart_store.dart';
+import '../../features/checkout/data/models/order.dart';
 import '../../features/products/data/models/catalog_category.dart';
 import '../../features/products/data/models/catalog_product.dart';
 
@@ -93,6 +94,54 @@ class ApiClient {
       throw ApiException(_errorMessage(response.body, response.statusCode));
     }
     return CartValidation.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+
+  Future<ClientOrder> fetchOrder(
+    String orderId, {
+    required String accessToken,
+  }) async {
+    final response = await _client.get(
+      _uri('/store/orders/$orderId'),
+      headers: {'X-Order-Token': accessToken},
+    );
+    if (response.statusCode != 200) {
+      throw ApiException(_errorMessage(response.body, response.statusCode));
+    }
+    return ClientOrder.fromJson(
+      jsonDecode(response.body) as Map<String, dynamic>,
+    );
+  }
+
+  Future<CheckoutResponse> checkout({
+    required String customerName,
+    required String customerEmail,
+    required List<CartItemPayload> items,
+    String? couponCode,
+  }) async {
+    final response = await _client.post(
+      _uri('/store/checkout'),
+      headers: const {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'customer_name': customerName.trim(),
+        'customer_email': customerEmail.trim().toLowerCase(),
+        'items': items
+            .map(
+              (item) => {
+                'variant_id': item.variantId,
+                'quantity': item.quantity,
+              },
+            )
+            .toList(),
+        if (couponCode != null && couponCode.trim().isNotEmpty)
+          'coupon_code': couponCode.trim().toUpperCase(),
+      }),
+    );
+    if (response.statusCode != 201) {
+      throw ApiException(_errorMessage(response.body, response.statusCode));
+    }
+    return CheckoutResponse.fromJson(
+      jsonDecode(response.body) as Map<String, dynamic>,
+    );
   }
 
   String _errorMessage(String body, int statusCode) {

@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from sqlalchemy.orm import Session
 
@@ -7,7 +7,13 @@ from app.core.exceptions import ApiError
 from app.models.coupon import Coupon
 from app.repositories.audit import AuditRepository
 from app.repositories.coupon import CouponRepository
-from app.schemas.coupon import CouponCreate, CouponUpdate
+from app.repositories.order import OrderRepository
+from app.schemas.coupon import (
+    CouponCreate,
+    CouponUpdate,
+    CouponUsageItem,
+    CouponUsageResponse,
+)
 
 
 class CouponService:
@@ -17,6 +23,41 @@ class CouponService:
 
     def list_all(self) -> list[Coupon]:
         return self.coupons.list_all()
+
+    def usage_report(
+        self, start_date: date | None = None, end_date: date | None = None
+    ) -> CouponUsageResponse:
+        grouped: dict[str, dict[str, int]] = {}
+        for order in OrderRepository(self.db).list_all():
+            if (start_date is not None and order.created_at.date() < start_date) or (
+                end_date is not None and order.created_at.date() > end_date
+            ):
+                continue
+            if order.coupon_code is None:
+                continue
+            entry = grouped.setdefault(
+                order.coupon_code,
+                {"orders_count": 0, "total_discount_cents": 0},
+            )
+            entry["orders_count"] += 1
+            entry["total_discount_cents"] += order.discount_cents
+
+        items = [
+            CouponUsageItem(
+                code=coupon.code,
+                used_count=coupon.used_count,
+                orders_count=grouped.get(coupon.code, {}).get("orders_count", 0),
+                total_discount_cents=grouped.get(coupon.code, {}).get(
+                    "total_discount_cents", 0
+                ),
+            )
+            for coupon in self.coupons.list_all()
+        ]
+        return CouponUsageResponse(
+            items=items,
+            total_orders=sum(item.orders_count for item in items),
+            total_discount_cents=sum(item.total_discount_cents for item in items),
+        )
 
     def get(self, coupon_id: uuid.UUID) -> Coupon:
         coupon = self.coupons.get_by_id(coupon_id)

@@ -99,3 +99,5 @@ Segurança vem logo depois de funcionamento na ordem de prioridade do projeto. T
 - [x] Preço e disponibilidade do carrinho recalculados no backend (M-018).
 - [x] Desconto de cupom calculado no backend, sem aceitar valor do navegador (M-021).
 - [x] Criação e atualização de cupom auditadas (M-021).
+- [x] Criação de pedido auditada, com token de visitante armazenado apenas como hash (M-023).
+- [x] No Flutter, token de visitante trafega por argumento de rota e cabeçalho `X-Order-Token`, sem aparecer em URL, log ou resposta administrativa (M-028).

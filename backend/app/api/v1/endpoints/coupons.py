@@ -1,15 +1,18 @@
 import uuid
+from datetime import date
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
 
 from app.api.deps import AdminContext, get_current_admin
+from app.core.exceptions import ApiError
 from app.db.session import get_db
 from app.schemas.coupon import (
     CouponCreate,
     CouponListResponse,
     CouponResponse,
     CouponUpdate,
+    CouponUsageResponse,
 )
 from app.services.coupon import CouponService
 
@@ -49,6 +52,22 @@ def create_coupon(
         user_agent=user_agent,
     )
     return CouponResponse.model_validate(coupon)
+
+
+@router.get("/usage", response_model=CouponUsageResponse)
+def usage_report(
+    start_date: date | None = None,
+    end_date: date | None = None,
+    context: AdminContext = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+) -> CouponUsageResponse:
+    if start_date is not None and end_date is not None and start_date > end_date:
+        raise ApiError(
+            status_code=422,
+            code="INVALID_DATE_RANGE",
+            message="Intervalo de datas invalido.",
+        )
+    return CouponService(db).usage_report(start_date, end_date)
 
 
 @router.patch("/{coupon_id}", response_model=CouponResponse)

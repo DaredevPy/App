@@ -5,6 +5,8 @@ from app.models.coupon import Coupon
 from app.models.inventory import Inventory
 from app.models.inventory_movement import InventoryMovement
 from app.models.login_attempt import LoginAttempt
+from app.models.order import Order
+from app.models.order_item import OrderItem
 from app.models.product import Product
 from app.models.product_variant import ProductVariant
 from app.models.store import Store
@@ -18,6 +20,8 @@ __all__ = [
     "Inventory",
     "InventoryMovement",
     "LoginAttempt",
+    "Order",
+    "OrderItem",
     "Product",
     "ProductVariant",
     "Role",

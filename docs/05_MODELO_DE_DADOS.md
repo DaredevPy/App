@@ -114,6 +114,8 @@ CUPONS -------> PEDIDOS
 - `inventory_movements` (M-015, migration `0008_inventory_tables`): `id` UUID, `inventory_id` (FK), `movement_type`, `quantity`, `notes` opcional e `created_at`. Toda alteração de saldo gera movimento; a inicialização registra `entrada_inicial`.
 - Alerta de estoque baixo (M-017): consulta derivada, sem nova tabela; considera `quantity <= low_stock_threshold` em produtos ativos com variações ativas.
 - `coupons` (M-021, migration `0009_coupons`): `id` UUID, `code` único normalizado em maiúsculas, descrição, `discount_type` (`percentual` ou `valor_fixo`), `percent_basis_points` (basis points, inteiro), `discount_cents`, `min_subtotal_cents`, `max_discount_cents`, `usage_limit`, `used_count`, `expires_at`, `is_active` e timestamps. Nenhum percentual é armazenado como ponto flutuante.
+- `orders` (M-022, migration `0010_order_tables`): `id` UUID, cliente, subtotal/desconto/total em centavos, `coupon_code` opcional, `access_token_hash` único para consulta do visitante e timestamps. Sem coluna de status: transições dependem de D-11.
+- `order_items` (M-022, migration `0010_order_tables`): `id` UUID, `order_id` (FK), `product_id`/`variant_id` (FK), `product_name`, `variant_sku`, cor, tamanho, `unit_price_cents`, `quantity` e `line_total_cents`. Snapshot imutável do momento da compra.
 - `roles` (M-006, migration `0002_security_tables`): `id` UUID, `name` único, `description` e timestamps.
 - `users` (M-006): `id` UUID, `email` único, `password_hash`, `full_name`, `is_active`, `role_id` (FK), `last_login_at` e timestamps.
 - `user_sessions` (M-006): `id` UUID, `user_id` (FK), `token_hash` único, `expires_at`, `last_seen_at`, `revoked_at` e `created_at`.

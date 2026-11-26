@@ -47,3 +47,16 @@ class CouponResponse(BaseModel):
 
 class CouponListResponse(BaseModel):
     items: list[CouponResponse]
+
+
+class CouponUsageItem(BaseModel):
+    code: str
+    used_count: int
+    orders_count: int
+    total_discount_cents: int
+
+
+class CouponUsageResponse(BaseModel):
+    items: list[CouponUsageItem]
+    total_orders: int
+    total_discount_cents: int

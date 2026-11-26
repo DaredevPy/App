@@ -1,0 +1,73 @@
+RELATORIO 0.31
+=====================================================
+Missão: M-031 - Filtros, paginação e testes de concorrência
+Fase: 7 - Administração
+Início: 2026-11-26
+Conclusão: 2026-11-26
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisão humana ainda não realizada)
+Status final: CONCLUÍDA COM RESSALVAS
+
+1. OBJETIVO
+   Fechar o bloco com consultas administrativas filtráveis e proteger a última unidade de estoque contra dupla venda.
+
+2. O QUE FOI ENTREGUE
+   - Paginação em `/admin/orders` com `page`, `page_size` e `total`.
+   - Filtro por e-mail e intervalo de datas em pedidos.
+   - Filtro por intervalo de datas nos relatórios de vendas e uso de cupons.
+   - Erro 422 `INVALID_DATE_RANGE` para intervalos invertidos.
+   - Teste com dois checkouts simultâneos disputando uma única unidade.
+
+3. O QUE FICOU DE FORA
+   - Filtro por status: depende de D-11.
+   - Filtro por clientela, produto ou forma de pagamento: fora do escopo.
+   - Bloqueio distribuído dedicado: não implementado.
+   - PostgreSQL real, navegador e novos commits.
+
+4. ARQUIVOS CRIADOS OU ALTERADOS
+   - backend/app/repositories/order.py.
+   - backend/app/api/v1/endpoints/admin_orders.py, coupons.py e reports.py.
+   - backend/app/services/coupon.py e report.py.
+   - backend/tests/api/test_admin_orders.py e tests/integration/test_checkout_concurrency.py.
+   - docs/07_API.md e STATUS_DO_PROJETO.md.
+   - Relatorio_0.31.txt: novo.
+
+5. DECISÕES
+   Tomadas: nenhuma nova. D-05, D-11 e D-04 permanecem pendentes.
+
+6. TESTES
+   - `python -m pytest -q`: 127 passaram.
+   - `alembic upgrade head/current/check/downgrade base/current`: 0010 (head) e `No new upgrade operations detected.`
+   - `flutter analyze`: sem issues.
+   - `flutter test`: 9 passaram.
+   - Novos cenários: paginação, filtro por e-mail, intervalo inválido e concorrência pela última unidade.
+
+7. CRITÉRIOS DE ACEITAÇÃO
+   - [x] Listagem administrativa paginada.
+   - [x] Relatórios respeitam intervalo de datas.
+   - [x] Uma única baixa de estoque na última unidade.
+   - [x] Nenhuma decisão pendente foi tomada.
+
+8. PROBLEMAS, RISCOS E DÍVIDAS TÉCNICAS
+   - Concorrência validada em SQLite; PostgreSQL real ainda precisará de teste de carga.
+   - O teste usa `ThreadPoolExecutor`, não requisições HTTP paralelas completas.
+   - `UPDATE ... WHERE quantity >= :quantity` evita oversell, mas não é substituto de reserva D-05.
+   - Datas são comparadas pela data local retornada pelo banco.
+
+9. DIVERGÊNCIAS ENTRE DOCUMENTAÇÃO E CÓDIGO
+   - Nenhuma.
+
+10. COMO VERIFICAR
+    - python -m pytest -q
+    - alembic check
+    - flutter analyze
+    - flutter test
+
+11. DOCUMENTOS ATUALIZADOS
+    - docs/07_API.md e STATUS_DO_PROJETO.md.
+
+12. GIT
+    Branch: master; nenhum commit; pré-existente e6aeeaf VS_01.
+
+13. PRÓXIMA MISSÃO SUGERIDA
+    - M-032 depende do Product Owner: pagamento Mercado Pago (D-04/D-11), status do pedido (D-11) ou painel administrativo.

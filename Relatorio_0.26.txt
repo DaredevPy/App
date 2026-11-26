@@ -1,0 +1,63 @@
+RELATORIO 0.26
+=====================================================
+Missão: M-026 - Consulta administrativa de pedidos
+Fase: 6 - Comercial
+Início: 2026-11-26
+Conclusão: 2026-11-26
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisão humana ainda não realizada)
+Status final: CONCLUÍDA COM RESSALVAS
+
+1. OBJETIVO
+   Permitir que administradores consultem pedidos e snapshots sem expor o token do visitante.
+
+2. O QUE FOI ENTREGUE
+   - `GET /api/v1/admin/orders` com lista simples, ordenada por criação.
+   - `GET /api/v1/admin/orders/{id}` com itens e totais.
+   - Proteção por sessão administrativa.
+   - Resposta sem `access_token_hash`.
+
+3. O QUE FICOU DE FORA
+   - Filtros e paginação reais: M-031.
+   - Gestão de status: depende de D-11.
+   - Painel administrativo Flutter: fora deste bloco.
+   - PostgreSQL real e novos commits.
+
+4. ARQUIVOS CRIADOS OU ALTERADOS
+   - backend/app/api/v1/endpoints/admin_orders.py e api/v1/router.py.
+   - backend/tests/api/test_admin_orders.py.
+   - docs/07_API.md e STATUS_DO_PROJETO.md.
+   - Relatorio_0.26.txt: novo.
+
+5. DECISÕES
+   Tomadas: nenhuma nova.
+
+6. TESTES
+   - `python -m pytest -q tests/api/test_admin_orders.py`: 3 passaram.
+   - Cenários: sessão ausente, listagem/detalhe, pedido inexistente.
+
+7. CRITÉRIOS DE ACEITAÇÃO
+   - [x] Rotas protegidas no backend.
+   - [x] Snapshot intacto.
+   - [x] Hash do token omitido.
+   - [x] Erros padronizados.
+
+8. PROBLEMAS, RISCOS E DÍVIDAS TÉCNICAS
+   - `page` e `page_size` ainda são valores fixos até M-031.
+   - Dados pessoais do cliente aparecem para administradores autorizados; auditoria de leitura não foi criada.
+   - Nenhum status de pedido disponível.
+
+9. DIVERGÊNCIAS ENTRE DOCUMENTAÇÃO E CÓDIGO
+   - Nenhuma.
+
+10. COMO VERIFICAR
+    - python -m pytest -q tests/api/test_admin_orders.py
+
+11. DOCUMENTOS ATUALIZADOS
+    - docs/07_API.md e STATUS_DO_PROJETO.md.
+
+12. GIT
+    Branch: master; nenhum commit; pré-existente e6aeeaf VS_01.
+
+13. PRÓXIMA MISSÃO SUGERIDA
+    - M-027 - Checkout no Flutter.

@@ -1,0 +1,70 @@
+RELATORIO 0.27
+=====================================================
+Missão: M-027 - Checkout no Flutter
+Fase: 5 - Loja
+Início: 2026-11-26
+Conclusão: 2026-11-26
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisão humana ainda não realizada)
+Status final: CONCLUÍDA COM RESSALVAS
+
+1. OBJETIVO
+   Permitir finalizar o pedido no Flutter Web usando o checkout público do backend.
+
+2. O QUE FOI ENTREGUE
+   - Formulário de nome e e-mail no carrinho.
+   - Botão `Finalizar pedido` enviando itens e cupom para `POST /store/checkout`.
+   - Modelos Dart para `order` e `access_token`.
+   - Limpeza do carrinho após confirmação da criação do pedido.
+   - Exibição do total do pedido criado.
+
+3. O QUE FICOU DE FORA
+   - Tela de confirmação persistente: M-028.
+   - Pagamento, frete e status: D-04, D-06 e D-11.
+   - Armazenamento seguro do token: M-028.
+   - PostgreSQL real, navegador e novos commits.
+
+4. ARQUIVOS CRIADOS OU ALTERADOS
+   - frontend/lib/features/checkout/data/models/order.dart.
+   - frontend/lib/core/network/api_client.dart.
+   - frontend/lib/features/products/data/repositories/catalog_repository.dart.
+   - frontend/lib/features/cart/presentation/pages/cart_page.dart.
+   - frontend/test/widget_test.dart.
+   - docs/06_SEGURANCA.md e STATUS_DO_PROJETO.md.
+   - Relatorio_0.27.txt: novo.
+
+5. DECISÕES
+   Tomadas: nenhuma nova.
+
+6. TESTES
+   - `flutter analyze`: sem issues.
+   - `flutter test`: 8 testes passaram.
+   - Novo cenário: checkout envia e-mail normalizado e cupom em maiúsculas, limpa o carrinho e exibe o total.
+
+7. CRITÉRIOS DE ACEITAÇÃO
+   - [x] Backend continua calculando preço, desconto e total.
+   - [x] Cliente envia apenas dados do comprador, itens e cupom.
+   - [x] Carrinho limpo somente após sucesso.
+   - [x] Erros da API exibidos ao usuário.
+
+8. PROBLEMAS, RISCOS E DÍVIDAS TÉCNICAS
+   - Token de acesso fica apenas em memória nesta missão e ainda não permite consulta posterior.
+   - Repositório de catálogo acumulou método de checkout; separar em repositório próprio se o módulo crescer.
+   - Sem validação local de e-mail; backend rejeita e-mail inválido.
+   - Sem feedback visual de pedido em processamento além do indicador de carregamento.
+
+9. DIVERGÊNCIAS ENTRE DOCUMENTAÇÃO E CÓDIGO
+   - Nenhuma.
+
+10. COMO VERIFICAR
+    - flutter analyze
+    - flutter test
+
+11. DOCUMENTOS ATUALIZADOS
+    - docs/06_SEGURANCA.md e STATUS_DO_PROJETO.md.
+
+12. GIT
+    Branch: master; nenhum commit; pré-existente e6aeeaf VS_01.
+
+13. PRÓXIMA MISSÃO SUGERIDA
+    - M-028 - Confirmação do pedido no Flutter.

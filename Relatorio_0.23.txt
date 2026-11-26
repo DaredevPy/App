@@ -1,0 +1,73 @@
+RELATORIO 0.23
+=====================================================
+Missão: M-023 - Serviço de criação de pedido com débito atômico e uso de cupom
+Fase: 6 - Comercial
+Início: 2026-11-26
+Conclusão: 2026-11-26
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisão humana ainda não realizada)
+Status final: CONCLUÍDA COM RESSALVAS
+
+1. OBJETIVO
+   Confirmar carrinho em uma transação: recalcular valores, debitar estoque, registrar snapshot e contabilizar uso do cupom.
+
+2. O QUE FOI ENTREGUE
+   - `OrderService.checkout` em uma única transação.
+   - Reutilização da validação de carrinho e do cálculo de cupom do backend.
+   - Débito atômico por variação com `commit=False`, compartilhando a transação do pedido.
+   - Snapshot em `order_items` com nome, SKU, cor, tamanho, preço e quantidade.
+   - Token de acesso do visitante gerado e armazenado somente como hash.
+   - Incremento de `used_count` do cupom aplicado.
+   - Auditoria `ORDER_CREATED`.
+   - Rollback completo em estoque insuficiente ou cupom inválido.
+
+3. O QUE FICOU DE FORA
+   - Endpoint HTTP: M-024.
+   - Consulta do pedido: M-025 e M-026.
+   - Status, pagamento, frete e cancelamento: dependem de D-11, D-04 e D-06.
+   - PostgreSQL real, navegador e novos commits.
+
+4. ARQUIVOS CRIADOS OU ALTERADOS
+   - backend/app/services/order.py.
+   - backend/app/schemas/order.py.
+   - backend/app/services/inventory.py (parâmetro `commit`).
+   - backend/tests/integration/test_order_service.py.
+   - docs/06_SEGURANCA.md e STATUS_DO_PROJETO.md.
+   - Relatorio_0.23.txt: novo.
+
+5. DECISÕES
+   Tomadas: nenhuma nova. D-05, D-06 e D-11 seguem pendentes.
+
+6. TESTES
+   - `python -m pytest -q tests/integration/test_order_service.py`: 3 passaram.
+   - Cenários: sucesso com 10% de desconto, rollback por estoque insuficiente, rollback por cupom inexistente.
+
+7. CRITÉRIOS DE ACEITAÇÃO
+   - [x] Totais recalculados no backend.
+   - [x] Estoque debitado na mesma transação do pedido.
+   - [x] Snapshot gravado.
+   - [x] Cupom contabilizado.
+   - [x] Token nunca gravado em claro.
+   - [x] Auditoria sem segredo.
+   - [ ] Endpoint e integração frontend (pendentes).
+
+8. PROBLEMAS, RISCOS E DÍVIDAS TÉCNICAS
+   - Sem status, o pedido criado ainda não distingue pago/pendente.
+   - Sem reserva D-05; validação e débito acontecem no mesmo ponto de confirmação.
+   - Token de visitante sem validade definida.
+   - Testes de rollback usam SQLite.
+
+9. DIVERGÊNCIAS ENTRE DOCUMENTAÇÃO E CÓDIGO
+   - Nenhuma.
+
+10. COMO VERIFICAR
+    - python -m pytest -q tests/integration/test_order_service.py
+
+11. DOCUMENTOS ATUALIZADOS
+    - docs/06_SEGURANCA.md e STATUS_DO_PROJETO.md.
+
+12. GIT
+    Branch: master; nenhum commit; pré-existente e6aeeaf VS_01.
+
+13. PRÓXIMA MISSÃO SUGERIDA
+    - M-024 - Endpoint público de checkout como visitante.

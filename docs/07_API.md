@@ -220,4 +220,38 @@ Registrar aqui, a cada missão, o contrato de cada endpoint criado: método, rot
 - `POST /api/v1/admin/coupons`: cria cupom com `code`, `discount_type`, `percent_basis_points` ou `discount_cents`, limites opcionais e validade; 409 `COUPON_EXISTS` para código repetido; 422 `INVALID_COUPON` para configuração inválida.
 - `PATCH /api/v1/admin/coupons/{id}`: atualiza descrição, `is_active`, `usage_limit`, `expires_at` e `max_discount_cents`; desativação é lógica.
 - Regras de aplicação: cupom ativo, não expirado, com usos disponíveis e `subtotal >= min_subtotal_cents`; erros `COUPON_NOT_FOUND`, `COUPON_INACTIVE`, `COUPON_EXPIRED`, `COUPON_EXHAUSTED` e `COUPON_MIN_SUBTOTAL`.
+- `GET /api/v1/admin/coupons/usage` (M-029): requer sessão administrativa; agrupa pedidos por `coupon_code` e retorna `used_count`, `orders_count`, `total_discount_cents` por cupom e totais gerais. Pedidos sem cupom são ignorados.
+
+### Relatório de vendas (M-030)
+
+- `GET /api/v1/admin/reports/sales`: requer sessão administrativa.
+- Retorna total de pedidos, faturamento bruto somado de `orders.total_cents`, desconto total, itens vendidos, ticket médio inteiro e agrupamento por dia.
+- O relatório não calcula lucro: não há custo de mercadoria, taxas, frete ou despesas.
 - Percentual usa `basis_points` inteiros (1500 = 15%) com arredondamento para centavos e teto opcional; valor fixo nunca excede o subtotal.
+
+### Checkout público (M-024)
+
+- `POST /api/v1/store/checkout`: corpo `{customer_name, customer_email, items, coupon_code?}`; sem sessão e sem CSRF.
+- Saída 201 com `order` (snapshot e totais) e `access_token` de consulta do visitante.
+- Valores são recalculados no backend; estoque é debitado na mesma transação; cupom é contabilizado.
+- Erros: 422 `INVALID_EMAIL`, 409 `CART_UNAVAILABLE`, 404 `COUPON_NOT_FOUND`.
+- Nenhum status de pedido é definido nesta missão (D-11 pendente).
+
+### Consulta pública do pedido (M-025)
+
+- `GET /api/v1/store/orders/{id}` com cabeçalho obrigatório `X-Order-Token`; saída 200 `OrderResponse`.
+- Token é comparado como hash com `hmac.compare_digest`; nunca é aceito pela URL.
+- Token inválido ou pedido inexistente retorna 404 `ORDER_NOT_FOUND`; cabeçalho ausente retorna 422.
+
+### Pedidos administrativos (M-026)
+
+- `GET /api/v1/admin/orders`: requer sessão administrativa; lista pedidos mais recentes primeiro com `items`, `total`, `page` e `page_size`.
+- `GET /api/v1/admin/orders/{id}`: requer sessão administrativa; retorna `OrderResponse`.
+- Hash do token de visitante nunca é exposto nas respostas.
+
+### Filtros e paginação (M-031)
+
+- `GET /api/v1/admin/orders` aceita `page` (padrão 1), `page_size` (1 a 100, padrão 20), `customer_email`, `start_date` e `end_date`.
+- `GET /api/v1/admin/reports/sales` e `GET /api/v1/admin/coupons/usage` aceitam `start_date` e `end_date`.
+- Intervalo invertido retorna 422 `INVALID_DATE_RANGE`.
+- Paginação devolve `total`, `page` e `page_size` no corpo; nenhum filtro depende de status de pedido.
