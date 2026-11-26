@@ -28,6 +28,25 @@ class ProductService:
             category_id=category_id, status=status, include_archived=include_archived
         )
 
+    def list_filtered(
+        self,
+        *,
+        category_id: uuid.UUID | None,
+        status: str | None,
+        include_archived: bool,
+        page: int,
+        page_size: int,
+        search: str | None = None,
+    ) -> tuple[list[Product], int]:
+        return self.products.list_filtered(
+            category_id=category_id,
+            status=status,
+            include_archived=include_archived,
+            page=page,
+            page_size=page_size,
+            search=search,
+        )
+
     def get(self, product_id: uuid.UUID) -> Product:
         product = self.products.get_by_id(product_id)
         if product is None:

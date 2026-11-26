@@ -1,0 +1,59 @@
+RELATORIO 0.37
+=====================================================
+Missão: M-037 - Exportação CSV de vendas
+Fase: 7 - Administração
+Início: 2026-11-26
+Conclusão: 2026-11-26
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisão humana ainda não realizada)
+Status final: CONCLUÍDA COM RESSALVAS
+
+1. OBJETIVO
+   Exportar o relatório diário de vendas em CSV com os mesmos filtros do relatório JSON.
+
+2. O QUE FOI ENTREGUE
+   - `GET /admin/reports/sales.csv`.
+   - Colunas `data`, `pedidos` e `faturamento_centavos`.
+   - `Content-Disposition` com `vendas.csv`.
+   - Validação `INVALID_DATE_RANGE` preservada.
+
+3. O QUE FOI ENTREGUE FORA DO ESCOPO
+   - Nada.
+
+4. ARQUIVOS CRIADOS OU ALTERADOS
+   - backend/app/api/v1/endpoints/reports.py.
+   - backend/tests/api/test_admin_sales_report.py.
+   - docs/07_API.md e STATUS_DO_PROJETO.md.
+   - Relatorio_0.37.txt: novo.
+
+5. DECISÕES
+   Tomadas: nenhuma nova.
+
+6. TESTES
+   - `python -m pytest -q tests/api/test_admin_sales_report.py`: 5 passaram.
+
+7. CRITÉRIOS DE ACEITAÇÃO
+   - [x] Rota exige sessão administrativa.
+   - [x] CSV contém cabeçalho e linhas diárias.
+   - [x] Filtros de data aplicados.
+   - [x] Intervalo inválido retorna 422.
+
+8. PROBLEMAS, RISCOS E DÍVIDAS TÉCNICAS
+   - Exportação não inclui desconto total nem itens vendidos por dia.
+   - CSV não usa BOM para compatibilidade com Excel em todas as localizações.
+   - Sem limite de tamanho para exportações muito grandes.
+
+9. DIVERGÊNCIAS ENTRE DOCUMENTAÇÃO E CÓDIGO
+   - Nenhuma.
+
+10. COMO VERIFICAR
+    - python -m pytest -q tests/api/test_admin_sales_report.py
+
+11. DOCUMENTOS ATUALIZADOS
+    - docs/07_API.md e STATUS_DO_PROJETO.md.
+
+12. GIT
+    Branch: master; nenhum commit; pré-existente e6aeeaf VS_01.
+
+13. PRÓXIMA MISSÃO SUGERIDA
+    - M-038 - Exportação CSV de cupons.

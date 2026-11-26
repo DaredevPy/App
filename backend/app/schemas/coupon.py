@@ -47,6 +47,9 @@ class CouponResponse(BaseModel):
 
 class CouponListResponse(BaseModel):
     items: list[CouponResponse]
+    total: int = 0
+    page: int = 1
+    page_size: int = 20
 
 
 class CouponUsageItem(BaseModel):

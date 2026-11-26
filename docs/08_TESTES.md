@@ -85,7 +85,9 @@ flutter test
 flutter analyze
 ```
 
-O backend usa SQLite em `test_backend.db` para verificação local rápida. Para executar a suíte contra PostgreSQL real, defina `TEST_DATABASE_URL` com a URL de um banco exclusivo de teste; a variável `DATABASE_URL` do processo de teste é substituída por ela antes da importação da aplicação. A migração pode ser validada separadamente com `alembic upgrade head` / `alembic downgrade base`.
+O backend usa SQLite em `test_backend.db` para verificação local rápida. Para executar a suíte contra PostgreSQL real, defina `TEST_DATABASE_URL` com a URL de um banco exclusivo de teste; a variável `DATABASE_URL` do processo de teste é substituída por ela antes da importação da aplicação. A migração pode ser validada separadamente com `alembic upgrade head` / `alembic current` / `alembic check` / `alembic downgrade base`, com `SECRET_KEY` e `DATABASE_URL` definidos no ambiente.
+
+Verificação final do bloco M-032 a M-041: 145 testes backend passando, 9 testes frontend passando, `flutter analyze` sem problemas e Alembic na revisão `0010 (head)` sem novas operações de upgrade.
 
 Integração contínua (CI) executando a suíte a cada alteração **(a definir)**.
 

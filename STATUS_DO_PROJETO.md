@@ -1,14 +1,14 @@
 # Status do Projeto
 
 > Atualizado em: 26/11/2026
-> Fase atual: **4. Estoque**
+> Fase atual: **8. Homologação**
 > Referência do estado real: Git e código. Se este arquivo divergir do repositório, o repositório vence. Corrija este arquivo.
 
 Legenda: `[x]` pronto · `[~]` em andamento ou aguardando revisão · `[ ]` não iniciado
 
 ## Resumo
 
-Fase 1 concluída. Fase 2 concluída com autenticação, sessões, proteção administrativa e auditoria. Bloco M-022 a M-031 concluído: pedidos, checkout, consultas, confirmação no Flutter, relatórios, filtros, paginação e teste de concorrência. Suítes com 127 testes backend e 9 testes frontend passando; Alembic 0010 sem divergências.
+Fase 1 concluída. Fase 2 concluída com autenticação, sessões, proteção administrativa e auditoria. Bloco M-032 a M-041 concluído: busca/paginação, auditoria de leitura, exportações CSV, readiness do banco, correlation ID e documentação operacional. Verificação final: 145 testes backend e 9 testes frontend passando; `flutter analyze` sem problemas; Alembic 0010 sem divergências.
  Ainda sem revisão humana, sem novos commits (existe o commit pré-existente `e6aeeaf VS_01`) e sem PostgreSQL real neste ambiente.
 
 ## Fase 1. Fundação
@@ -93,7 +93,7 @@ D-01, D-02 e D-12 estão decididas. O subitem de `store_id` da D-12 segue penden
 
 ## Próxima missão sugerida
 
-1. M-032 - Pagamento Mercado Pago, status do pedido ou painel administrativo, conforme decisão do Product Owner (D-11, D-04 e priorização).
+1. Nenhuma missão automática iniciada; aguardando revisão humana e decisões pendentes listadas em `docs/DECISOES.md`.
 
 ## Histórico de relatórios
 
@@ -130,3 +130,13 @@ D-01, D-02 e D-12 estão decididas. O subitem de `store_id` da D-12 segue penden
 | Relatorio_0.29.txt | M-029 - Relatório de uso de cupons | 2026-11-26 |
 | Relatorio_0.30.txt | M-030 - Relatório administrativo de vendas | 2026-11-26 |
 | Relatorio_0.31.txt | M-031 - Filtros, paginação e concorrência | 2026-11-26 |
+| Relatorio_0.32.txt | M-032 - Busca e paginação de categorias | 2026-11-26 |
+| Relatorio_0.33.txt | M-033 - Busca e paginação de produtos | 2026-11-26 |
+| Relatorio_0.34.txt | M-034 - Busca e paginação de variações | 2026-11-26 |
+| Relatorio_0.35.txt | M-035 - Busca e paginação de cupons | 2026-11-26 |
+| Relatorio_0.36.txt | M-036 - Auditoria de leitura administrativa | 2026-11-26 |
+| Relatorio_0.37.txt | M-037 - Exportação CSV de vendas | 2026-11-26 |
+| Relatorio_0.38.txt | M-038 - Exportação CSV de cupons | 2026-11-26 |
+| Relatorio_0.39.txt | M-039 - Health readiness do banco | 2026-11-26 |
+| Relatorio_0.40.txt | M-040 - Correlation ID em logs | 2026-11-26 |
+| Relatorio_0.41.txt | M-041 - Documentação operacional e verificação final | 2026-11-26 |

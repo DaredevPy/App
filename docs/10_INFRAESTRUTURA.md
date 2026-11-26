@@ -57,6 +57,11 @@ A definir:
 ## 7. Monitoramento e logs
 
 - Logs estruturados do backend, sem dados sensíveis.
+- `GET /api/v1/health`: verificação simples de processo.
+- `GET /api/v1/ready`: verifica conectividade com o banco; 503 quando indisponível.
+- Correlation ID: `X-Correlation-ID` informado pelo cliente ou UUID gerado, devolvido na resposta e registrado nos logs sem query string (M-040).
+- Leituras administrativas geram `ADMIN_READ` com autor, caminho, IP e user-agent (M-036).
+- Exportações CSV administrativas: `/api/v1/admin/reports/sales.csv` e `/api/v1/admin/coupons/usage.csv`.
 - Monitoramento de disponibilidade da loja, API e webhook.
 - Alertas para falhas de webhook, erros 5xx e banco indisponível.
 - Retenção de logs **(a definir)**.

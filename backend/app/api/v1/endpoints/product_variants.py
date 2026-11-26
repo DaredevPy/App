@@ -1,6 +1,6 @@
 import uuid
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
 
 from app.api.deps import AdminContext, get_current_admin
@@ -26,14 +26,24 @@ def _client_info(request: Request) -> tuple[str | None, str | None]:
 def list_variants(
     product_id: uuid.UUID,
     include_inactive: bool = False,
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+    search: str | None = Query(default=None, max_length=64),
     context: AdminContext = Depends(get_current_admin),
     db: Session = Depends(get_db),
 ) -> VariantListResponse:
-    variants = ProductVariantService(db).list_by_product(
-        product_id, include_inactive=include_inactive
+    variants, total = ProductVariantService(db).list_filtered(
+        product_id,
+        include_inactive=include_inactive,
+        page=page,
+        page_size=page_size,
+        search=search,
     )
     return VariantListResponse(
-        items=[VariantResponse.model_validate(variant) for variant in variants]
+        items=[VariantResponse.model_validate(variant) for variant in variants],
+        total=total,
+        page=page,
+        page_size=page_size,
     )
 
 

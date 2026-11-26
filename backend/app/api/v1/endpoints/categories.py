@@ -1,6 +1,6 @@
 import uuid
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
 
 from app.api.deps import AdminContext, get_current_admin
@@ -25,12 +25,23 @@ def _client_info(request: Request) -> tuple[str | None, str | None]:
 @router.get("", response_model=CategoryListResponse)
 def list_categories(
     include_inactive: bool = False,
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+    search: str | None = Query(default=None, max_length=120),
     context: AdminContext = Depends(get_current_admin),
     db: Session = Depends(get_db),
 ) -> CategoryListResponse:
-    categories = CategoryService(db).list_all(include_inactive=include_inactive)
+    categories, total = CategoryService(db).list_filtered(
+        include_inactive=include_inactive,
+        page=page,
+        page_size=page_size,
+        search=search,
+    )
     return CategoryListResponse(
-        items=[CategoryResponse.model_validate(category) for category in categories]
+        items=[CategoryResponse.model_validate(category) for category in categories],
+        total=total,
+        page=page,
+        page_size=page_size,
     )
 
 

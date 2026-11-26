@@ -52,3 +52,6 @@ class VariantResponse(BaseModel):
 
 class VariantListResponse(BaseModel):
     items: list[VariantResponse]
+    total: int = 0
+    page: int = 1
+    page_size: int = 20

@@ -40,3 +40,6 @@ class ProductResponse(BaseModel):
 
 class ProductListResponse(BaseModel):
     items: list[ProductResponse]
+    total: int = 0
+    page: int = 1
+    page_size: int = 20

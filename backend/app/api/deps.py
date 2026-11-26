@@ -128,3 +128,22 @@ def get_current_admin(
     sessions.touch(session)
     db.commit()
     return AdminContext(user=user, session=session)
+
+
+def audit_admin_read(
+    request: Request,
+    context: AdminContext = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+) -> None:
+    if request.method != "GET":
+        return
+    ip_address, user_agent = _client_info(request)
+    AuditRepository(db).record(
+        "ADMIN_READ",
+        actor_id=context.user.id,
+        actor_email=context.user.email,
+        ip_address=ip_address,
+        user_agent=user_agent,
+        details={"path": request.url.path},
+    )
+    db.commit()

@@ -24,6 +24,21 @@ class CategoryService:
     def list_all(self, *, include_inactive: bool = False) -> list[Category]:
         return self.categories.list_all(include_inactive=include_inactive)
 
+    def list_filtered(
+        self,
+        *,
+        include_inactive: bool,
+        page: int,
+        page_size: int,
+        search: str | None = None,
+    ) -> tuple[list[Category], int]:
+        return self.categories.list_filtered(
+            include_inactive=include_inactive,
+            page=page,
+            page_size=page_size,
+            search=search,
+        )
+
     def get(self, category_id: uuid.UUID) -> Category:
         category = self.categories.get_by_id(category_id)
         if category is None:

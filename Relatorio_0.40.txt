@@ -1,0 +1,61 @@
+RELATORIO 0.40
+=====================================================
+Missão: M-040 - Correlation ID em logs
+Fase: 8 - Homologação
+Início: 2026-11-26
+Conclusão: 2026-11-26
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisão humana ainda não realizada)
+Status final: CONCLUÍDA COM RESSALVAS
+
+1. OBJETIVO
+   Permitir rastrear requisições nos logs por identificador único, sem registrar dados sensíveis.
+
+2. O QUE FOI ENTREGUE
+   - Middleware `CorrelationIdMiddleware`.
+   - Cabeçalho `X-Correlation-ID` aceito ou UUID gerado.
+   - Correlation ID devolvido no cabeçalho da resposta e incluído no log de conclusão da requisição.
+   - Log com método, caminho, status e duração; sem query string.
+
+3. O QUE FICOU DE FORA
+   - Propagação automática para serviços externos.
+   - Correlation ID em eventos de auditoria.
+   - Formato de log JSON.
+
+4. ARQUIVOS CRIADOS OU ALTERADOS
+   - backend/app/core/logging.py e main.py.
+   - backend/tests/api/test_correlation_id.py: novo.
+   - docs/04_ARQUITETURA.md, docs/06_SEGURANCA.md e STATUS_DO_PROJETO.md.
+   - Relatorio_0.40.txt: novo.
+
+5. DECISÕES
+   Tomadas: nenhuma nova.
+
+6. TESTES
+   - `python -m pytest -q tests/api/test_correlation_id.py`: 3 passaram.
+
+7. CRITÉRIOS DE ACEITAÇÃO
+   - [x] ID gerado quando ausente.
+   - [x] ID informado é devolvido.
+   - [x] ID aparece no log.
+   - [x] Query string sensível não aparece no log da requisição.
+
+8. PROBLEMAS, RISCOS E DÍVIDAS TÉCNICAS
+   - Logs ainda são textuais, não estruturados em JSON.
+   - Correlation ID não integrado a `AuditEvent`.
+   - Cabeçalhos inválidos são substituídos por UUID.
+
+9. DIVERGÊNCIAS ENTRE DOCUMENTAÇÃO E CÓDIGO
+   - Nenhuma.
+
+10. COMO VERIFICAR
+    - python -m pytest -q tests/api/test_correlation_id.py
+
+11. DOCUMENTOS ATUALIZADOS
+    - docs/04_ARQUITETURA.md, docs/06_SEGURANCA.md e STATUS_DO_PROJETO.md.
+
+12. GIT
+    Branch: master; nenhum commit; pré-existente e6aeeaf VS_01.
+
+13. PRÓXIMA MISSÃO SUGERIDA
+    - M-041 - Documentação operacional e verificação final.

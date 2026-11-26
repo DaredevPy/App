@@ -1,0 +1,61 @@
+RELATORIO 0.36
+=====================================================
+Missão: M-036 - Auditoria de leitura administrativa
+Fase: 7 - Administração
+Início: 2026-11-26
+Conclusão: 2026-11-26
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisão humana ainda não realizada)
+Status final: CONCLUÍDA COM RESSALVAS
+
+1. OBJETIVO
+   Registrar leituras administrativas autenticadas sem incluir dados sensíveis nos eventos de auditoria.
+
+2. O QUE FOI ENTREGUE
+   - Evento `ADMIN_READ` para requisições `GET` em rotas administrativas.
+   - Registro centralizado nos roteadores administrativos.
+   - Autor, e-mail, IP, user-agent e caminho da requisição.
+   - Parâmetros de consulta não registrados.
+
+3. O QUE FICOU DE FORA
+   - Auditoria de leitura pública.
+   - Consulta administrativa dos eventos em painel.
+   - Política de retenção e limpeza de auditoria.
+
+4. ARQUIVOS CRIADOS OU ALTERADOS
+   - backend/app/api/deps.py e api/v1/router.py.
+   - backend/tests/api/test_admin_read_audit.py: novo.
+   - docs/06_SEGURANCA.md e STATUS_DO_PROJETO.md.
+   - Relatorio_0.36.txt: novo.
+
+5. DECISÕES
+   Tomadas: nenhuma nova.
+
+6. TESTES
+   - `python -m pytest -q tests/api/test_admin_read_audit.py`: 3 passaram.
+
+7. CRITÉRIOS DE ACEITAÇÃO
+   - [x] GET administrativo gera `ADMIN_READ`.
+   - [x] GET público não gera `ADMIN_READ`.
+   - [x] POST administrativo não gera `ADMIN_READ`.
+   - [x] Sem senha, token ou parâmetros de consulta no evento.
+
+8. PROBLEMAS, RISCOS E DÍVIDAS TÉCNICAS
+   - Evento é gravado antes da validação de recurso específico; 404 também é registrado como tentativa de leitura.
+   - Volume de auditoria pode crescer com listagens frequentes.
+   - Sem retenção ou consulta administrativa definida.
+
+9. DIVERGÊNCIAS ENTRE DOCUMENTAÇÃO E CÓDIGO
+   - Nenhuma.
+
+10. COMO VERIFICAR
+    - python -m pytest -q tests/api/test_admin_read_audit.py
+
+11. DOCUMENTOS ATUALIZADOS
+    - docs/06_SEGURANCA.md e STATUS_DO_PROJETO.md.
+
+12. GIT
+    Branch: master; nenhum commit; pré-existente e6aeeaf VS_01.
+
+13. PRÓXIMA MISSÃO SUGERIDA
+    - M-037 - Exportação CSV de vendas.

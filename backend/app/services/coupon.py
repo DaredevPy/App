@@ -24,6 +24,13 @@ class CouponService:
     def list_all(self) -> list[Coupon]:
         return self.coupons.list_all()
 
+    def list_filtered(
+        self, *, page: int, page_size: int, search: str | None = None
+    ) -> tuple[list[Coupon], int]:
+        return self.coupons.list_filtered(
+            page=page, page_size=page_size, search=search
+        )
+
     def usage_report(
         self, start_date: date | None = None, end_date: date | None = None
     ) -> CouponUsageResponse:

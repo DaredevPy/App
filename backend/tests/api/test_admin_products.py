@@ -206,3 +206,32 @@ def test_filter_by_category(clean_db) -> None:
 
     assert len(found) == 1
     assert missing == []
+
+
+def test_list_supports_search_and_pagination(clean_db) -> None:
+    seed_user_and_category()
+    client = authenticated_client()
+    headers = csrf_header(client)
+    category_id = client.get("/api/v1/admin/categories").json()["items"][0]["id"]
+    for name in ("Camiseta Azul", "Camiseta Vermelha", "Calça Jeans"):
+        response = client.post(
+            BASE_URL,
+            json={"name": name, "category_id": category_id},
+            headers=headers,
+        )
+        assert response.status_code == 201
+
+    second_page = client.get(BASE_URL, params={"page": 2, "page_size": 2})
+    searched = client.get(BASE_URL, params={"search": "camiseta"})
+
+    assert second_page.status_code == 200
+    assert second_page.json()["total"] == 3
+    assert second_page.json()["page"] == 2
+    assert second_page.json()["page_size"] == 2
+    assert len(second_page.json()["items"]) == 1
+    assert searched.status_code == 200
+    assert searched.json()["total"] == 2
+    assert {item["name"] for item in searched.json()["items"]} == {
+        "Camiseta Azul",
+        "Camiseta Vermelha",
+    }

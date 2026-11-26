@@ -31,6 +31,7 @@ Segurança vem logo depois de funcionamento na ordem de prioridade do projeto. T
 - Proteção contra XSS e CSRF conforme o mecanismo de sessão escolhido.
 - Limite de requisições (rate limiting) em endpoints sensíveis.
 - Logs sem senhas, tokens ou dados de pagamento.
+- Correlation ID aceito em `X-Correlation-ID` ou gerado como UUID, devolvido na resposta e incluído nos logs de requisição (M-040); query string não é registrada.
 
 ## 5. Integridade comercial
 
@@ -71,6 +72,7 @@ Segurança vem logo depois de funcionamento na ordem de prioridade do projeto. T
 
 - Registrar operações importantes: login administrativo, alteração de produto, preço, estoque, cupom, status de pedido e eventos de pagamento. Eventos de autenticação implementados na M-010; categorias na M-011; produtos e variações na M-012/M-013; inicialização de estoque na M-015; os demais entram com suas respectivas rotas.
 - Registros com data, autor e ação.
+- Leituras administrativas autenticadas registradas como `ADMIN_READ` com caminho da requisição, sem parâmetros de consulta, senhas, tokens ou dados de pagamento (M-036).
 
 ## 11. Backups e recuperação
 

@@ -1,0 +1,60 @@
+RELATORIO 0.34
+=====================================================
+Missão: M-034 - Busca e paginação de variações
+Fase: 3 - Catálogo
+Início: 2026-11-26
+Conclusão: 2026-11-26
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisão humana ainda não realizada)
+Status final: CONCLUÍDA COM RESSALVAS
+
+1. OBJETIVO
+   Permitir listar variações de um produto com busca textual e paginação, preservando o filtro de inativas.
+
+2. O QUE FOI ENTREGUE
+   - Parâmetros `search`, `page` e `page_size` em `GET /admin/products/{product_id}/variants`.
+   - Busca em SKU, cor e tamanho.
+   - Contagem total no corpo da resposta.
+
+3. O QUE FICOU DE FORA
+   - Ordenação configurável.
+   - Busca global entre produtos.
+   - Painel visual e decisões pendentes.
+
+4. ARQUIVOS CRIADOS OU ALTERADOS
+   - backend/app/repositories/product_variants.py, services/product_variants.py, schemas/product_variant.py e api/v1/endpoints/product_variants.py.
+   - backend/tests/api/test_admin_variants.py.
+   - docs/07_API.md e STATUS_DO_PROJETO.md.
+   - Relatorio_0.34.txt: novo.
+
+5. DECISÕES
+   Tomadas: nenhuma nova.
+
+6. TESTES
+   - `python -m pytest -q tests/api/test_admin_variants.py`: 7 passaram.
+
+7. CRITÉRIOS DE ACEITAÇÃO
+   - [x] Busca por SKU, cor e tamanho.
+   - [x] Paginação com metadados.
+   - [x] Produto inexistente continua 404.
+   - [x] Rotas administrativas continuam protegidas.
+
+8. PROBLEMAS, RISCOS E DÍVIDAS TÉCNICAS
+   - `page_size` máximo é 100.
+   - Busca usa `ilike`, com comportamento dependente do banco para acentos.
+   - Sem índice específico para busca textual.
+
+9. DIVERGÊNCIAS ENTRE DOCUMENTAÇÃO E CÓDIGO
+   - Nenhuma.
+
+10. COMO VERIFICAR
+    - python -m pytest -q tests/api/test_admin_variants.py
+
+11. DOCUMENTOS ATUALIZADOS
+    - docs/07_API.md e STATUS_DO_PROJETO.md.
+
+12. GIT
+    Branch: master; nenhum commit; pré-existente e6aeeaf VS_01.
+
+13. PRÓXIMA MISSÃO SUGERIDA
+    - M-035 - Paginação e busca de cupons.

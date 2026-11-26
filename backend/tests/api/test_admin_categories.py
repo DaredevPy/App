@@ -199,3 +199,23 @@ def test_get_unknown_category_returns_not_found(clean_db) -> None:
 
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "CATEGORY_NOT_FOUND"
+
+
+def test_list_supports_search_and_pagination(clean_db) -> None:
+    seed_user("admin")
+    client = authenticated_client()
+    headers = csrf_header(client)
+    for name in ("Bebidas", "Congelados", "Doces"):
+        assert client.post(BASE_URL, json={"name": name}, headers=headers).status_code == 201
+
+    first_page = client.get(BASE_URL, params={"page": 1, "page_size": 1})
+    searched = client.get(BASE_URL, params={"search": "beb"})
+
+    assert first_page.status_code == 200
+    assert first_page.json()["total"] == 3
+    assert first_page.json()["page"] == 1
+    assert first_page.json()["page_size"] == 1
+    assert len(first_page.json()["items"]) == 1
+    assert searched.status_code == 200
+    assert searched.json()["total"] == 1
+    assert searched.json()["items"][0]["name"] == "Bebidas"

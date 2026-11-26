@@ -1,0 +1,61 @@
+RELATORIO 0.38
+=====================================================
+Missão: M-038 - Exportação CSV de cupons
+Fase: 7 - Administração
+Início: 2026-11-26
+Conclusão: 2026-11-26
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisão humana ainda não realizada)
+Status final: CONCLUÍDA COM RESSALVAS
+
+1. OBJETIVO
+   Exportar o relatório de uso de cupons em CSV com os mesmos filtros do relatório JSON.
+
+2. O QUE FOI ENTREGUE
+   - `GET /admin/coupons/usage.csv`.
+   - Colunas `codigo`, `usos`, `pedidos` e `desconto_centavos`.
+   - `Content-Disposition` com `cupons.csv`.
+   - Validação `INVALID_DATE_RANGE` preservada.
+
+3. O QUE FICOU DE FORA
+   - Exportação de cadastro completo de cupons.
+   - Limite de tamanho.
+   - Painel visual.
+
+4. ARQUIVOS CRIADOS OU ALTERADOS
+   - backend/app/api/v1/endpoints/coupons.py.
+   - backend/tests/api/test_admin_coupons.py.
+   - docs/07_API.md e STATUS_DO_PROJETO.md.
+   - Relatorio_0.38.txt: novo.
+
+5. DECISÕES
+   Tomadas: nenhuma nova.
+
+6. TESTES
+   - `python -m pytest -q tests/api/test_admin_coupons.py`: 11 passaram.
+
+7. CRITÉRIOS DE ACEITAÇÃO
+   - [x] Rota exige sessão administrativa.
+   - [x] CSV contém cabeçalho e linhas de cupons.
+   - [x] Filtros de data aplicados.
+   - [x] Intervalo inválido retorna 422.
+
+8. PROBLEMAS, RISCOS E DÍVIDAS TÉCNICAS
+   - CSV não usa BOM para compatibilidade com Excel em todas as localizações.
+   - Sem limite de tamanho para exportações muito grandes.
+   - `used_count` e `orders_count` podem divergir se houver ajustes manuais em `used_count`.
+
+9. DIVERGÊNCIAS ENTRE DOCUMENTAÇÃO E CÓDIGO
+   - Nenhuma.
+
+10. COMO VERIFICAR
+    - python -m pytest -q tests/api/test_admin_coupons.py
+
+11. DOCUMENTOS ATUALIZADOS
+    - docs/07_API.md e STATUS_DO_PROJETO.md.
+
+12. GIT
+    Branch: master; nenhum commit; pré-existente e6aeeaf VS_01.
+
+13. PRÓXIMA MISSÃO SUGERIDA
+    - M-039 - Health readiness do banco.

@@ -1,3 +1,5 @@
+import csv
+import io
 import uuid
 
 import pytest
@@ -211,3 +213,63 @@ def test_usage_report_groups_orders_and_discounts(clean_db) -> None:
             "total_discount_cents": 200,
         }
     ]
+
+
+def test_list_supports_search_and_pagination(clean_db) -> None:
+    client = authenticated_client()
+    headers = csrf_header(client)
+    for code in ("BEMVINDO10", "NAVIDADE20", "SOLDA15"):
+        created = client.post(
+            BASE_URL,
+            json={
+                "code": code,
+                "discount_type": "percentual",
+                "percent_basis_points": 1000,
+            },
+            headers=headers,
+        )
+        assert created.status_code == 201
+
+    second_page = client.get(BASE_URL, params={"page": 2, "page_size": 2})
+    searched = client.get(BASE_URL, params={"search": "10"})
+
+    assert second_page.status_code == 200
+    assert second_page.json()["total"] == 3
+    assert second_page.json()["page"] == 2
+    assert second_page.json()["page_size"] == 2
+    assert len(second_page.json()["items"]) == 1
+    assert searched.status_code == 200
+    assert searched.json()["total"] == 1
+    assert searched.json()["items"][0]["code"] == "BEMVINDO10"
+
+
+def test_usage_csv_requires_admin(clean_db) -> None:
+    response = TestClient(create_app()).get(f"{BASE_URL}/usage.csv")
+
+    assert response.status_code == 401
+
+
+def test_usage_csv_exports_rows(clean_db) -> None:
+    seed_catalog_and_orders()
+    client = authenticated_client()
+
+    response = client.get(f"{BASE_URL}/usage.csv")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/csv")
+    assert 'filename="cupons.csv"' in response.headers["content-disposition"]
+    rows = list(csv.reader(io.StringIO(response.text)))
+    assert rows[0] == ["codigo", "usos", "pedidos", "desconto_centavos"]
+    assert rows[1] == ["DEZ", "2", "2", "200"]
+
+
+def test_usage_csv_rejects_invalid_date_range(clean_db) -> None:
+    client = authenticated_client()
+
+    response = client.get(
+        f"{BASE_URL}/usage.csv",
+        params={"start_date": "2026-11-26", "end_date": "2026-11-25"},
+    )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "INVALID_DATE_RANGE"

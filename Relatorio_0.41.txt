@@ -1,0 +1,73 @@
+RELATORIO 0.41
+=====================================================
+Missão: M-041 - Documentação operacional e verificação final
+Fase: 8 - Homologação
+Início: 2026-11-26
+Conclusão: 2026-11-26
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisão humana ainda não realizada)
+Status final: CONCLUÍDA COM RESSALVAS
+
+1. OBJETIVO
+   Fechar o bloco M-032 a M-041 com documentação operacional atualizada e verificação completa do estado do código.
+
+2. O QUE FOI ENTREGUE
+   - STATUS_DO_PROJETO.md com fase atual corrigida para 8. Homologação.
+   - Mapa de rotas com `/api/v1/ready`.
+   - Instruções operacionais de health, readiness, auditoria de leitura, correlation ID e exportações CSV.
+   - Registro dos comandos e resultados da verificação final.
+
+3. O QUE FOI ENTREGUE FORA DO ESCOPO
+   - Nada.
+
+4. ARQUIVOS CRIADOS OU ALTERADOS
+   - STATUS_DO_PROJETO.md.
+   - docs/07_API.md, docs/08_TESTES.md, docs/10_INFRAESTRUTURA.md.
+   - Relatorio_0.41.txt: novo.
+
+5. DECISÕES
+   Tomadas: nenhuma nova.
+   Pendentes: D-03, D-04, D-05, D-06, D-07, D-08, D-09, D-10, D-11 e subitem `store_id` da D-12.
+
+6. TESTES
+   - `python -m pytest -q`: 145 passaram, 1 aviso de depreciação do Starlette TestClient.
+   - `flutter analyze`: `No issues found!`
+   - `flutter test`: 9/9 passaram.
+   - `alembic upgrade head`: `0010 (head)`.
+   - `alembic current`: `0010 (head)`.
+   - `alembic check`: `No new upgrade operations detected.`
+   - Ambiente Alembic usou `SECRET_KEY` e `DATABASE_URL` locais, com arquivo SQLite temporário; sem segredos no repositório.
+
+7. CRITÉRIOS DE ACEITAÇÃO
+   - [x] Documentação operacional atualizada.
+   - [x] Status sem divergência de fase.
+   - [x] Suíte backend completa passando.
+   - [x] Suíte frontend completa passando.
+   - [x] Analyze sem problemas.
+   - [x] Migrations sem divergências.
+
+8. PROBLEMAS, RISCOS E DÍVIDAS TÉCNICAS
+   - Testes de banco ainda usam SQLite local; falta executar contra PostgreSQL real.
+   - Sem revisão humana, sem navegador em execução e sem deploy em homologação.
+   - Sem webhook real do Mercado Pago, storage, frete ou e-mail.
+   - Decisões pendentes continuam bloqueando funcionalidades de pagamento, frete, imagem e multi-loja.
+   - Sem novos commits; alterações estão no diretório de trabalho.
+
+9. DIVERGÊNCIAS ENTRE DOCUMENTAÇÃO E CÓDIGO
+   - `docs/05_MODELO_DE_DADOS.md` ainda cita `coupon_redemptions`, que não foi implementada.
+   - `docs/07_API.md` mantém rotas propostas não implementadas, como frete, upload e configurações.
+   - `AGENTS.md` recomenda PostgreSQL real nos testes; o ambiente local usa SQLite, sinalizado nos relatórios.
+
+10. COMO VERIFICAR
+    - `cd backend; python -m pytest -q`
+    - `cd frontend; flutter analyze; flutter test`
+    - `cd backend; alembic upgrade head; alembic current; alembic check`
+
+11. DOCUMENTOS ATUALIZADOS
+    - STATUS_DO_PROJETO.md, docs/07_API.md, docs/08_TESTES.md e docs/10_INFRAESTRUTURA.md.
+
+12. GIT
+    Branch: master; nenhum commit; pré-existente e6aeeaf VS_01.
+
+13. PRÓXIMA MISSÃO SUGERIDA
+    - Nenhuma missão automática: revisão humana e decisões pendentes em `docs/DECISOES.md`.

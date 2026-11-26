@@ -27,6 +27,7 @@
 | GET | `/api/v1/store/products` | Lista produtos com filtros e pesquisa |
 | GET | `/api/v1/store/products/{id}` | Detalhe com variações e imagens |
 | GET | `/api/v1/store/categories` | Lista categorias |
+| GET | `/api/v1/ready` | Prontidão do banco |
 | POST | `/api/v1/store/cart/validate` | Valida itens, preços e estoque |
 | POST | `/api/v1/store/shipping/quote` | Cota frete |
 | POST | `/api/v1/store/coupons/validate` | Valida cupom |
@@ -98,6 +99,14 @@ Registrar aqui, a cada missão, o contrato de cada endpoint criado: método, rot
 - Erros: nenhum esperado.
 - Também disponível como `GET /api/v1/health`.
 
+### GET /api/v1/ready (M-039)
+
+- Permissão: pública.
+- Entrada: nenhuma.
+- Saída 200: `{"status": "ok", "database": "ok", "environment": "..."}`.
+- Saída 503: `{"status": "error", "database": "unavailable", "environment": "..."}` quando `SELECT 1` falha.
+- Erros de banco não são expostos na resposta.
+
 ### POST /api/v1/admin/auth/login (M-007)
 
 - Permissão: pública.
@@ -137,7 +146,7 @@ Registrar aqui, a cada missão, o contrato de cada endpoint criado: método, rot
 ### /api/v1/admin/categories (M-011)
 
 - Permissão: sessão ativa com papel `admin` ou `manager`; escrita exige `X-CSRF-Token`.
-- `GET /api/v1/admin/categories`: query `include_inactive` (padrão `false`); saída 200 `{"items": [CategoryResponse]}`.
+- `GET /api/v1/admin/categories`: query `include_inactive` (padrão `false`), `search`, `page` (padrão 1) e `page_size` (1 a 100, padrão 20); saída 200 `{"items": [CategoryResponse], "total", "page", "page_size"}` (M-032).
 - `GET /api/v1/admin/categories/{id}`: saída 200 `CategoryResponse`; 404 `CATEGORY_NOT_FOUND`.
 - `POST /api/v1/admin/categories`: entrada `{"name": "...", "description": null}`; slug gerado no backend pela normalização do nome; saída 201 `CategoryResponse`; 409 `CATEGORY_SLUG_EXISTS`.
 - `PATCH /api/v1/admin/categories/{id}`: entrada com ao menos um de `name` e `description`; `description: null` limpa o valor; saída 200 `CategoryResponse`.
@@ -149,7 +158,7 @@ Registrar aqui, a cada missão, o contrato de cada endpoint criado: método, rot
 ### /api/v1/admin/products (M-012)
 
 - Permissão: sessão ativa com papel `admin` ou `manager`; escrita exige `X-CSRF-Token`.
-- `GET /api/v1/admin/products`: filtros `category_id`, `status` e `include_archived` (padrão `false`); saída 200 `{"items": [ProductResponse]}`.
+- `GET /api/v1/admin/products`: filtros `category_id`, `status` e `include_archived` (padrão `false`), mais `search`, `page` (padrão 1) e `page_size` (1 a 100, padrão 20); saída 200 `{"items": [ProductResponse], "total", "page", "page_size"}` (M-033).
 - `GET /api/v1/admin/products/{id}`: saída 200 `ProductResponse`; 404 `PRODUCT_NOT_FOUND`.
 - `POST /api/v1/admin/products`: entrada `name`, `description` opcional e `category_id`; status inicial `ativo`; saída 201 `ProductResponse`; 404 `CATEGORY_NOT_FOUND`.
 - `PATCH /api/v1/admin/products/{id}`: ao menos um de `name`, `description`, `category_id` e `status` (`ativo`, `inativo`, `arquivado`); `description: null` limpa o valor; saída 200.
@@ -161,7 +170,7 @@ Registrar aqui, a cada missão, o contrato de cada endpoint criado: método, rot
 ### Variações administrativas (M-013)
 
 - Permissão: sessão ativa com papel `admin` ou `manager`; escrita exige `X-CSRF-Token`.
-- `GET /api/v1/admin/products/{product_id}/variants`: lista variações ativas; `include_inactive=true` inclui inativas; saída 200 `{"items": [VariantResponse]}`.
+- `GET /api/v1/admin/products/{product_id}/variants`: lista variações ativas; `include_inactive=true` inclui inativas; `search` (SKU, cor ou tamanho), `page` (padrão 1) e `page_size` (1 a 100, padrão 20); saída 200 `{"items": [VariantResponse], "total", "page", "page_size"}` (M-034).
 - `POST /api/v1/admin/products/{product_id}/variants`: entrada `sku`, `price_cents` (inteiro >= 0), `color`, `size`, `weight_grams`, `width_mm`, `height_mm` e `depth_mm`; SKU é normalizado em maiúsculas; saída 201; 409 `SKU_EXISTS`.
 - `GET /api/v1/admin/variants/{id}`: saída 200; 404 `VARIANT_NOT_FOUND`.
 - `PATCH /api/v1/admin/variants/{id}`: ao menos um campo editável; saída 200; 422 para campo inválido.
@@ -216,15 +225,17 @@ Registrar aqui, a cada missão, o contrato de cada endpoint criado: método, rot
 ### Cupons administrativos (M-021)
 
 - Permissão: `admin`; CSRF exigido em `POST` e `PATCH`.
-- `GET /api/v1/admin/coupons`: lista `CouponResponse`.
+- `GET /api/v1/admin/coupons`: lista `CouponResponse`; `search` (código ou descrição), `page` (padrão 1) e `page_size` (1 a 100, padrão 20); saída 200 `{"items": [CouponResponse], "total", "page", "page_size"}` (M-035).
 - `POST /api/v1/admin/coupons`: cria cupom com `code`, `discount_type`, `percent_basis_points` ou `discount_cents`, limites opcionais e validade; 409 `COUPON_EXISTS` para código repetido; 422 `INVALID_COUPON` para configuração inválida.
 - `PATCH /api/v1/admin/coupons/{id}`: atualiza descrição, `is_active`, `usage_limit`, `expires_at` e `max_discount_cents`; desativação é lógica.
 - Regras de aplicação: cupom ativo, não expirado, com usos disponíveis e `subtotal >= min_subtotal_cents`; erros `COUPON_NOT_FOUND`, `COUPON_INACTIVE`, `COUPON_EXPIRED`, `COUPON_EXHAUSTED` e `COUPON_MIN_SUBTOTAL`.
 - `GET /api/v1/admin/coupons/usage` (M-029): requer sessão administrativa; agrupa pedidos por `coupon_code` e retorna `used_count`, `orders_count`, `total_discount_cents` por cupom e totais gerais. Pedidos sem cupom são ignorados.
+- `GET /api/v1/admin/coupons/usage.csv` (M-038): exporta `codigo,usos,pedidos,desconto_centavos` com os mesmos filtros; resposta `text/csv` e `Content-Disposition: attachment; filename="cupons.csv"`.
 
 ### Relatório de vendas (M-030)
 
 - `GET /api/v1/admin/reports/sales`: requer sessão administrativa.
+- `GET /api/v1/admin/reports/sales.csv` (M-037): exporta `data,pedidos,faturamento_centavos` por dia com os mesmos filtros; resposta `text/csv` e `Content-Disposition: attachment; filename="vendas.csv"`.
 - Retorna total de pedidos, faturamento bruto somado de `orders.total_cents`, desconto total, itens vendidos, ticket médio inteiro e agrupamento por dia.
 - O relatório não calcula lucro: não há custo de mercadoria, taxas, frete ou despesas.
 - Percentual usa `basis_points` inteiros (1500 = 15%) com arredondamento para centavos e teto opcional; valor fixo nunca excede o subtotal.

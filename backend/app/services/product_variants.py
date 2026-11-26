@@ -34,6 +34,24 @@ class ProductVariantService:
             product_id, include_inactive=include_inactive
         )
 
+    def list_filtered(
+        self,
+        product_id: uuid.UUID,
+        *,
+        include_inactive: bool,
+        page: int,
+        page_size: int,
+        search: str | None = None,
+    ) -> tuple[list[ProductVariant], int]:
+        self._ensure_product(product_id)
+        return self.variants.list_filtered(
+            product_id,
+            include_inactive=include_inactive,
+            page=page,
+            page_size=page_size,
+            search=search,
+        )
+
     def get(self, variant_id: uuid.UUID) -> ProductVariant:
         variant = self.variants.get_by_id(variant_id)
         if variant is None:

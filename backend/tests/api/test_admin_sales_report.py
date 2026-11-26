@@ -1,3 +1,5 @@
+import csv
+import io
 import uuid
 
 import pytest
@@ -141,3 +143,39 @@ def test_sales_report_sums_orders_discounts_and_items(clean_db) -> None:
     assert len(body["by_day"]) == 1
     assert body["by_day"][0]["orders_count"] == 2
     assert body["by_day"][0]["revenue_cents"] == 2800
+
+
+def test_sales_csv_requires_admin(clean_db) -> None:
+    seed(clean_db)
+
+    response = TestClient(create_app()).get(f"{BASE_URL}.csv")
+
+    assert response.status_code == 401
+
+
+def test_sales_csv_exports_daily_rows(clean_db) -> None:
+    variant_id = seed(clean_db)
+    create_orders(variant_id)
+    client = authenticated_client()
+
+    response = client.get(f"{BASE_URL}.csv")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/csv")
+    assert 'filename="vendas.csv"' in response.headers["content-disposition"]
+    rows = list(csv.reader(io.StringIO(response.text)))
+    assert rows[0] == ["data", "pedidos", "faturamento_centavos"]
+    assert [row[1:] for row in rows[1:]] == [["2", "2800"]]
+
+
+def test_sales_csv_rejects_invalid_date_range(clean_db) -> None:
+    seed(clean_db)
+    client = authenticated_client()
+
+    response = client.get(
+        f"{BASE_URL}.csv",
+        params={"start_date": "2026-11-26", "end_date": "2026-11-25"},
+    )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "INVALID_DATE_RANGE"

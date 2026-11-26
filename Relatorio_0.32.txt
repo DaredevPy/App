@@ -1,0 +1,60 @@
+RELATORIO 0.32
+=====================================================
+Missão: M-032 - Busca e paginação de categorias
+Fase: 3 - Catálogo
+Início: 2026-11-26
+Conclusão: 2026-11-26
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisão humana ainda não realizada)
+Status final: CONCLUÍDA COM RESSALVAS
+
+1. OBJETIVO
+   Permitir listar categorias administrativas com busca textual e paginação sem alterar o catálogo público.
+
+2. O QUE FOI ENTREGUE
+   - Parâmetros `search`, `page` e `page_size` em `GET /admin/categories`.
+   - Contagem total no corpo da resposta.
+   - Continuação de `include_inactive`.
+
+3. O QUE FICOU DE FORA
+   - Ordenação configurável.
+   - Filtro por data.
+   - Painel visual, imagens e decisões pendentes.
+
+4. ARQUIVOS CRIADOS OU ALTERADOS
+   - backend/app/repositories/categories.py, services/categories.py, schemas/category.py e api/v1/endpoints/categories.py.
+   - backend/tests/api/test_admin_categories.py.
+   - docs/07_API.md e STATUS_DO_PROJETO.md.
+   - Relatorio_0.32.txt: novo.
+
+5. DECISÕES
+   Tomadas: nenhuma nova.
+
+6. TESTES
+   - `python -m pytest -q tests/api/test_admin_categories.py`: 10 passaram.
+
+7. CRITÉRIOS DE ACEITAÇÃO
+   - [x] Busca por nome.
+   - [x] Paginação com metadados.
+   - [x] Rotas administrativas continuam protegidas.
+   - [x] Catálogo público inalterado.
+
+8. PROBLEMAS, RISCOS E DÍVIDAS TÉCNICAS
+   - `page_size` máximo é 100.
+   - Busca usa `ilike`, com comportamento dependente do banco para acentos.
+   - Sem índice específico para busca textual.
+
+9. DIVERGÊNCIAS ENTRE DOCUMENTAÇÃO E CÓDIGO
+   - Nenhuma.
+
+10. COMO VERIFICAR
+    - python -m pytest -q tests/api/test_admin_categories.py
+
+11. DOCUMENTOS ATUALIZADOS
+    - docs/07_API.md e STATUS_DO_PROJETO.md.
+
+12. GIT
+    Branch: master; nenhum commit; pré-existente e6aeeaf VS_01.
+
+13. PRÓXIMA MISSÃO SUGERIDA
+    - M-033 - Paginação e busca de produtos.

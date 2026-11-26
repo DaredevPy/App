@@ -145,7 +145,7 @@ Prioridade: funcionamento, segurança, consistência dos dados, requisitos, manu
 | Segurança | Ver `06_SEGURANCA.md` |
 | Manutenibilidade | Código simples, separação de responsabilidades, migrations versionadas |
 | Testabilidade | Testes automáticos desde a fundação, PostgreSQL real |
-| Observabilidade | Logs estruturados sem dados sensíveis, monitoramento |
+| Observabilidade | Logs estruturados sem dados sensíveis, correlation ID por requisição e monitoramento |
 | Disponibilidade | Metas numéricas **(a definir)** |
 | Desempenho | Metas numéricas **(a definir)** |
 | Conformidade | LGPD |

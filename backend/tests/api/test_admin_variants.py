@@ -177,3 +177,30 @@ def test_update_and_deactivate(clean_db) -> None:
         params={"include_inactive": True},
     ).json()["items"]
     assert len(all_items) == 1
+
+
+def test_list_supports_search_and_pagination(clean_db) -> None:
+    product_id = seed_user_and_product()
+    client = authenticated_client()
+    headers = csrf_header(client)
+    url = VARIANTS_URL.format(product_id=product_id)
+    for sku in ("CAM-AZUL", "CAM-VERMELHA", "CALCA-JEANS"):
+        response = client.post(
+            url, json={"sku": sku, "price_cents": 1000}, headers=headers
+        )
+        assert response.status_code == 201
+
+    second_page = client.get(url, params={"page": 2, "page_size": 2})
+    searched = client.get(url, params={"search": "cam"})
+
+    assert second_page.status_code == 200
+    assert second_page.json()["total"] == 3
+    assert second_page.json()["page"] == 2
+    assert second_page.json()["page_size"] == 2
+    assert len(second_page.json()["items"]) == 1
+    assert searched.status_code == 200
+    assert searched.json()["total"] == 2
+    assert {item["sku"] for item in searched.json()["items"]} == {
+        "CAM-AZUL",
+        "CAM-VERMELHA",
+    }

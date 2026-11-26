@@ -1,6 +1,6 @@
 import uuid
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
 
 from app.api.deps import AdminContext, get_current_admin
@@ -28,14 +28,25 @@ def list_products(
     category_id: uuid.UUID | None = None,
     status: ProductStatus | None = None,
     include_archived: bool = False,
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+    search: str | None = Query(default=None, max_length=200),
     context: AdminContext = Depends(get_current_admin),
     db: Session = Depends(get_db),
 ) -> ProductListResponse:
-    products = ProductService(db).list_all(
-        category_id=category_id, status=status, include_archived=include_archived
+    products, total = ProductService(db).list_filtered(
+        category_id=category_id,
+        status=status,
+        include_archived=include_archived,
+        page=page,
+        page_size=page_size,
+        search=search,
     )
     return ProductListResponse(
-        items=[ProductResponse.model_validate(product) for product in products]
+        items=[ProductResponse.model_validate(product) for product in products],
+        total=total,
+        page=page,
+        page_size=page_size,
     )
 
 

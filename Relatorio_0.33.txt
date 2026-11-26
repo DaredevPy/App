@@ -1,0 +1,60 @@
+RELATORIO 0.33
+=====================================================
+Missão: M-033 - Busca e paginação de produtos
+Fase: 3 - Catálogo
+Início: 2026-11-26
+Conclusão: 2026-11-26
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisão humana ainda não realizada)
+Status final: CONCLUÍDA COM RESSALVAS
+
+1. OBJETIVO
+   Permitir listar produtos administrativos com busca textual e paginação, preservando filtros já existentes.
+
+2. O QUE FOI ENTREGUE
+   - Parâmetros `search`, `page` e `page_size` em `GET /admin/products`.
+   - Contagem total no corpo da resposta.
+   - Continuação de `category_id`, `status` e `include_archived`.
+
+3. O QUE FICOU DE FORA
+   - Ordenação configurável.
+   - Busca por descrição.
+   - Painel visual e decisões pendentes.
+
+4. ARQUIVOS CRIADOS OU ALTERADOS
+   - backend/app/repositories/products.py, services/products.py, schemas/product.py e api/v1/endpoints/products.py.
+   - backend/tests/api/test_admin_products.py.
+   - docs/07_API.md e STATUS_DO_PROJETO.md.
+   - Relatorio_0.33.txt: novo.
+
+5. DECISÕES
+   Tomadas: nenhuma nova.
+
+6. TESTES
+   - `python -m pytest -q tests/api/test_admin_products.py`: 9 passaram.
+
+7. CRITÉRIOS DE ACEITAÇÃO
+   - [x] Busca por nome.
+   - [x] Paginação com metadados.
+   - [x] Filtros antigos preservados.
+   - [x] Rotas administrativas continuam protegidas.
+
+8. PROBLEMAS, RISCOS E DÍVIDAS TÉCNICAS
+   - `page_size` máximo é 100.
+   - Busca usa `ilike`, com comportamento dependente do banco para acentos.
+   - Sem índice específico para busca textual.
+
+9. DIVERGÊNCIAS ENTRE DOCUMENTAÇÃO E CÓDIGO
+   - Nenhuma.
+
+10. COMO VERIFICAR
+    - python -m pytest -q tests/api/test_admin_products.py
+
+11. DOCUMENTOS ATUALIZADOS
+    - docs/07_API.md e STATUS_DO_PROJETO.md.
+
+12. GIT
+    Branch: master; nenhum commit; pré-existente e6aeeaf VS_01.
+
+13. PRÓXIMA MISSÃO SUGERIDA
+    - M-034 - Paginação e busca de variações.
