@@ -1,0 +1,449 @@
+RELATORIO 0.45
+=====================================================
+Missão: M-012-A / Missão 12 - Auditoria documental e segurança prévia da M-044
+Fase: 8 - Homologação
+Início: 2026-11-27
+Conclusão: 2026-11-27
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisão humana ainda não realizada)
+Status final: AUDITORIA CONCLUÍDA - APROVADO COM RESSALVAS
+
+Classificação: APROVADO COM RESSALVAS
+Significado: existem lacunas que precisam ser corrigidas antes de fornecer as
+conexões. Esta classificação NÃO autoriza execução de testes, Alembic, SQL,
+conexões com PostgreSQL, instalação de ferramentas, alteração de código,
+alteração de decisões, commit ou push.
+
+Observação sobre a missão: o último bullet da seção 6 chegou em mensagem
+posterior (texto iniciado por "lgum arquivo foi modificado."). A auditoria
+foi executada com o conjunto completo das seções 1 a 6 recebidas.
+
+=====================================================
+1. OBJETIVO
+=====================================================
+Auditar a ficha da M-044 e o runbook de execução, verificando se contêm
+instruções suficientemente claras e seguras para permitir futuras validações
+em PostgreSQL, sem conectar a bancos, executar testes ou executar migrações.
+
+=====================================================
+2. ARQUIVOS EFETIVAMENTE EXAMINADOS
+=====================================================
+Documentos da M-044 (alvo direto da auditoria):
+
+  [x] C:\Loja_estatica\App\docs\missoes\M-044_verificacao_postgres_real.md
+      150 linhas; SHA-256:
+      FC9AD05415B918BAF62C1A5CC416ED5B6B9D597D6469E60ACDEDD9C145525427
+
+  [x] C:\Loja_estatica\App\docs\missoes\M-044_runbook_postgres_real.md
+      188 linhas; SHA-256:
+      683085168C3A12F297225754E4E03C7D82FDC9219723B117AA0C3669A39A145F
+
+Leitura obrigatória e documentos de apoio:
+
+  [x] C:\Loja_estatica\App\AGENTS.md (255 linhas; integral)
+      SHA-256: 7AA2A0611C21719F28C49A2451E3B7D2C83ECA1F7E5C55AEADBAFDC2DE546046
+  [x] C:\Loja_estatica\App\STATUS_DO_PROJETO.md (146 linhas; integral)
+      SHA-256: 5F22D1AE27FFE428050F1B311D8F4452843FC02280AF0F5CCD50137FFF5999C7
+  [x] C:\Loja_estatica\App\docs\00_PROCESSO_E_MISSOES.md (seções 1-14)
+  [x] C:\Loja_estatica\App\docs\DECISOES.md (integral; D-01, D-02, D-12 e pendentes)
+  [x] C:\Loja_estatica\App\docs\08_TESTES.md (integral)
+  [x] C:\Loja_estatica\App\docs\06_SEGURANCA.md (integral)
+  [x] C:\Loja_estatica\App\docs\04_ARQUITETURA.md (integral)
+  [x] C:\Loja_estatica\App\Relatorio_0.42.txt (integral)
+  [x] C:\Loja_estatica\App\Relatorio_0.43.txt (integral)
+  [x] C:\Loja_estatica\biblioteca_skills\RELATORIO_MISSAO_10.txt (seção 11/12)
+
+Código confrontado com as afirmações dos documentos (somente leitura):
+
+  [x] C:\Loja_estatica\App\backend\app\core\config.py
+      linha 20: `database_url` com valor padrão de marcadores; linha 44: `lru_cache`.
+  [x] C:\Loja_estatica\App\backend\app\db\session.py
+      linha 9: `create_engine(settings.database_url, ...)`.
+  [x] C:\Loja_estatica\App\backend\app\db\migrations\env.py
+      linhas 20, 22 e 30: `get_settings().database_url`, `literal_binds=True`,
+      `create_engine(...)`.
+  [x] C:\Loja_estatica\App\backend\tests\conftest.py
+      linha 9: `TEST_DATABASE_URL` com fallback SQLite; linhas 41 e 45:
+      `create_all` e `drop_all`.
+  [x] C:\Loja_estatica\App\backend\tests\integration\test_checkout_concurrency.py
+      linhas 76-90: `ThreadPoolExecutor(max_workers=2)`.
+  [x] C:\Loja_estatica\App\backend\alembic.ini
+      `script_location = app/db/migrations`; `sqlalchemy.url` vazio.
+  [x] C:\Loja_estatica\App\backend\pytest.ini
+      sem configuração de paralelismo.
+  [x] C:\Loja_estatica\App\.env.example
+      apenas para identificar o database padrão citado nos documentos; nenhum
+      valor real lido, copiado ou registrado.
+
+Caminho real do status: `C:\Loja_estatica\App\STATUS_DO_PROJETO.md`. A Missão 12
+citou `docs/STATUS_DO_PROJETO.md`, mas o arquivo está na raiz de `App/`, como
+`AGENTS.md` §4 indica. O caminho real foi usado.
+
+=====================================================
+3. RESULTADO DA AUDITORIA POR REQUISITO
+=====================================================
+Legenda: [ATENDIDO] | [PARCIAL] | [NÃO ATENDIDO]
+
+--- A. PROTEÇÃO DOS BANCOS DE DADOS ---
+
+A-01 [ATENDIDO] Não existe proteção automática que impeça o uso do banco errado.
+     Evidência: ficha linhas 58-60 e 131-133; runbook linhas 43-46. Busca em
+     `backend/app/` localizou apenas leituras de `database_url` em `config.py`,
+     `db/session.py` e `db/migrations/env.py`, sem validação de nome ou ambiente.
+
+A-02 [ATENDIDO] `config.py`, `db/session.py` e `migrations/env.py` consomem
+     `database_url` sem validar suficientemente ambiente/nome do banco.
+     Evidência: `config.py:20`, `session.py:9`, `env.py:20,30`; ficha 58-60;
+     runbook 43-46.
+
+A-03 [ATENDIDO] A proteção atual é procedural e depende de conferência humana
+     antes de cada execução.
+     Evidência: ficha 58-60 e 95; runbook 45-46 e checklist 48-71, com parada
+     obrigatória em 73-74.
+
+A-04 [PARCIAL] A ausência de proteção automática é tratada como risco, não como
+     garantia.
+     Evidência: a ficha a classifica em "Riscos e pontos de atenção" (131-133).
+     O runbook afirma que a proteção é procedural, mas não diz explicitamente
+     que isso "não é garantia de segurança". Recomendação R-01.
+
+--- B. SEPARAÇÃO DAS DUAS FRENTES ---
+
+B-01 [ATENDIDO] `TEST_DB_SUITE` destinado à suíte; `TEST_DB_MIGRATIONS`
+     destinado às migrations.
+     Evidência: ficha linhas 45-48; runbook linhas 12-16, 78 e 113.
+
+B-02 [ATENDIDO] `conftest.py` usa `create_all` e `drop_all` na frente de suíte.
+     Evidência: ficha 28-33; runbook 89-94; código `conftest.py:41,45`.
+     Também há `create_all`/`drop_all` nas fixtures de API/integração.
+
+B-03 [PARCIAL] Fica explícito que a suíte pode destruir e recriar estruturas no
+     banco configurado e que não deve usar banco com dados importantes.
+     Evidência parcial: ficha 47 ("recriado pelas fixtures"), 80 e 131; runbook
+     48-50 e 63-66. A advertência está dispersa em seções de risco/checklist,
+     não como aviso direto no procedimento da frente 1. Recomendação R-02.
+
+B-04 [ATENDIDO] `migrations/env.py` usa `get_settings().database_url`.
+     Evidência: ficha 31-33; runbook 38-39; código `env.py:20,30`.
+
+B-05 [ATENDIDO] `DATABASE_URL` precisa apontar para o segundo banco antes da
+     execução da frente de migrations.
+     Evidência: ficha 67-68; runbook 38-39, 113 e 119.
+
+B-06 [ATENDIDO] Validação da suíte não é confundida com validação das migrations.
+     Evidência: ficha 28-37 e 134; runbook 105 e 171-177.
+
+--- C. PROCEDIMENTO DE SEGURANÇA ---
+
+C-01 [PARCIAL] Identificar qual frente será executada antes de qualquer ação.
+     Evidência parcial: runbook separa as frentes nas seções 3 e 4, mas o
+     checklist da seção 2 não começa com uma etapa explícita de declaração da
+     frente escolhida. Recomendação R-03.
+
+C-02 [PARCIAL] Confirmar qual banco será utilizado.
+     Evidência parcial: runbook 51-54 exige conferir a URL em uso "para a
+     frente", mas não exige declarar explicitamente o mapeamento
+     frente -> variável -> alias. Recomendação R-03.
+
+C-03 [PARCIAL] Conferir o nome do banco e sua finalidade.
+     Evidência parcial: runbook 55-56 trata nomes suspeitos e ficha 45-48 define
+     finalidades, mas não há etapa que exija conferir o nome do database dentro
+     da URL, sem revelar a URL. Recomendação R-04.
+
+C-04 [ATENDIDO] Confirmar que o banco é exclusivo para testes.
+     Evidência: runbook 48-50; ficha 47-48, 52-55 e 94.
+
+C-05 [PARCIAL] Confirmar que não contém dados importantes.
+     Evidência parcial: runbook 49 diz "sem dados reais"; a ficha 80 também.
+     A expressão "dados importantes" não aparece, e dados sintéticos ainda
+     podem ser indesejados. Recomendação R-02.
+
+C-06 [PARCIAL] Conferir a variável de ambiente efetivamente utilizada pelo
+     processo.
+     Evidência parcial: runbook 12-39 descreve `TEST_DATABASE_URL`,
+     `DATABASE_URL`, `APP_ENV` e o comportamento de `conftest.py`, mas o
+     checklist 48-71 não exige confirmar, antes de cada frente, qual variável
+     o processo consumiu (em especial a substituição feita por
+     `conftest.py:9`). Recomendação R-05.
+
+C-07 [ATENDIDO] Interromper se qualquer informação estiver ausente, ambígua ou
+     divergente.
+     Evidência: runbook 73-74 e 152-153; ficha 93-100.
+
+C-08 [PARCIAL] Os aliases, por si só, não comprovam que as conexões apontam para
+     bancos seguros.
+     Evidência: ficha 56-60 define aliases como os únicos nomes permitidos e
+     exige conferir a URL; runbook 51-56 repete a exigência, mas não define
+     como estabelecer essa correspondência sem expor a URL. Recomendação R-04.
+     Este é o ponto de maior risco da auditoria.
+
+--- D. PROTEÇÃO DE CREDENCIAIS ---
+
+D-01 [ATENDIDO] Proibição de registrar URLs completas em relatórios.
+     Evidência: ficha 41-43, 81-82, 96; runbook 23-24, 100, 138, 157-169.
+
+D-02 [ATENDIDO] Proibição de registrar senhas, tokens ou credenciais em
+     arquivos versionados.
+     Evidência: ficha 81-82, 96; runbook 23-24, 28-29.
+
+D-03 [NÃO ATENDIDO] Proibição expressa de colar credenciais diretamente em
+     prompts ou conversas.
+     Evidência: os documentos dizem que o PO fornece as URLs "fora do
+     repositório" (runbook 21-22) e proíbem arquivos, logs, comandos e saída
+     bruta, mas não proíbem explicitamente colar URL/usuário/senha na conversa.
+     Recomendação R-06.
+
+D-04 [ATENDIDO] Proibição de exibir credenciais em logs ou saída de terminal.
+     Evidência: ficha 81-82, 139-140; runbook 26-29, 70-71, 100, 138.
+
+D-05 [PARCIAL] Proibição de compartilhar arquivos `.env` contendo segredos.
+     Evidência parcial: runbook 23 proíbe gravar URLs em `.env`; linha 60
+     registra que `backend/.env` não existe e determina parar se aparecer. Não
+     há proibição explícita de compartilhar um `.env` com segredos.
+     Recomendação R-06.
+
+D-06 [PARCIAL] URLs fornecidas e configuradas localmente pelo PO, usando
+     variáveis de ambiente ou mecanismo seguro de segredos.
+     Evidência parcial: runbook 21-22 diz que o PO fornece fora do repositório
+     e que as URLs devem existir em variáveis de ambiente da sessão. Não diz
+     explicitamente "configuradas localmente pelo PO" nem cita gerenciador de
+     segredos como alternativa. Recomendação R-06.
+
+Resumo: 13 requisitos ATENDIDOS, 10 PARCIAIS, 1 NÃO ATENDIDO (24 itens).
+
+=====================================================
+4. INSTRUÇÕES CORRETAS ENCONTRADAS
+=====================================================
+- Separação conceitual correta entre suíte e migrations, com justificativa
+  baseada em `conftest.py` e `env.py` (ficha 28-37; runbook 89-94 e 127-134).
+- Proibição de usar SQLite como evidência de PostgreSQL (ficha 79; runbook 176).
+- Proibição de instalar ferramentas, alterar código/migrations/decisões e
+  executar qualquer coisa antes da aprovação (ficha 73-89; runbook 6-8).
+- Registro de que `get_settings()` usa `lru_cache` e que variáveis devem ser
+  definidas antes do processo (ficha 141-142; runbook 31-32).
+- Registro de que `alembic.ini` tem `sqlalchemy.url` vazio e que `env.py` lê
+  `get_settings().database_url` (runbook 129-132).
+- Ordem segura das verificações de Alembic: `upgrade`, `current`, `check`,
+  `downgrade base` apenas no banco exclusivo (runbook 146-153).
+- Regra explícita de não usar `--sql`/modo offline por causa de
+  `literal_binds=True` (runbook 26-27).
+- Regra explícita de não usar paralelismo externo por causa das fixtures que
+  recriam o schema (runbook 63-66).
+- Exigência de separar as duas frentes no relatório final e de não afirmar
+  resultado não obtido (ficha 100; runbook 171-177).
+- Registro de que nenhum comando foi executado na preparação (runbook 179-188).
+
+=====================================================
+5. LACUNAS, AMBIGUIDADES E RISCOS IDENTIFICADOS
+=====================================================
+L-01 (médio) Ausência de guard automática não está rotulada como "risco, não
+     garantia" no runbook. A frase "proteção procedural" pode ser lida como
+     proteção suficiente. Relacionado a A-04.
+
+L-02 (alto) A frente de suíte não traz, no procedimento, um aviso direto de que
+     `create_all`/`drop_all` poderão destruir e recriar estruturas no banco
+     configurado. A informação existe apenas em seções de contexto/risco.
+     Relacionado a B-03 e C-05.
+
+L-03 (médio) O checklist pré-execucão não começa declarando a frente e o banco
+     correspondente. Isso deixa margem a executar a frente errada com a
+     variável certa, ou vice-versa. Relacionado a C-01 e C-02.
+
+L-04 (alto) Não há método documentado para confirmar que a URL realmente
+     corresponde a `TEST_DB_SUITE` ou `TEST_DB_MIGRATIONS` sem expor seu valor.
+     Os aliases são apenas rótulos de documento; não provam destino.
+     Relacionado a C-03 e C-08.
+
+L-05 (médio) O checklist não exige confirmar qual variável o processo
+     efetivamente consumiu. No pytest, `conftest.py:9` substitui
+     `DATABASE_URL` por `TEST_DATABASE_URL`; no Alembic, `env.py:20,30` lê
+     `DATABASE_URL`. Sem essa confirmação, a frente pode rodar no banco
+     oposto ao declarado. Relacionado a C-06.
+
+L-06 (alto) Não há proibição expressa de colar URLs, usuários ou senhas em
+     prompts/conversas, nem de compartilhar `.env` com segredos. A redação
+     atual cobre arquivos, logs, comandos e saída, mas não a conversa.
+     Relacionado a D-03 e D-05.
+
+L-07 (baixo) Afirmações sensíveis ao tempo: ficha 25-26 ("TEST_DATABASE_URL
+     não definida", "sem psql/Docker") e runbook 60 ("backend/.env não
+     existe") podem deixar de ser verdadeiras quando o PO preparar o ambiente.
+     Recomenda-se datar essas afirmações como "estado em 2026-11-27".
+
+L-08 (baixo) A numeração de relatórios é incomum: a Missão 12 gera
+     `Relatorio_0.45.txt`, enquanto `Relatorio_0.44.txt` está reservado para o
+     fechamento da M-044. Isso está de acordo com a missão, mas deve ficar
+     explícito para evitar confusão de sequência.
+
+L-09 (médio) Não foi criada proteção automática, conforme exigido. Caso o PO a
+     considere necessária, deve ser recomendada para missão separada. Nenhuma
+     implementação foi feita nesta auditoria.
+
+=====================================================
+6. DIFERENÇAS ENTRE COMPORTAMENTO REAL DO CÓDIGO E DOCUMENTOS
+=====================================================
+- Não foi encontrada contradição material entre o código e as afirmações
+  verificáveis da ficha e do runbook sobre `config.py`, `session.py`,
+  `env.py`, `conftest.py`, `alembic.ini` e `pytest.ini`.
+- `config.py:20` contém uma URL padrão com marcadores; os documentos afirmam
+  corretamente que não há validação de nome/ambiente. Nenhum valor foi copiado
+  para este relatório.
+- A ficha 35 afirma 146 funções de teste e 10 migrations: contagens conferem
+  com o estado real do código, mas não são evidência de execução — os próprios
+  documentos ressalvam isso.
+- A afirmação do runbook 120 de que `APP_ENV=test` é opcional para Alembic é
+  compatível com `config.py` (valor padrão `local`) e `env.py` (usa apenas
+  `database_url`). Não é divergência.
+- `STATUS_DO_PROJETO.md:98` descreve a M-044 apenas como "rodar a suíte em
+  PostgreSQL real"; a ficha e o runbook ampliam para duas frentes. Trata-se de
+  refinamento autorizado pelo PO, não contradição.
+- Divergências preexistentes, fora do escopo desta auditoria e não corrigidas:
+  * `AGENTS.md:145-146` lista D-01 e D-02 como pendentes; `docs/DECISOES.md:58-72`
+    registra ambas como aprovadas.
+  * `README.md:5` descreve Fase 1 / M-001 a M-004; `STATUS_DO_PROJETO.md`
+    registra Fase 8 / M-043.
+  * `docs/08_TESTES.md:90` registra 145 testes backend; `STATUS_DO_PROJETO.md:11`
+    e `Relatorio_0.43.txt:59` registram 146.
+  * A Missão 12 citou `docs/STATUS_DO_PROJETO.md`, mas o arquivo real está na
+    raiz de `App/`.
+
+=====================================================
+7. RECOMENDAÇÕES OBJETIVAS
+=====================================================
+R-01 (A-04/L-01): acrescentar ao runbook, seção 2, frase explícita: "A
+     conferência humana reduz o risco, mas não é garantia de que o banco
+     esteja correto; ausência de guard automática é risco registrado."
+
+R-02 (B-03/C-05/L-02): acrescentar aviso direto à seção 3 do runbook e à linha
+     de `TEST_DB_SUITE` na ficha: "A suíte pode destruir e recriar estruturas
+     no banco configurado (`create_all`/`drop_all`); não usar banco com dados
+     reais ou importantes, mesmo que sintéticos."
+
+R-03 (C-01/C-02/L-03): inserir, como primeiro item do checklist da seção 2,
+     uma etapa de declaração explícita: frente escolhida, variável usada
+     (`TEST_DATABASE_URL` ou `DATABASE_URL`) e alias autorizado.
+
+R-04 (C-03/C-08/L-04): documentar um procedimento de confirmação de destino
+     sem exposição de segredo: (a) o PO confirma fora da conversa o mapeamento
+     alias -> database; (b) o operador confere apenas partes não secretas do
+     destino contra esse mapeamento; (c) o relatório registra somente alias e
+     confirmação, nunca URL. Se a confirmação faltar ou divergir, parar.
+     Nenhuma conexão deve ser feita apenas porque o alias "parece" correto.
+
+R-05 (C-06/L-05): exigir, antes de cada frente, verificação explícita da
+     variável efetivamente consumida: no pytest, confirmar que
+     `TEST_DATABASE_URL` prevaleceu sobre o fallback SQLite e sobre
+     `DATABASE_URL`; no Alembic, confirmar que `DATABASE_URL` aponta para
+     `TEST_DB_MIGRATIONS` e que `TEST_DATABASE_URL` não foi usada.
+
+R-06 (D-03/D-05/D-06/L-06): proibir expressamente, na ficha e no runbook:
+     colar URLs, usuários ou senhas em prompts/conversas; compartilhar arquivos
+     `.env` com segredos; gravar credenciais em qualquer arquivo versionado.
+     Acrescentar que as URLs serão configuradas localmente pelo PO em
+     variáveis de ambiente ou mecanismo seguro de segredos.
+
+R-07 (L-07): datar como "estado em 2026-11-27" as afirmações sobre ausência de
+     `TEST_DATABASE_URL`, `psql`, Docker e `backend/.env`.
+
+R-08 (L-09): se o PO julgar necessário, abrir missão separada para avaliar
+     guard automático contra banco incorreto. Nenhuma proteção automática foi
+     criada nesta auditoria.
+
+R-09 (geral): corrigir R-01 a R-07 em missão documental separada, com escopo
+     limitado à ficha e ao runbook, antes de fornecer qualquer conexão. A
+     correção não deve alterar código, migrations, decisões ou `STATUS`.
+
+=====================================================
+8. CLASSIFICAÇÃO FINAL
+=====================================================
+APROVADO COM RESSALVAS.
+
+Motivo: os documentos descrevem corretamente as duas frentes, reconhecem a
+ausência de guard automático e contêm boa parte das proteções exigidas, mas
+deixam lacunas materiais em três pontos: (1) falta procedimento que prove que
+a conexão aponta para o banco autorizado, não apenas o alias documentado;
+(2) falta declaração explícita da frente/variável/alias antes da execução e
+confirmação da variável efetivamente consumida; (3) falta proibição expressa
+de colar credenciais na conversa e de compartilhar `.env` com segredos.
+
+Consequência: as conexões NÃO devem ser fornecidas e nenhuma execução deve
+ser autorizada até que R-01 a R-07 sejam corrigidos e o PO aprove o resultado.
+
+Esta classificação não equivale a "APROVADO PARA PREPARAÇÃO DAS CONEXÕES" e
+não autoriza testes, Alembic, SQL, DDL, DML, `create_all`, `drop_all`,
+migrações, instalações, alterações de código/configuração/decisões, commit ou
+push.
+
+=====================================================
+9. CONFIRMAÇÃO DE EXECUÇÃO E SEGURANÇA
+=====================================================
+  [x] Nenhum teste pytest executado.
+  [x] Nenhum comando Alembic executado.
+  [x] Nenhuma conexão com PostgreSQL aberta ou tentada.
+  [x] Nenhuma consulta SQL, DDL, DML, `create_all` ou `drop_all` executada.
+  [x] Nenhuma migration criada, editada ou executada.
+  [x] Nenhuma dependência ou ferramenta instalada.
+  [x] Nenhum código, configuração ou decisão arquitetural alterado.
+  [x] Nenhum commit, push, stash, checkout ou automação executado.
+  [x] Nenhuma Skill ativada, invocada ou executada; arquivos de Skill não
+      foram consultados nesta missão.
+  [x] Nenhuma URL ou credencial de banco foi solicitada, fornecida, lida de
+      variáveis de ambiente, colada em conversa ou registrada em arquivo.
+  [x] Nenhuma proteção automática foi criada; recomendação R-08 registrada.
+  [x] Operações realizadas: leitura de arquivos, busca de texto, hashes
+      SHA-256, `git status`/`git log`/`git diff` de leitura e escrita deste
+      relatório.
+
+=====================================================
+10. ARQUIVOS CRIADOS OU MODIFICADOS NESTA MISSÃO
+=====================================================
+Criado:
+  - C:\Loja_estatica\App\Relatorio_0.45.txt (este relatório).
+
+Não modificados (hashes conferidos antes e depois da auditoria):
+  - docs\missoes\M-044_verificacao_postgres_real.md
+    FC9AD05415B918BAF62C1A5CC416ED5B6B9D597D6469E60ACDEDD9C145525427
+  - docs\missoes\M-044_runbook_postgres_real.md
+    683085168C3A12F297225754E4E03C7D82FDC9219723B117AA0C3669A39A145F
+  - AGENTS.md
+    7AA2A0611C21719F28C49A2451E3B7D2C83ECA1F7E5C55AEADBAFDC2DE546046
+  - STATUS_DO_PROJETO.md
+    5F22D1AE27FFE428050F1B311D8F4452843FC02280AF0F5CCD50137FFF5999C7
+
+`Relatorio_0.44.txt` não foi criado: pertence ao fechamento da M-044, após
+execução real autorizada.
+
+=====================================================
+11. ESTADO DO GIT
+=====================================================
+Antes e depois da auditoria, em C:\Loja_estatica\App:
+  - branch: `m-044-postgres`
+  - ` M AGENTS.md` — alteração local da Missão 10, preservada integralmente;
+    não foi commitada, revertida, reformatada nem tocada nesta missão.
+  - `?? docs/missoes/M-044_runbook_postgres_real.md`
+  - `?? docs/missoes/M-044_verificacao_postgres_real.md`
+  - `?? Relatorio_0.45.txt` — único acréscimo desta missão.
+
+Nenhum commit, push, stash, checkout, merge, rebase, `git add` ou alteração de
+índice foi executado. Nenhuma alteração preexistente foi descartada.
+
+=====================================================
+12. PRÓXIMA ETAPA E RECOMENDAÇÃO
+=====================================================
+Recomendação: autorizar uma missão documental separada e estritamente limitada
+a corrigir R-01 a R-07 na ficha e no runbook da M-044, preservando o restante
+do conteúdo e sem tocar em código, migrations, decisões ou status. Após essa
+correção e nova verificação, o Product Owner poderá decidir, de forma
+exclusiva, se fornece as URLs de teste e se autoriza a execução das duas
+frentes.
+
+Enquanto isso:
+  - não fornecer nem solicitar URLs ou credenciais;
+  - não executar pytest, Alembic, SQL, DDL/DML ou conexões;
+  - não criar guard automático sem missão específica;
+  - não avançar para outra missão de desenvolvimento.
+
+A decisão de fornecer as conexões e autorizar a execução continua sendo
+exclusivamente do Product Owner.
+
+FIM DO RELATORIO

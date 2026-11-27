@@ -1,0 +1,360 @@
+RELATORIO 0.52
+=====================================================
+Missão: Missão 19 - Homologação real das duas frentes PostgreSQL (M-044)
+Fase: 8 - Homologação
+Início: 2026-11-27
+Conclusão: 2026-11-27 (interrompida na Etapa 1 - pré-verificação)
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisão humana ainda não realizada)
+Classificação final: BLOQUEADA
+
+O Product Owner autorizou nesta missão a execução real das duas frentes,
+expressamente condicionada às verificações e confirmações de segurança nela
+descritas. As condições prévias NÃO foram satisfeitas. A operação foi
+interrompida no ponto de parada da Etapa 1. Nenhuma frente foi executada.
+
+=====================================================
+1. IDENTIFICAÇÃO E RESULTADO RESUMIDO
+=====================================================
+Objetivo: executar separadamente
+  Frente 1: TEST_DB_SUITE -> TEST_DATABASE_URL -> suíte pytest;
+  Frente 2: TEST_DB_MIGRATIONS -> DATABASE_URL -> validação Alembic.
+
+Resultado: BLOQUEADA antes de qualquer execução técnica.
+
+Motivo determinante: `TEST_DATABASE_URL` e `DATABASE_URL` não estão definidas
+nem no processo de execução, nem no escopo de usuário, nem no escopo de máquina;
+`backend/.env` não existe; `APP_ENV` e `SESSION_COOKIE_SECURE` não estão
+definidas. Além disso, não foi fornecida nesta conversa, nem confirmada
+localmente fora dela, a correspondência entre os aliases autorizados e host,
+porta e nome do banco. Sem isso, a identidade do destino não pode ser
+confirmada, e o runbook exige parada imediata.
+
+Consequência evitada: executar pytest sem `TEST_DATABASE_URL` faria
+`conftest.py:9` cair no fallback SQLite; executar Alembic sem `DATABASE_URL`
+usaria o padrão `postgresql+psycopg2://.../ecommerce` de `config.py:20`. Ambos
+são explicitamente proibidos como evidência da M-044. Nenhum dos dois foi
+tentado.
+
+=====================================================
+2. REFERÊNCIAS DOCUMENTAIS UTILIZADAS
+=====================================================
+Lidos integralmente nesta missão, antes de qualquer verificação:
+
+  [x] C:\Loja_estatica\App\AGENTS.md
+      SHA-256: 7AA2A0611C21719F28C49A2451E3B7D2C83ECA1F7E5C55AEADBAFDC2DE546046
+      (255 linhas; alteração local preexistente da Missão 10, preservada)
+  [x] C:\Loja_estatica\App\docs\missoes\M-044_verificacao_postgres_real.md
+      SHA-256 antes e depois: 42240251F250370553048CA08337C7A5BE980DC7D3B4836441E593BF614A0C06
+      (244 linhas)
+  [x] C:\Loja_estatica\App\docs\missoes\M-044_runbook_postgres_real.md
+      SHA-256 antes e depois: F6A54BCF6DB3C1B442CD74CB75A0803831052A81E496EADEC16D4DCF2CBD1C8D
+      (326 linhas)
+  [x] C:\Loja_estatica\App\Relatorio_0.51.txt
+      SHA-256: AEC85ACBE6A9BB925BA4673C07097615A27D587C121D5A60D1B1ACE853123B2E
+      (322 linhas)
+
+Consultas pontuais de código/configuração, somente para confirmar o
+procedimento previsto no runbook (sem alteração):
+
+  [x] backend\tests\conftest.py:9,23-31,41,45
+  [x] backend\app\db\migrations\env.py:20,30
+  [x] backend\app\core\config.py:19-20,44
+  [x] backend\alembic.ini:2-5
+  [x] backend\pytest.ini:1-3
+  [x] backend\requirements.txt:5,7
+
+Passagens operacionais seguidas à risca:
+  - runbook:20-46 (proteção de credenciais e variáveis consumidas);
+  - runbook:48-151 (checklist pré-execucão e "se qualquer verificação falhar:
+    interromper, registrar o motivo e consultar o Product Owner");
+  - runbook:153-180 (três níveis de verificação da URL da frente 1);
+  - runbook:182-234 (frente 1 e aviso destrutivo de create_all/drop_all);
+  - runbook:236-283 (frente 2 e ordem dos comandos Alembic);
+  - ficha:58-97,158-181 (identificação dos databases, confirmação do destino
+    sem exposição de segredos e critérios de aceitação).
+
+=====================================================
+3. ETAPA 1 - PREPARAÇÃO E PRÉ-VERIFICAÇÃO
+=====================================================
+Declaração obrigatória frente → variável → alias (runbook:60-75):
+
+  Frente 1 escolhida: suíte pytest
+  Variável correspondente: TEST_DATABASE_URL
+  Alias autorizado: TEST_DB_SUITE
+  Coerência do mapeamento: SIM (declarada, conforme runbook:62-65)
+
+  Frente 2 escolhida: Alembic
+  Variável correspondente: DATABASE_URL
+  Alias autorizado: TEST_DB_MIGRATIONS
+  Coerência do mapeamento: SIM (declarada, conforme runbook:62-65)
+
+Resultados das verificações sem exposição de valores:
+
+  item                                  | resultado
+  --------------------------------------+----------------------------------
+  TEST_DATABASE_URL definida            | NÃO (processo/usuário/máquina)
+  TEST_DATABASE_URL não vazia           | NÃO APLICÁVEL (indefinida)
+  TEST_DATABASE_URL só espaços          | NÃO APLICÁVEL (indefinida)
+  TEST_DATABASE_URL sintaticamente válida | NÃO VERIFICÁVEL (indefinida)
+  TEST_DATABASE_URL esquema postgresql+psycopg2:// | NÃO VERIFICÁVEL
+  DATABASE_URL definida                 | NÃO (processo/usuário/máquina)
+  DATABASE_URL não vazia                 | NÃO APLICÁVEL (indefinida)
+  APP_ENV definida                       | NÃO
+  APP_ENV igual a test                   | NÃO
+  SESSION_COOKIE_SECURE definida         | NÃO
+  backend\.env presente                  | NÃO
+  Confirmação local PO: alias → host/porta/banco | NÃO DISPONÍVEL
+  Conferência de host/porta/nome do banco | NÃO REALIZADA (sem valores)
+  Guard automático no código             | AUSENTE (risco conhecido R-01)
+  Isolamento sem paralelismo externo     | NÃO VERIFICÁVEL (não executado)
+  Comandos/relatório sem URL nem credencial | SIM
+
+Disponibilidade de ferramentas (informação apenas; nada foi instalado):
+  python: disponível | pytest: disponível | alembic: disponível
+  psql: indisponível | docker: indisponível
+  A ausência de psql/docker não foi contornada nem motivou instalação.
+
+Níveis P-03 (runbook:153-175) aplicados à frente 1:
+  1. Validade sintática: NÃO VERIFICÁVEL — variável inexistente.
+  2. Compatibilidade técnica: requisito documental mantido
+     (`postgresql+psycopg2://`), mas nenhuma URL foi fornecida para confronto.
+  3. Identidade do destino: NÃO CONFIRMADA — sem mapeamento local do PO e sem
+     componentes não secretos para conferir.
+  Nenhum nível foi tratado como prova dos outros.
+
+Decisão: PONTO DE PARADA APLICADO (missão, Etapa 1; runbook:150-151 e
+ficha:74-77,94-97). Não houve tentativa de adivinhar, substituir ou
+reaproveitar conexão; não foi usado SQLite nem o database padrão `ecommerce`.
+
+=====================================================
+4. FRENTE 1 - TEST_DB_SUITE (NÃO EXECUTADA)
+=====================================================
+Alias: TEST_DB_SUITE
+Variável: TEST_DATABASE_URL
+Comando previsto no runbook: `python -m pytest -q` em `backend/`
+Comando executado: NENHUM
+
+Aviso destrutivo registrado antes da parada, conforme runbook:186-188 e
+conftest.py:41,45: a suíte utiliza `create_all` e `drop_all` nas fixtures e
+pode destruir e recriar estruturas no banco configurado. Por isso, somente um
+banco descartável, isolado, sem dados importantes e confirmado pelo PO poderia
+ser usado. Essa confirmação não existia.
+
+Não há resultado de execução, contagem de testes, duração, resultado do teste
+de concorrência nem evidência de PostgreSQL real. Nada disso foi inferido.
+Esta frente NÃO valida migrations (runbook:230; ficha:228).
+
+=====================================================
+5. FRENTE 2 - TEST_DB_MIGRATIONS (NÃO EXECUTADA)
+=====================================================
+Alias: TEST_DB_MIGRATIONS
+Variável: DATABASE_URL
+Comandos previstos no runbook: `alembic upgrade head`, `alembic current`,
+`alembic check`, `alembic downgrade base` em `backend/`
+Comandos executados: NENHUM
+
+A frente foi tratada como independente da frente 1. Não houve confirmação do
+destino, não foi verificado se o banco estava vazio ou sem tabelas da
+aplicação (runbook:144-146) e não foi possível distinguir inspeção de
+alteração, pois nenhum comando foi iniciado.
+
+`alembic upgrade head` e `alembic downgrade base` alteram o banco; `downgrade
+base` é destrutivo e só seria permitido no banco exclusivo, após
+`upgrade head`/`current`/`check` (runbook:276-283; ficha:229-230). Nenhuma
+dessas operações foi autorizada para execução neste estado de pré-verificação.
+
+Não há revisão observada, saída de `alembic current`, saída de `alembic check`
+nem evidência de PostgreSQL real para esta frente. A expectativa documental
+`0010 (head)` (runbook:269-270) permanece como expectativa, não como fato
+observado.
+
+=====================================================
+6. COMANDOS E OPERAÇÕES REALMENTE EXECUTADOS
+=====================================================
+Operações de leitura e registro, todas sem efeito em banco, código ou índice
+Git:
+
+  1. Leitura integral dos quatro documentos obrigatórios (seção 2).
+  2. `Get-FileHash` SHA-256 e contagem de linhas dos documentos obrigatórios.
+  3. `git status --short` e `git status --branch --short` em
+     C:\Loja_estatica\App (somente leitura).
+  4. Verificação de presença/estado das variáveis por nome, sem impressão de
+     valores: `TEST_DATABASE_URL`, `DATABASE_URL`, `APP_ENV`,
+     `SESSION_COOKIE_SECURE` (processo, usuário e máquina).
+  5. Verificação booleana de esquema e parse de absolute URI de
+     `TEST_DATABASE_URL` apenas se não vazia (não foi: N/A).
+  6. `Test-Path` para `backend\.env` (sem abrir ou ler o arquivo).
+  7. `Get-Command` para python, py, pytest, alembic, psql e docker
+     (verificação de disponibilidade, sem executá-los).
+  8. Criação deste relatório.
+
+NÃO executados:
+  - `python -m pytest -q` ou qualquer teste;
+  - qualquer comando `alembic`;
+  - qualquer SQL, inclusive `SELECT current_database()`;
+  - qualquer conexão com PostgreSQL;
+  - `create_all` ou `drop_all`;
+  - DDL, DML, migration, upgrade, downgrade;
+  - instalação de dependências, ferramentas ou Skills;
+  - commit, push, stash, checkout, merge, rebase, `git add`, `git reset` ou
+    alteração de índice.
+
+=====================================================
+7. EVIDÊNCIAS TÉCNICAS
+=====================================================
+Documentais (já auditadas em Relatorio_0.51.txt, classificação APROVADA):
+  - backend\requirements.txt:7 -> psycopg2-binary==2.9.12;
+  - backend\app\core\config.py:20 -> padrão postgresql+psycopg2://.../ecommerce;
+  - backend\tests\conftest.py:9 -> TEST_DATABASE_URL ou fallback SQLite;
+  - backend\tests\conftest.py:23-31 -> ramo SQLite vs. create_engine(url);
+  - backend\tests\conftest.py:41,45 -> create_all/drop_all;
+  - backend\app\db\migrations\env.py:20,30 -> get_settings().database_url;
+  - backend\alembic.ini:5 -> sqlalchemy.url vazio;
+  - backend\pytest.ini:1-3 -> sem xdist.
+
+Ambientais (observadas nesta missão, sem valores):
+  - nenhuma variável de conexão definida nos três escopos consultados;
+  - backend\.env ausente;
+  - APP_ENV e SESSION_COOKIE_SECURE indefinidas;
+  - ausência de confirmação local do mapeamento alias → destino.
+
+Não existe evidência de execução real. Este relatório não afirma que testes
+passaram, que migrations são válidas ou que a revisão 0010 foi observada.
+
+=====================================================
+8. FALHAS, LIMITAÇÕES E OPERAÇÕES NÃO EXECUTADAS
+=====================================================
+B-01 (bloqueante) `TEST_DATABASE_URL` indefinida nos escopos processo,
+usuário e máquina; esquema e validade sintática não puderam ser conferidos.
+
+B-02 (bloqueante) `DATABASE_URL` indefinida nos mesmos escopos; frente 2 sem
+destino configurado.
+
+B-03 (bloqueante) Não foi possível confirmar host, porta e nome do banco para
+nenhum dos dois aliases. O PO não forneceu na conversa a correspondência e não
+houve confirmação local fora dela. O alias sozinho não prova identidade
+(runbook:102-103; ficha:83-84).
+
+L-01 (limitação) `psql` e Docker indisponíveis. Não foram instalados nem
+substituídos; a checagem foi apenas informativa.
+
+L-02 (limitação) Sem `TEST_DATABASE_URL`, não há como verificar isolamento do
+banco, ausência de dados importantes, paralelismo externo ou estado inicial
+das tabelas.
+
+L-03 (limitação) Não foi executada pré-verificação por consulta somente de
+leitura (`SELECT current_database()`); ela é apenas recomendação futura
+dependente de etapa autorizada (runbook:177-180; ficha:122-126).
+
+L-04 (risco conhecido) Não existe guard automático contra banco incorreto
+(runbook:50-58); a proteção é procedural e depende da confirmação do PO.
+
+Nenhuma falha foi corrigida silenciosamente. Nenhuma operação foi ampliada
+para contornar o bloqueio.
+
+=====================================================
+9. CONFIRMAÇÃO DE QUE NENHUM SEGREDO FOI REGISTRADO
+=====================================================
+  [x] Nenhuma URL completa foi solicitada, lida, impressa ou gravada.
+  [x] Nenhum usuário, senha, token ou parâmetro sensível foi solicitado,
+      lido, impresso ou gravado.
+  [x] Nenhum valor de variável de ambiente foi impresso; somente estados
+      booleanos/de presença foram usados.
+  [x] Nenhum arquivo `.env` foi aberto, lido, criado ou modificado.
+  [x] Nenhum segredo foi incluído em comandos, logs, documentos, relatórios,
+      prompt, conversa ou mensagem de commit.
+  [x] Nenhum host ou nome de banco real foi registrado; apenas os aliases
+      autorizados `TEST_DB_SUITE` e `TEST_DB_MIGRATIONS`.
+
+=====================================================
+10. ESTADO DO GIT ANTES E DEPOIS
+=====================================================
+Diretório: C:\Loja_estatica\App
+Branch antes: m-044-postgres
+Branch depois: m-044-postgres
+
+Antes:
+   M AGENTS.md
+?? Relatorio_0.45.txt
+?? Relatorio_0.46.txt
+?? Relatorio_0.47.txt
+?? Relatorio_0.48.txt
+?? Relatorio_0.49.txt
+?? Relatorio_0.50.txt
+?? Relatorio_0.51.txt
+?? docs/missoes/M-044_runbook_postgres_real.md
+?? docs/missoes/M-044_verificacao_postgres_real.md
+
+Depois:
+   M AGENTS.md
+?? Relatorio_0.45.txt
+?? Relatorio_0.46.txt
+?? Relatorio_0.47.txt
+?? Relatorio_0.48.txt
+?? Relatorio_0.49.txt
+?? Relatorio_0.50.txt
+?? Relatorio_0.51.txt
+?? Relatorio_0.52.txt
+?? docs/missoes/M-044_runbook_postgres_real.md
+?? docs/missoes/M-044_verificacao_postgres_real.md
+
+  - ` M AGENTS.md` é alteração local preexistente da Missão 10, preservada.
+  - Único acréscimo desta missão: Relatorio_0.52.txt.
+  - Nenhum commit, push, stash, checkout, merge, rebase, `git add`, `git reset`
+    ou alteração de índice foi executado.
+  - Nenhum arquivo de código, teste, migration, configuração, dependência,
+    `AGENTS.md`, `STATUS_DO_PROJETO.md` ou `DECISOES.md` foi alterado.
+  - `Relatorio_0.44.txt` NÃO foi criado nem alterado; permanece reservado ao
+    fechamento final da M-044.
+
+=====================================================
+11. CRITÉRIOS DE ACEITE
+=====================================================
+  [x] As duas frentes foram tratadas separadamente.
+  [ ] A identidade de cada banco foi confirmada antes da execução - NÃO;
+      ausência bloqueante.
+  [ ] A suíte pytest foi executada somente em banco descartável e isolado -
+      NÃO executada; nenhum banco configurado.
+  [ ] A validação Alembic respeitou o escopo e as restrições do runbook -
+      NÃO executada; nenhum comando iniciado.
+  [ ] As evidências são verificáveis e não expõem segredos - PARCIAL: há
+      evidência do bloqueio, não há evidência de execução real.
+  [x] Falhas e limitações foram registradas sem correções silenciosas.
+  [x] Relatorio_0.52.txt foi criado.
+  [x] O estado do Git foi preservado, sem commit.
+
+=====================================================
+12. CLASSIFICAÇÃO FINAL
+=====================================================
+BLOQUEADA.
+
+A execução das duas frentes NÃO ocorreu. Não há evidência real de pytest em
+PostgreSQL, de `alembic upgrade head`/`current`/`check`/`downgrade base`, de
+revisão 0010 observada ou de qualquer conexão com banco de homologação.
+A M-044 NÃO está concluída. `Relatorio_0.44.txt` não foi criado.
+
+=====================================================
+13. INTERVENÇÃO NECESSÁRIA DO PRODUCT OWNER
+=====================================================
+Para desbloquear, o PO deve, localmente e fora da conversa:
+
+  1. Configurar `TEST_DATABASE_URL` para `TEST_DB_SUITE` e `DATABASE_URL`
+     para `TEST_DB_MIGRATIONS` no ambiente da sessão que executará os
+     comandos, sem enviar URLs, usuários ou senhas nesta conversa.
+  2. Confirmar localmente o mapeamento de cada alias a host, porta e nome do
+     banco, garantindo bancos distintos, exclusivos de teste, descartáveis,
+     sem dados reais ou importantes e sem uso por outro processo.
+  3. Confirmar `APP_ENV=test` e que `SESSION_COOKIE_SECURE` não foi elevado a
+     valor de produção.
+  4. Declarar que nenhum guard automático foi acrescentado ao código e
+     autorizar nova tentativa da Missão 19 após essas confirmações.
+
+O operador então repetirá a Etapa 1, conferirá apenas os componentes não
+secretos e, somente se tudo passar, executará o procedimento exato do runbook,
+frente por frente, registrando evidências separadas.
+
+Aguarda-se a avaliação do Product Owner. Não iniciar a execução real da M-044
+sem as confirmações acima.
+
+FIM DO RELATORIO

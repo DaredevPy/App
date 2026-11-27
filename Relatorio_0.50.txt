@@ -1,0 +1,328 @@
+RELATORIO 0.50
+=====================================================
+Missão: Missão 17 - Correção documental da validação de TEST_DATABASE_URL
+Fase: 8 - Homologação
+Início: 2026-11-27
+Conclusão: 2026-11-27
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisão humana ainda não realizada)
+Classificação final: CORREÇÕES CONCLUÍDAS
+
+Esta missão foi exclusivamente documental. Não autoriza pytest, Alembic, SQL,
+conexões com PostgreSQL, `create_all`, `drop_all`, DDL, DML, migrações,
+leitura de `.env`, leitura ou listagem de variáveis de ambiente, instalação de
+dependências, guard automático, commit ou push.
+
+=====================================================
+1. OBJETIVO DA MISSÃO
+=====================================================
+Objeto: corrigir exclusivamente a lacuna P-03 apontada no Relatorio_0.49.txt,
+fazendo a documentação da M-044 exigir esquema compatível com PostgreSQL e
+diferenciar explicitamente três níveis que não se provam entre si:
+
+  1. validade sintática da URL;
+  2. compatibilidade técnica com PostgreSQL e com o driver real do projeto;
+  3. identidade do destino (host, porta e banco aprovados pelo PO).
+
+A documentação também passa a afirmar que URL sintaticamente válida não é
+necessariamente PostgreSQL, que URL PostgreSQL não comprova o destino correto,
+que alias não comprova identidade, que a confirmação depende da conferência
+local e da aprovação do Product Owner e que as verificações são manuais, sem
+guard automático implementado.
+
+Escopo autorizado:
+  - C:\Loja_estatica\App\docs\missoes\M-044_runbook_postgres_real.md
+  - C:\Loja_estatica\App\docs\missoes\M-044_verificacao_postgres_real.md
+  - C:\Loja_estatica\App\Relatorio_0.50.txt (criação deste relatório)
+
+Arquivos examinados somente leitura antes da edição:
+  - backend\requirements.txt
+  - backend\pyproject.toml (ausente)
+  - backend\tests\conftest.py
+  - backend\app\db\session.py
+  - backend\app\db\migrations\env.py
+  - backend\app\core\config.py
+  - backend\alembic.ini
+  - backend\pytest.ini
+  - AGENTS.md, STATUS_DO_PROJETO.md, docs\DECISOES.md
+  - Relatorio_0.47.txt, Relatorio_0.48.txt, Relatorio_0.49.txt
+
+=====================================================
+2. DRIVER POSTGRESQL IDENTIFICADO E EVIDÊNCIA
+=====================================================
+Driver declarado: psycopg2, na forma do pacote `psycopg2-binary`.
+
+Evidências documentais/localização:
+
+  - `backend\requirements.txt:7`: `psycopg2-binary==2.9.12`.
+  - `backend\requirements.txt:5`: `SQLAlchemy==2.0.44`.
+  - `backend\pyproject.toml`: ausente; portanto, não há declaração alternativa
+    de dependências que contradiga `requirements.txt`.
+  - `backend\app\core\config.py:20`: o valor padrão de `database_url` usa
+    `postgresql+psycopg2://`, confirmando o formato efetivamente adotado pelo
+    projeto.
+  - `backend\tests\conftest.py:9`: `DATABASE_URL` é substituída por
+    `TEST_DATABASE_URL`; o fallback é `sqlite:///./test_backend.db`.
+  - `backend\tests\conftest.py:23-31`: `create_test_engine()` trata URLs que
+    começam com `sqlite` de forma diferente das demais; o esquema é, portanto,
+    tecnicamente relevante.
+  - `backend\app\db\session.py:9` e
+    `backend\app\db\migrations\env.py:20,30`: consomem
+    `settings.database_url`/`get_settings().database_url` sem validar esquema
+    ou destino.
+
+Conclusão: foi possível identificar o driver e o esquema com segurança. Não
+foi necessário interromper a edição nem registrar bloqueio por incerteza.
+
+=====================================================
+3. ESQUEMA DE URL CONSIDERADO COMPATÍVEL E JUSTIFICATIVA
+=====================================================
+Esquema exigido pela documentação: `postgresql+psycopg2://`.
+
+Justificativa: esse é o esquema explicitamente usado pela configuração real do
+projeto em `backend\app\core\config.py:20`, e o driver `psycopg2` está
+efetivamente declarado em `backend\requirements.txt:7`. A exigência não foi
+presumida a partir de um exemplo genérico; ela decorre de evidência local no
+código e nas dependências.
+
+Não se afirma que nenhum outro esquema poderia ser tecnicamente aceito pelo
+SQLAlchemy. Afirma-se apenas que a documentação da M-044 passa a exigir o
+formato observado na configuração real e compatível com o driver declarado,
+evitando interpretações ambíguas. Um esquema SQLite ou de outro dialeto não é
+aceito como evidência de PostgreSQL (`conftest.py:23-31`).
+
+=====================================================
+4. ARQUIVOS MODIFICADOS
+=====================================================
+  [x] C:\Loja_estatica\App\docs\missoes\M-044_runbook_postgres_real.md
+  [x] C:\Loja_estatica\App\docs\missoes\M-044_verificacao_postgres_real.md
+  [x] C:\Loja_estatica\App\Relatorio_0.50.txt (criado)
+
+Nenhum outro arquivo foi modificado. Em especial, não foram alterados código
+Python, testes, dependências, configurações, migrations, `AGENTS.md`,
+`STATUS_DO_PROJETO.md`, `docs\DECISOES.md`, `.env.example`, `alembic.ini`,
+`pytest.ini` nem relatórios anteriores.
+
+=====================================================
+5. TRECHOS E LINHAS ALTERADOS
+=====================================================
+Runbook M-044:
+
+  - 122-139: item 10 do checklist passou a ser "Variável efetivamente
+    consumida (R-05/P-03)". A frente pytest agora exige `TEST_DATABASE_URL`
+    definida, não vazia, sem apenas espaços, com formato de URL sintaticamente
+    válido e com o esquema `postgresql+psycopg2://`, citando
+    `backend/requirements.txt:7` e `backend/app/core/config.py:20`. A frente
+    Alembic permanece com `DATABASE_URL` → `TEST_DB_MIGRATIONS`. O trecho
+    reforça que as confirmações são manuais e procedimentais e que o código não
+    bloqueia automaticamente um destino incorreto.
+
+  - 153-175: novo subtítulo "Níveis de verificação da URL da frente 1 (P-03)",
+    com os três níveis separados e a regra de que nenhum deles, isoladamente,
+    comprova os demais. Inclui explicitamente que URL sintaticamente válida não
+    é necessariamente PostgreSQL, que URL PostgreSQL não comprova o banco
+    correto, que o alias `TEST_DB_SUITE` é apenas rótulo, que a confirmação
+    depende da conferência local e da aprovação do PO e que não existe guard
+    automático no código.
+
+  - 190-203: preparação da frente 1 atualizada para exigir formato sintático
+    válido, esquema `postgresql+psycopg2://`, destino confirmado localmente pelo
+    PO e não exposição de valor, usuário, senha ou query string. Reitera que
+    validade sintática, esquema PostgreSQL e alias, isoladamente, não provam o
+    destino correto.
+
+  - 318-320: estado atual registra a correção documental da lacuna P-03 em
+    2026-11-27, com o esquema identificado no código e os três níveis
+    diferenciados, sem autorização de execução.
+
+Ficha M-044:
+
+  - 99-120: novo subtítulo "Níveis de verificação da URL da frente 1 (P-03)",
+    equivalente ao do runbook, com os três níveis e a regra de
+    independência entre eles.
+
+  - 163-172: critério de aceitação da frente 1 ampliado para exigir
+    `TEST_DATABASE_URL` definida, não vazia, sem apenas espaços, sintaticamente
+    válida, com esquema `postgresql+psycopg2://`, com destino `TEST_DB_SUITE`
+    confirmado pelo PO e com os três níveis diferenciados.
+
+  - 192-197: frente 1 dos testes esperados atualizada para usar
+    `postgresql+psycopg2://`, sem expor a URL completa e com a observação de que
+    nenhum dos três níveis substitui a conferência local do PO.
+
+  - 213-214: histórico registra a correção P-03 nos dois documentos em
+    2026-11-27, sem autorização de execução.
+
+=====================================================
+6. COMO A LACUNA P-03 FOI RESOLVIDA
+=====================================================
+A lacuna apontada no Relatorio_0.49.txt era a ausência de exigência explícita
+de esquema compatível com PostgreSQL e a falta de clareza de que URL válida,
+URL PostgreSQL e alias não provam, isoladamente, o destino correto.
+
+Resolução:
+
+  - a documentação agora exige `postgresql+psycopg2://` com base no driver
+    declarado e no valor padrão real de `config.py:20`;
+  - os três níveis foram descritos em subtítulos distintos na ficha e no
+    runbook;
+  - foi acrescentada a regra explícita de não substituibilidade entre os
+    níveis;
+  - a confirmação do destino permanece vinculada à conferência local sem
+    exposição de segredos e à aprovação do Product Owner;
+  - o comportamento da string vazia e do fallback SQLite em `conftest.py:9`
+    foi preservado: string vazia é consumida e não aciona o fallback;
+  - nenhum comando de validação foi inventado e nenhum guard automático foi
+    criado.
+
+=====================================================
+7. DIFERENCIAÇÃO DOS TRÊS NÍVEIS
+=====================================================
+Confirmado. Os documentos diferenciam expressamente:
+
+  [x] Validade sintática — a URL possui formato válido. Não prova dialeto nem
+      destino.
+  [x] Compatibilidade técnica — o esquema corresponde a PostgreSQL e ao driver
+      `psycopg2` declarado (`postgresql+psycopg2://`). Não prova o destino.
+  [x] Identidade do destino — host, porta e nome do banco correspondem a
+      `TEST_DB_SUITE`, por conferência local e aprovação do PO. Não é provada
+      pelo alias nem pela aparência da URL.
+
+Está explícito que nenhum desses níveis, isoladamente, comprova os demais.
+
+=====================================================
+8. CONFIRMAÇÃO DE QUE AS VERIFICAÇÕES CONTINUAM MANUAIS
+=====================================================
+Confirmado. Os trechos alterados afirmam que as verificações são
+procedimentais e manuais, que o código não implementa essa proteção e que não
+existe guard automático para bloquear banco incorreto. Nenhuma função, guard,
+teste novo, validação automática ou comando de verificação foi implementado.
+As recomendações futuras, como `SELECT current_database()`, permanecem apenas
+como instrução documental condicionada a etapa autorizada.
+
+=====================================================
+9. HASHES SHA-256 DOS DOIS DOCUMENTOS ANTES E DEPOIS
+=====================================================
+  Arquivo: docs\missoes\M-044_verificacao_postgres_real.md
+  Antes: F5FA940309620DD91BD91D7EC9B11CC4B383ED81A11E87ECC92F1029AE46E3FE
+  Depois: 42240251F250370553048CA08337C7A5BE980DC7D3B4836441E593BF614A0C06
+
+  Arquivo: docs\missoes\M-044_runbook_postgres_real.md
+  Antes: 1066B5BEBA60D34BF86D687489632C2BC94BDD73F3A4E1CE4E5A399FB31C26B1
+  Depois: F6A54BCF6DB3C1B442CD74CB75A0803831052A81E496EADEC16D4DCF2CBD1C8D
+
+Referências preservadas, com hash conferido após as edições:
+  AGENTS.md: 7AA2A0611C21719F28C49A2451E3B7D2C83ECA1F7E5C55AEADBAFDC2DE546046
+  STATUS_DO_PROJETO.md: 5F22D1AE27FFE428050F1B311D8F4452843FC02280AF0F5CCD50137FFF5999C7
+  docs\DECISOES.md: 8285BD1383E834F88EE1A229499CB5A0BB3BD7976E9CC9DE46A07E44AEF48877
+  Relatorio_0.47.txt: 37A6D19998DD27DEFD75C7EFCD06FC6F4C5BBE9F76A4F11DF357F26B9C07EB05
+  Relatorio_0.48.txt: 2A4354DE4895A032C9DCABBAB4C78D955CA1488A239704BB6880C3E8DA68B482
+  Relatorio_0.49.txt: 8B0FA476FDFDAE13A01140B64145CD662748080923A99C5413AC7E3BF5ABD42C
+  backend\requirements.txt: AF7396BFB42237AD5364BC8E4C860476C36F5B75B758A30E1BCDB176A7D11F1E
+  backend\tests\conftest.py: D19350506B70B7F232440D80B92BAC357E97008526A18F0E4B11AC6F39890C47
+  backend\app\db\session.py: 4479C095D687A973D9E2ECF014715A5DC72C404C7E53BD78E6B2E0704BF73C7C
+  backend\app\db\migrations\env.py: C26F88945CF06B93FC4D6982F1DFEE7AFA1691EA2E640DA792A45DC4B7F8D621
+  backend\app\core\config.py: EF1A35E4DF2E0F787B773257063C44FE6EAB2B01A6E9DA6EA4FCFB5532FED011
+  backend\alembic.ini: B1F795DEEF564F44E45A51716C90EEF62ACBCEC192072A18614903D02F4CC1E4
+  backend\pytest.ini: B160D82F7811555051F8966D8E02750A985227C1D022208C784E606946F2EADA
+  backend\pyproject.toml: ausente
+
+=====================================================
+10. ESTADO DO GIT ANTES E DEPOIS
+=====================================================
+Diretório: C:\Loja_estatica\App
+Branch antes: m-044-postgres
+Branch depois: m-044-postgres
+
+Antes:
+   M AGENTS.md
+?? Relatorio_0.45.txt
+?? Relatorio_0.46.txt
+?? Relatorio_0.47.txt
+?? Relatorio_0.48.txt
+?? Relatorio_0.49.txt
+?? docs/missoes/M-044_runbook_postgres_real.md
+?? docs/missoes/M-044_verificacao_postgres_real.md
+
+Depois:
+   M AGENTS.md
+?? Relatorio_0.45.txt
+?? Relatorio_0.46.txt
+?? Relatorio_0.47.txt
+?? Relatorio_0.48.txt
+?? Relatorio_0.49.txt
+?? Relatorio_0.50.txt
+?? docs/missoes/M-044_runbook_postgres_real.md
+?? docs/missoes/M-044_verificacao_postgres_real.md
+
+Observações:
+  - ` M AGENTS.md` é a alteração local preexistente da Missão 10, preservada.
+  - Os dois documentos da M-044 continuam como arquivos novos não rastreados;
+    o índice do Git não foi tocado.
+  - Único acréscimo desta missão: Relatorio_0.50.txt.
+  - Nenhum commit, push, stash, checkout, merge, rebase, `git add`, `git reset`
+    ou alteração de índice foi executado.
+
+=====================================================
+11. CONFIRMAÇÃO DE NENHUMA EXECUÇÃO TÉCNICA PROIBIDA
+=====================================================
+  Declaro expressamente que, nesta missão:
+
+  [x] Nenhum pytest ou outro teste foi executado.
+  [x] Nenhum comando Alembic foi executado.
+  [x] Nenhuma consulta SQL foi executada, inclusive `SELECT current_database()`.
+  [x] Nenhuma conexão com PostgreSQL foi aberta ou tentada.
+  [x] `create_all` e `drop_all` não foram executados.
+  [x] Nenhum DDL, DML ou migration foi executado, criado ou editado.
+  [x] Nenhuma variável de ambiente foi lida, listada, definida ou impressa.
+  [x] Nenhum arquivo `.env` foi lido, criado ou modificado.
+  [x] Nenhuma credencial, URL completa, host, usuário ou senha foi solicitada,
+      fornecida, inspecionada ou registrada.
+  [x] Nenhum pacote, dependência ou ferramenta foi instalado.
+  [x] Nenhuma Skill foi ativada ou executada.
+  [x] Nenhum guard automático foi criado.
+  [x] Nenhum arquivo fora do escopo autorizado foi modificado.
+  [x] Operações realizadas: leitura de arquivos, busca de texto, hashes
+      SHA-256, `git status` de leitura, edição dos dois documentos autorizados
+      e criação deste relatório.
+
+=====================================================
+12. PENDÊNCIAS E RECOMENDAÇÕES PARA O PRODUCT OWNER
+=====================================================
+R-01 Revisão humana do Product Owner sobre esta correção e sobre a ficha/runbook
+     da M-044.
+R-02 Decisão exclusiva do PO sobre fornecer as conexões e autorizar as duas
+     frentes da M-044. Nenhuma URL ou credencial foi fornecida ou solicitada.
+R-03 R-08 do Relatorio_0.45.txt (avaliar guard automático contra banco incorreto)
+     continua como recomendação para missão separada; nada foi implementado.
+R-04 `Relatorio_0.44.txt`, `STATUS_DO_PROJETO.md` e a execução da M-044 seguem
+     pendentes e dependem de autorização futura.
+R-05 Divergências preexistentes registradas na Missão 14 permanecem fora do
+     escopo desta missão.
+R-06 A numeração permanece intencional: Relatorio_0.47 = Missão 14,
+     Relatorio_0.48 = Missão 15, Relatorio_0.49 = Missão 16,
+     Relatorio_0.50 = Missão 17 e Relatorio_0.44 reservado ao fechamento da
+     M-044 após execução autorizada.
+
+=====================================================
+13. CLASSIFICAÇÃO FINAL
+=====================================================
+CORREÇÕES CONCLUÍDAS.
+
+A lacuna P-03 foi corrigida nos dois documentos autorizados, com esquema
+`postgresql+psycopg2://` identificado no código e com os três níveis de
+verificação diferenciados. As duas frentes continuam independentes
+(`TEST_DB_SUITE` → `TEST_DATABASE_URL` → pytest e `TEST_DB_MIGRATIONS` →
+`DATABASE_URL` → Alembic), os avisos de `create_all`/`drop_all` foram
+preservados, a proibição de exposição de credenciais foi mantida e nenhuma
+proteção automática foi afirmada ou implementada.
+
+Esta classificação não autoriza configurar URLs, conectar ao PostgreSQL,
+executar a suíte, executar Alembic, executar SQL, alterar código ou implementar
+guard automático. Qualquer ação depende de missão posterior e autorização
+explícita do Product Owner.
+
+Aguarda-se a avaliação do Product Owner. Não iniciar a execução real da M-044
+nesta missão.
+
+FIM DO RELATORIO

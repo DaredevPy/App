@@ -1,0 +1,322 @@
+RELATORIO 0.51
+=====================================================
+Missão: Missão 18 - Auditoria independente da correção P-03
+Fase: 8 - Homologação
+Início: 2026-11-27
+Conclusão: 2026-11-27
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisão humana ainda não realizada)
+Classificação final: APROVADA
+
+Esta missão foi exclusivamente de auditoria. Não corrigiu arquivos, não
+autorizou execução da M-044 e não autorizou configuração de bancos.
+
+=====================================================
+1. OBJETIVO E ESCOPO
+=====================================================
+Objeto: auditar de forma independente as alterações da Missão 17, verificando
+se a exigência de `postgresql+psycopg2://` está tecnicamente fundamentada e se
+a lacuna P-03 foi corrigida sem criar contradições com o código real.
+
+Escopo: leitura e confronto entre documentação, dependências e código. Os
+relatórios 0.49 e 0.50 foram lidos como histórico; a validação foi feita no
+conteúdo atual dos arquivos. Não foi executada nenhuma ação técnica de banco,
+teste, migração, leitura de `.env`, leitura de variáveis de ambiente ou
+inspeção de credenciais.
+
+Limitação: a auditoria comprova a redação documental e a consistência com o
+código-fonte. Não comprova o estado real do ambiente, o destino de futuras
+conexões nem a validade de qualquer URL que ainda não foi fornecida.
+
+=====================================================
+2. ARQUIVOS EFETIVAMENTE EXAMINADOS
+=====================================================
+Documentos e referências:
+
+  [x] C:\Loja_estatica\App\AGENTS.md
+      SHA-256: 7AA2A0611C21719F28C49A2451E3B7D2C83ECA1F7E5C55AEADBAFDC2DE546046
+  [x] C:\Loja_estatica\App\STATUS_DO_PROJETO.md
+      SHA-256: 5F22D1AE27FFE428050F1B311D8F4452843FC02280AF0F5CCD50137FFF5999C7
+  [x] C:\Loja_estatica\App\docs\DECISOES.md
+      SHA-256: 8285BD1383E834F88EE1A229499CB5A0BB3BD7976E9CC9DE46A07E44AEF48877
+  [x] C:\Loja_estatica\App\docs\missoes\M-044_runbook_postgres_real.md
+      SHA-256 no início e no fim: F6A54BCF6DB3C1B442CD74CB75A0803831052A81E496EADEC16D4DCF2CBD1C8D
+  [x] C:\Loja_estatica\App\docs\missoes\M-044_verificacao_postgres_real.md
+      SHA-256 no início e no fim: 42240251F250370553048CA08337C7A5BE980DC7D3B4836441E593BF614A0C06
+  [x] C:\Loja_estatica\App\Relatorio_0.49.txt
+      SHA-256: 8B0FA476FDFDAE13A01140B64145CD662748080923A99C5413AC7E3BF5ABD42C
+  [x] C:\Loja_estatica\App\Relatorio_0.50.txt
+      SHA-256: BA0A827FD23A545029528311DEFA621401C9F877E30F095A8CBEC0528BB9428B
+
+Código, dependências e configuração inspecionados somente leitura:
+
+  [x] C:\Loja_estatica\App\backend\requirements.txt
+      SHA-256: AF7396BFB42237AD5364BC8E4C860476C36F5B75B758A30E1BCDB176A7D11F1E
+  [x] C:\Loja_estatica\App\backend\tests\conftest.py
+      SHA-256: D19350506B70B7F232440D80B92BAC357E97008526A18F0E4B11AC6F39890C47
+  [x] C:\Loja_estatica\App\backend\app\core\config.py
+      SHA-256: EF1A35E4DF2E0F787B773257063C44FE6EAB2B01A6E9DA6EA4FCFB5532FED011
+  [x] C:\Loja_estatica\App\backend\app\db\session.py
+      SHA-256: 4479C095D687A973D9E2ECF014715A5DC72C404C7E53BD78E6B2E0704BF73C7C
+  [x] C:\Loja_estatica\App\backend\app\db\migrations\env.py
+      SHA-256: C26F88945CF06B93FC4D6982F1DFEE7AFA1691EA2E640DA792A45DC4B7F8D621
+  [x] C:\Loja_estatica\App\backend\alembic.ini
+      SHA-256: B1F795DEEF564F44E45A51716C90EEF62ACBCEC192072A18614903D02F4CC1E4
+  [x] C:\Loja_estatica\App\backend\pytest.ini
+      SHA-256: B160D82F7811555051F8966D8E02750A985227C1D022208C784E606946F2EADA
+
+Nenhum `.env` foi lido. Nenhuma variável de ambiente foi lida, listada ou
+definida. Nenhuma Skill foi ativada ou executada.
+
+=====================================================
+3. RESULTADO INDIVIDUAL DAS VERIFICAÇÕES A A E
+=====================================================
+Legenda: CONFIRMADO | PARCIAL | NÃO CONFIRMADO
+
+--- A. Driver e esquema .............................. [CONFIRMADO] ---
+  `psycopg2-binary==2.9.12` está declarado em
+  `backend\requirements.txt:7`, com SQLAlchemy 2.0.44 em
+  `backend\requirements.txt:5`. O valor padrão real de `database_url` em
+  `backend\app\core\config.py:20` usa `postgresql+psycopg2://`. A documentação
+  cita essas evidências em `runbook:126-128,159-164` e `ficha:106-110`, e exige
+  esse esquema para `TEST_DATABASE_URL` em `runbook:122-132,190-196` e
+  `ficha:163-172,192-195`.
+  Não foi encontrada afirmação documental de que `postgresql+psycopg2://` seja
+  o único esquema tecnicamente possível no SQLAlchemy. A redação estabelece uma
+  exigência do projeto, coerente com o objetivo da M-044 de obter evidência em
+  PostgreSQL real. O Relatorio_0.50.txt:88-92 também registra explicitamente
+  essa distinção.
+
+--- B. Três níveis de verificação .................... [CONFIRMADO] ---
+  `runbook:153-175` e `ficha:99-120` separam:
+    1. validade sintática — formato de URL válido;
+    2. compatibilidade técnica — PostgreSQL e driver `psycopg2` declarado;
+    3. identidade do destino — host, porta e banco aprovados pelo PO.
+  Ambos afirmam que nenhum nível, isoladamente, comprova os demais. Não há
+  linguagem que apresente algum nível como bloqueio automático. O reforço em
+  `runbook:136-139,173-175` e `ficha:115-120,174` mantém o caráter manual.
+
+--- C. Comportamento real do pytest ................... [CONFIRMADO] ---
+  Frente a documentação com `backend\tests\conftest.py`:
+    - `conftest.py:9` substitui `DATABASE_URL` por `TEST_DATABASE_URL`;
+    - se `TEST_DATABASE_URL` estiver definida como string vazia, o valor vazio
+      é consumido e o fallback SQLite não é acionado;
+    - se a variável estiver ausente, o fallback é
+      `sqlite:///./test_backend.db`;
+    - `conftest.py:23-31` trata URLs que começam com `sqlite` com
+      `check_same_thread=False` e `StaticPool`, e envia as demais diretamente a
+      `create_engine(url)`;
+    - `postgresql+psycopg2://` cai no ramo não SQLite e é compatível com o
+      mecanismo real de criação do engine, pois o driver está declarado.
+  A documentação reflete esse comportamento em `runbook:41-43,124-132,190-203`
+  e `ficha:23-25,163-172,192-197`, sem inventar comandos de validação.
+
+--- D. Separação das frentes ......................... [CONFIRMADO] ---
+  Mapeamentos preservados em `runbook:15-16,62-65,184,238,240-243,304` e
+  `ficha:29-34,131-134,176-177,198-200`:
+    - `TEST_DB_SUITE` → `TEST_DATABASE_URL` → pytest;
+    - `TEST_DB_MIGRATIONS` → `DATABASE_URL` → Alembic.
+  `runbook:230` exige declarar que a frente 1 não valida migrations;
+  `ficha:228` afirma que `create_all()` não exercita Alembic e que as frentes
+  não são substituíveis. `runbook:305-307` proíbe declarar resultado sem saída
+  real e usar SQLite como substituto de PostgreSQL. Nenhuma frente é aceita
+  como evidência da outra.
+
+--- E. Segurança documental ......................... [CONFIRMADO] ---
+  `runbook:20-36,79-103,102-111,173-175` e `ficha:42-56,81-97,115-120,162,174`
+  mantêm: proibição de expor URLs/usuário/senha/query string, conferência local
+  de apenas host/porta/nome do banco, registro restrito a alias e resultado,
+  alias como rótulo e não como prova, parada na ausência de confirmação do PO e
+  verificações manuais sem guard automático. Nenhuma credencial foi solicitada
+  ou registrada na auditoria.
+
+Resumo: A CONFIRMADO · B CONFIRMADO · C CONFIRMADO · D CONFIRMADO ·
+E CONFIRMADO.
+
+=====================================================
+4. EVIDÊNCIAS CONCRETAS COM CAMINHOS E LINHAS
+=====================================================
+A:
+  backend\requirements.txt:5,7
+  backend\app\core\config.py:20
+  docs\missoes\M-044_runbook_postgres_real.md:126-128,159-164,190-196
+  docs\missoes\M-044_verificacao_postgres_real.md:106-110,163-172,192-195
+  Relatorio_0.50.txt:80-92
+
+B:
+  docs\missoes\M-044_runbook_postgres_real.md:122-139,153-175
+  docs\missoes\M-044_verificacao_postgres_real.md:99-120,163-174
+
+C:
+  backend\tests\conftest.py:9,23-31,41,45
+  docs\missoes\M-044_runbook_postgres_real.md:41-43,124-132,190-203
+  docs\missoes\M-044_verificacao_postgres_real.md:23-25,163-172,192-197
+
+D:
+  docs\missoes\M-044_runbook_postgres_real.md:15-16,62-65,184,230,238,
+  240-243,304-308
+  docs\missoes\M-044_verificacao_postgres_real.md:29-34,131-134,176-177,
+  198-200,228
+  backend\app\db\migrations\env.py:20,30
+  backend\alembic.ini:2-5
+
+E:
+  docs\missoes\M-044_runbook_postgres_real.md:20-36,79-103,102-111,136-139,
+  173-175
+  docs\missoes\M-044_verificacao_postgres_real.md:42-56,81-97,115-120,162,174
+
+=====================================================
+5. CONTRADIÇÕES OU RISCOS ENCONTRADOS
+=====================================================
+Não foi encontrada contradição material introduzida pela Missão 17.
+
+R-01 (informativo) Divergência preexistente: `AGENTS.md:145-146` lista
+  autenticação/sessões e ORM/migrations como decisões pendentes, enquanto
+  `docs\DECISOES.md:58-72` registra D-01 e D-02 como aprovadas. A ficha registra
+  isso em `ficha:242-243`. Fora do escopo desta auditoria.
+
+R-02 (informativo) Divergência preexistente: `STATUS_DO_PROJETO.md:98`
+  descreve a M-044 apenas como execução da suíte, enquanto a ficha e o runbook
+  incluem também migrations Alembic. Fora do escopo desta auditoria.
+
+R-03 (informativo) A exigência textual explícita de `postgresql+psycopg2://`
+  foi adicionada à frente 1 (`TEST_DATABASE_URL`), que é o objeto da lacuna
+  P-03. A frente 2 permanece com `DATABASE_URL` → `TEST_DB_MIGRATIONS` e com o
+  objetivo de PostgreSQL real em `ficha:15-17,198-200`, sem uma exigência
+  textual equivalente no checklist. Isso decorre do escopo da Missão 17 e não
+  é contradição; apenas observação para o PO.
+
+R-04 (informativo) O estado real de `TEST_DATABASE_URL`, `backend/.env`,
+  `psql` e Docker não foi verificado, pois isso exigiria leitura proibida de
+  variáveis/arquivos ou uso de ferramentas. As afirmações documentais estão
+  datadas como estado verificado em 2026-11-27.
+
+R-05 (baixo) "Formato de URL válido" permanece como critério manual, sem
+  método automático de validação. Isso é coerente com a proibição de imprimir
+  segredos e com a ausência de guard automático; não é uma falsa garantia.
+
+Verificações adicionais:
+  * Ficha × runbook: nenhuma contradição relevante.
+  * Falsa garantia de segurança: não encontrada.
+  * Guard automático: nenhum afirmado ou criado.
+  * URLs/credenciais: nenhuma solicitada, lida ou registrada.
+
+=====================================================
+6. HASHES SHA-256 DOS DOIS DOCUMENTOS AUDITADOS
+=====================================================
+  Arquivo: docs\missoes\M-044_verificacao_postgres_real.md
+  Antes da auditoria:
+    42240251F250370553048CA08337C7A5BE980DC7D3B4836441E593BF614A0C06
+  Depois da auditoria:
+    42240251F250370553048CA08337C7A5BE980DC7D3B4836441E593BF614A0C06
+
+  Arquivo: docs\missoes\M-044_runbook_postgres_real.md
+  Antes da auditoria:
+    F6A54BCF6DB3C1B442CD74CB75A0803831052A81E496EADEC16D4DCF2CBD1C8D
+  Depois da auditoria:
+    F6A54BCF6DB3C1B442CD74CB75A0803831052A81E496EADEC16D4DCF2CBD1C8D
+
+  Os documentos auditados não foram alterados nesta missão.
+
+=====================================================
+7. ESTADO DO GIT ANTES E DEPOIS
+=====================================================
+Diretório: C:\Loja_estatica\App
+Branch antes: m-044-postgres
+Branch depois: m-044-postgres
+
+Antes:
+   M AGENTS.md
+?? Relatorio_0.45.txt
+?? Relatorio_0.46.txt
+?? Relatorio_0.47.txt
+?? Relatorio_0.48.txt
+?? Relatorio_0.49.txt
+?? Relatorio_0.50.txt
+?? docs/missoes/M-044_runbook_postgres_real.md
+?? docs/missoes/M-044_verificacao_postgres_real.md
+
+Depois:
+   M AGENTS.md
+?? Relatorio_0.45.txt
+?? Relatorio_0.46.txt
+?? Relatorio_0.47.txt
+?? Relatorio_0.48.txt
+?? Relatorio_0.49.txt
+?? Relatorio_0.50.txt
+?? Relatorio_0.51.txt
+?? docs/missoes/M-044_runbook_postgres_real.md
+?? docs/missoes/M-044_verificacao_postgres_real.md
+
+  - ` M AGENTS.md` é a alteração local preexistente da Missão 10, preservada.
+  - Único acréscimo desta missão: Relatorio_0.51.txt.
+  - Nenhum commit, push, stash, checkout, merge, rebase, `git add`, `git reset`
+    ou alteração de índice foi executado.
+
+=====================================================
+8. CONFIRMAÇÃO DE QUE NENHUMA EXECUÇÃO TÉCNICA OCORREU
+=====================================================
+  Declaro expressamente que, nesta missão:
+
+  [x] Nenhum pytest ou outro teste foi executado.
+  [x] Nenhum comando Alembic foi executado.
+  [x] Nenhuma consulta SQL foi executada, inclusive `SELECT current_database()`.
+  [x] Nenhuma conexão com PostgreSQL foi aberta ou tentada.
+  [x] `create_all` e `drop_all` não foram executados.
+  [x] Nenhum DDL, DML ou migration foi executado, criado ou editado.
+  [x] Nenhuma variável de ambiente foi lida, listada ou definida.
+  [x] Nenhum arquivo `.env` foi lido, criado ou modificado.
+  [x] Nenhuma credencial, URL completa, host, usuário ou senha foi solicitada,
+      fornecida, inspecionada ou registrada.
+  [x] Nenhum pacote, dependência ou ferramenta foi instalado.
+  [x] Nenhuma Skill foi ativada ou executada.
+  [x] Nenhum documento, código, configuração, teste ou decisão foi alterado.
+  [x] Nenhuma divergência foi corrigida.
+  [x] Nenhum guard automático foi criado.
+  [x] Operações realizadas: leitura de arquivos, hashes SHA-256, `git status`
+      de leitura e criação deste relatório.
+
+=====================================================
+9. CONCLUSÃO E PENDÊNCIAS
+=====================================================
+As verificações A a E estão CONFIRMADAS. A correção P-03 está tecnicamente
+fundamentada em `psycopg2-binary==2.9.12` e no formato real
+`postgresql+psycopg2://` de `config.py:20`, sem apresentar esse esquema como o
+único tecnicamente possível no SQLAlchemy.
+
+Pendências e recomendações:
+
+  P-01 Revisão humana do Product Owner sobre esta auditoria e sobre a
+       ficha/runbook da M-044.
+  P-02 Decisão exclusiva do PO sobre fornecer as conexões e autorizar as duas
+       frentes. Nenhuma URL ou credencial foi fornecida ou solicitada.
+  P-03 R-08 do Relatorio_0.45.txt (avaliar guard automático contra banco
+       incorreto) continua para missão separada; nada foi implementado.
+  P-04 `Relatorio_0.44.txt`, `STATUS_DO_PROJETO.md` e a execução da M-044 seguem
+       pendentes e dependem de autorização futura.
+  P-05 R-01 a R-05 acima são observações informativas; nenhuma foi corrigida
+       nesta missão.
+  P-06 A numeração permanece intencional: Relatorio_0.49 = Missão 16,
+       Relatorio_0.50 = Missão 17, Relatorio_0.51 = Missão 18 e
+       Relatorio_0.44 reservado ao fechamento da M-044 após execução
+       autorizada.
+
+=====================================================
+10. CLASSIFICAÇÃO FINAL
+=====================================================
+APROVADA.
+
+A auditoria comprova a consistência entre documentação, dependências e código
+real. A lacuna P-03 foi corrigida sem contradições, os três níveis de
+verificação estão diferenciados, as duas frentes permanecem independentes e as
+verificações continuam manuais, sem guard automático.
+
+Esta classificação NÃO autoriza configurar URLs, conectar ao PostgreSQL,
+executar a suíte, executar Alembic, executar SQL, alterar código ou implementar
+proteção automática. Qualquer ação depende de missão posterior e autorização
+explícita do Product Owner.
+
+Aguarda-se a avaliação do Product Owner. Não iniciar a execução real da M-044
+nesta missão.
+
+FIM DO RELATORIO

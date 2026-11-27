@@ -1,0 +1,283 @@
+RELATORIO 0.48
+=====================================================
+Missão: Missão 15 - Ajustes finais do runbook M-044 (P-01 a P-05)
+Fase: 8 - Homologação
+Início: 2026-11-27
+Conclusão: 2026-11-27
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisão humana ainda não realizada)
+Classificação final: CORREÇÕES CONCLUÍDAS
+
+Esta missão foi exclusivamente documental. Não autoriza pytest, Alembic, SQL,
+conexões com PostgreSQL, `create_all`, `drop_all`, DDL, DML, migrações,
+leitura de variáveis de ambiente, leitura de `.env`, instalações, alterações de
+código/configuração, guard automático, commit ou push.
+
+=====================================================
+1. OBJETIVO E ESCOPO
+=====================================================
+Objeto: corrigir os cinco problemas adicionais identificados na Missão 14
+(P-01 a P-05) na ficha e no runbook da M-044, melhorando clareza e segurança
+operacional sem ampliar o escopo original da missão.
+
+Escopo autorizado:
+  - C:\Loja_estatica\App\docs\missoes\M-044_runbook_postgres_real.md
+  - C:\Loja_estatica\App\docs\missoes\M-044_verificacao_postgres_real.md
+  - C:\Loja_estatica\App\Relatorio_0.48.txt (criação deste relatório)
+
+Não foi implementada proteção automática. Não foram alteradas decisões de
+arquitetura, produto, código, configurações, migrations, testes, dependentes
+nem relatórios anteriores.
+
+=====================================================
+2. SITUAÇÃO INDIVIDUAL DE P-01 A P-05
+=====================================================
+Legenda: CONCLUÍDO | PARCIAL | NÃO CONCLUÍDO
+
+P-01 — Identidade da URL ............................ [CONCLUÍDO]
+  Runbook 104-111: o item 6 do checklist passa a se chamar "Identidade da URL
+  (vinculada ao item 5)". O texto exige conferência local apenas em conjunto
+  com a confirmação do PO descrita no item 5; afirma explicitamente que a
+  aparência, o nome e o formato da URL não comprovam a identidade do banco; e
+  determina interrupção se o PO não tiver confirmado localmente o destino real.
+  Ficha 74-79 e 83-97: reforço equivalente, com referência à seção "Confirmação
+  do destino sem exposição de segredos" e parada na ausência de confirmação.
+  Não há mais leitura isolada do item 6 como prova de destino.
+
+P-02 — Conferência local sem exposição de credenciais . [CONCLUÍDO]
+  Runbook 79-103: item 5 agora descreve procedimento prático no ambiente local
+  da sessão (82-84), acesso à configuração já injetada pelo PO sem colar valor
+  em prompt, terminal compartilhado, arquivo ou relatório (86-88), extração
+  apenas de host, porta e nome do banco sem imprimir usuário, senha, query
+  string ou URL completa e sem registrar credenciais (89-91), comparação com o
+  mapeamento aprovado fora da conversa (92-93), registro somente de alias e
+  resultado (94-95) e interrupção com pedido de orientação ao PO se não houver
+  forma segura de conferir (96-98). Itens 3 e 4 do mesmo checklist (99-101)
+  preservam o registro restrito e a parada por divergência.
+  Ficha 88-93: referência cruzada ao procedimento do runbook, com as mesmas
+  restrições de não exposição e a mesma exigência de interrupção.
+  Nenhum comando de consulta, conexão ou impressão de variável foi introduzido.
+
+P-03 — Validação da TEST_DATABASE_URL ............... [CONCLUÍDO]
+  Runbook 122-127: antes de cada frente, a frente pytest exige
+  `TEST_DATABASE_URL` definida, não vazia, sem conter apenas espaços, com
+  formato de URL válido e apontando para `TEST_DB_SUITE` confirmado pelo PO no
+  item 5. Registra que o fallback SQLite de `conftest.py:9` não será usado, que
+  a conexão não será substituída por `DATABASE_URL`, que uma string vazia é
+  consumida como URL e não aciona o fallback, e que essas verificações são
+  manuais e não existem no código.
+  Runbook 158-166: exigência repetida imediatamente antes da execução da frente
+  1, com orientação de não imprimir o valor e interromper se não for possível
+  confirmar sem exposição.
+  Ficha 140 e 160-162: critério de aceitação e frente 1 atualizados com as
+  mesmas exigências. Nenhum comando inventado de validação foi adicionado e
+  nenhum guard automático foi afirmado ou implementado.
+
+P-04 — Expressões temporais desatualizadas .......... [CONCLUÍDO]
+  Ficha 174-177: "esta ficha (criada agora)" e "runbook (criado agora)" foram
+  substituídos por "preparada em 2026-11-27 e posteriormente revisada e
+  corrigida em 2026-11-27" e equivalente para o runbook. A referência agora é
+  estável e coerente com a data de preparação e revisão documental.
+  Não restou expressão "criada agora", "criado agora" ou equivalente na ficha.
+
+P-05 — Data de preparação e correção ............... [CONCLUÍDO]
+  Runbook 6-9: "preparado em 2026-11-27 e posteriormente corrigido em
+  2026-11-27; a data não implica que preparação e correção ocorreram no mesmo
+  instante".
+  Runbook 275-280: estado atual registra preparação e correção em etapas
+  distintas na mesma data, e distingue as correções R-01 a R-07 das correções
+  P-01 a P-05 aplicadas posteriormente, sem autorização de execução.
+  A identificação temporal não sugere mais que as atividades ocorreram no
+  mesmo instante.
+
+Resumo: 5 de 5 pontos CONCLUÍDOS. Nenhum ponto ficou PARCIAL ou NÃO CONCLUÍDO.
+
+=====================================================
+3. EVIDÊNCIAS CONCRETAS COM ARQUIVO E LINHA
+=====================================================
+P-01:
+  docs\missoes\M-044_runbook_postgres_real.md:104-111
+  docs\missoes\M-044_verificacao_postgres_real.md:74-79, 83-97
+
+P-02:
+  docs\missoes\M-044_runbook_postgres_real.md:79-103
+  docs\missoes\M-044_verificacao_postgres_real.md:88-93
+
+P-03:
+  docs\missoes\M-044_runbook_postgres_real.md:122-127, 158-166
+  docs\missoes\M-044_verificacao_postgres_real.md:140, 160-162
+
+P-04:
+  docs\missoes\M-044_verificacao_postgres_real.md:174-177
+
+P-05:
+  docs\missoes\M-044_runbook_postgres_real.md:6-9, 275-280
+
+Verificações adicionais exigidas pela missão:
+  - Consistência ficha × runbook: confirmada nos mapeamentos e nos procedimentos
+    descritos acima; nenhuma contradição material encontrada.
+  - Frentes independentes: preservadas em
+    docs\missoes\M-044_runbook_postgres_real.md:267-271 e
+    docs\missoes\M-044_verificacao_postgres_real.md:155-165, 177-179.
+  - `TEST_DB_SUITE` → `TEST_DATABASE_URL` → pytest: preservado em
+    docs\missoes\M-044_runbook_postgres_real.md:15, 64, 152 e 158-166.
+  - `TEST_DB_MIGRATIONS` → `DATABASE_URL` → Alembic: preservado em
+    docs\missoes\M-044_runbook_postgres_real.md:16, 65, 128-130 e 201-204.
+  - Nenhuma sugestão de proteção automática: as confirmações são explicitamente
+    manuais em docs\missoes\M-044_runbook_postgres_real.md:55-58, 122-131 e
+    docs\missoes\M-044_verificacao_postgres_real.md:78-79, 140-142.
+  - Avisos `create_all`/`drop_all` preservados em
+    docs\missoes\M-044_runbook_postgres_real.md:133-135, 154-156 e
+    docs\missoes\M-044_verificacao_postgres_real.md:155-158.
+  - Proibição de compartilhar URLs e credenciais preservada em
+    docs\missoes\M-044_runbook_postgres_real.md:21-35 e
+    docs\missoes\M-044_verificacao_postgres_real.md:42-56.
+
+=====================================================
+4. RESUMO DAS ALTERAÇÕES REALIZADAS
+=====================================================
+Runbook M-044:
+  - item 6 do checklist vinculado ao item 5, com rejeição explícita da URL como
+    prova e exigência de interrupção sem confirmação local do PO;
+  - item 5 ampliado com procedimento prático de conferência local sem expor
+    URL, usuário, senha ou query string;
+  - item 10 e procedimento da frente 1 ampliados com os requisitos para
+    `TEST_DATABASE_URL` e com a explicação sobre string vazia;
+  - identificação temporal reformulada para preparação e correção posterior na
+    mesma data, sem implicar o mesmo instante;
+  - estado atual atualizado para distinguir R-01 a R-07 de P-01 a P-05.
+
+Ficha M-044:
+  - reforço da conferência local e da parada por ausência de confirmação;
+  - referência cruzada ao procedimento prático do runbook;
+  - critério de aceitação e frente 1 atualizados para `TEST_DATABASE_URL`;
+  - expressões "criada agora"/"criado agora" substituídas por referências
+    temporais estáveis.
+
+Instruções válidas foram preservadas. A distinção entre suíte pytest e
+migrations Alembic não foi alterada. Nenhuma recomendação foi transformada em
+funcionalidade implementada.
+
+=====================================================
+5. HASHES SHA-256 ANTES E DEPOIS
+=====================================================
+Valores "antes" conferidos no início desta missão; valores "depois" calculados
+após a última edição autorizada.
+
+  Arquivo: docs\missoes\M-044_verificacao_postgres_real.md
+  Antes: CE030439F55D8B30E7E2CFFB4D3F9F2DD0B2C47DA53EBD914F9D0E2C50A5B6B7
+  Depois: F5FA940309620DD91BD91D7EC9B11CC4B383ED81A11E87ECC92F1029AE46E3FE
+
+  Arquivo: docs\missoes\M-044_runbook_postgres_real.md
+  Antes: 8F170A985D6A626C494CF8005FA993D7D5C2BF69C3CD3CA952447750F93C0EC4
+  Depois: 1066B5BEBA60D34BF86D687489632C2BC94BDD73F3A4E1CE4E5A399FB31C26B1
+
+  Referências preservadas (hash conferido após as edições):
+  AGENTS.md: 7AA2A0611C21719F28C49A2451E3B7D2C83ECA1F7E5C55AEADBAFDC2DE546046
+  STATUS_DO_PROJETO.md: 5F22D1AE27FFE428050F1B311D8F4452843FC02280AF0F5CCD50137FFF5999C7
+  Relatorio_0.45.txt: 69F98F2E0703C951AFC634BB3A9FE7E7C76575B4B77A395B8BFE4DF928BBED13
+  Relatorio_0.46.txt: DFF8359E97A3E13E5377CE246AB193187DE24171C72963039F3DCC0E6181677E
+  Relatorio_0.47.txt: 37A6D19998DD27DEFD75C7EFCD06FC6F4C5BBE9F76A4F11DF357F26B9C07EB05
+
+=====================================================
+6. ESTADO DO GIT ANTES E DEPOIS
+=====================================================
+Diretório: C:\Loja_estatica\App
+Branch antes: m-044-postgres
+Branch depois: m-044-postgres
+
+Antes desta missão:
+   M AGENTS.md
+?? Relatorio_0.45.txt
+?? Relatorio_0.46.txt
+?? Relatorio_0.47.txt
+?? docs/missoes/M-044_runbook_postgres_real.md
+?? docs/missoes/M-044_verificacao_postgres_real.md
+
+Depois desta missão:
+   M AGENTS.md
+?? Relatorio_0.45.txt
+?? Relatorio_0.46.txt
+?? Relatorio_0.47.txt
+?? Relatorio_0.48.txt
+?? docs/missoes/M-044_runbook_postgres_real.md
+?? docs/missoes/M-044_verificacao_postgres_real.md
+
+Observações:
+  - ` M AGENTS.md` é a alteração local da Missão 10, preservada integralmente.
+  - Os dois documentos da M-044 continuam como arquivos novos não rastreados;
+    o conteúdo foi corrigido, mas o índice do Git não foi tocado.
+  - Único acréscimo desta missão: Relatorio_0.48.txt.
+  - Nenhum commit, push, stash, checkout, merge, rebase, `git add`, `git reset`
+    ou alteração de índice foi executado.
+
+=====================================================
+7. CONFIRMAÇÃO DE QUE NENHUM ARQUIVO FORA DO ESCOPO FOI MODIFICADO
+=====================================================
+  [x] AGENTS.md preservado com o mesmo SHA-256 do início da missão.
+  [x] STATUS_DO_PROJETO.md preservado com o mesmo SHA-256.
+  [x] Relatorio_0.45.txt, Relatorio_0.46.txt e Relatorio_0.47.txt preservados.
+  [x] Nenhum arquivo de `backend/`, `frontend/`, migrations, configuração,
+      decisão, `.env.example`, `alembic.ini` ou `pytest.ini` foi alterado.
+  [x] Nenhum `.env` foi criado, lido, compartilhado ou modificado.
+  [x] Nenhuma alteração preexistente foi descartada, revertida ou reformatada.
+  [x] `Relatorio_0.44.txt` não foi criado; pertence ao fechamento da M-044.
+
+=====================================================
+8. DECLARAÇÃO DE NÃO EXECUÇÃO
+=====================================================
+  Declaro expressamente que, nesta missão:
+
+  [x] Nenhum pytest ou outro teste foi executado.
+  [x] Nenhum comando Alembic foi executado.
+  [x] Nenhuma consulta SQL foi executada, inclusive `SELECT current_database()`.
+  [x] Nenhuma conexão com PostgreSQL foi aberta ou tentada.
+  [x] `create_all` e `drop_all` não foram executados.
+  [x] Nenhum DDL, DML ou migration foi executado, criado ou editado.
+  [x] Nenhuma variável de ambiente foi lida ou listada.
+  [x] Nenhum arquivo `.env` foi lido, criado ou modificado.
+  [x] Nenhuma credencial, URL, host, usuário ou senha foi solicitado,
+      fornecido, inspecionado ou registrado.
+  [x] Nenhum pacote, dependência ou ferramenta foi instalado.
+  [x] Nenhuma Skill foi ativada ou executada.
+  [x] Nenhum código, configuração, teste ou decisão foi alterado.
+  [x] Nenhum guard automático foi criado.
+  [x] Operações realizadas: leitura de arquivos, busca de texto, hashes
+      SHA-256, `git status` de leitura, edição dos dois documentos autorizados
+      e criação deste relatório.
+
+=====================================================
+9. PENDÊNCIAS REMANESCENTES
+=====================================================
+P-01 Revisão humana do Product Owner sobre a ficha e o runbook ajustados.
+P-02 Decisão exclusiva do PO sobre fornecer as conexões e autorizar as duas
+     frentes da M-044. Nenhuma URL foi fornecida ou solicitada nesta missão.
+P-03 A pré-verificação de identidade do PostgreSQL por consulta somente de
+     leitura continua como recomendação documental para etapa futura
+     autorizada; não foi executada.
+P-04 R-08 do Relatorio_0.45.txt (avaliar guard automático contra banco
+     incorreto) continua como recomendação para missão separada; nada foi
+     implementado.
+P-05 `Relatorio_0.44.txt`, `STATUS_DO_PROJETO.md` e a execução da M-044 seguem
+     pendentes e dependem de autorização futura.
+P-06 Divergências preexistentes registradas na Missão 14 (AGENTS.md §7 sobre
+     D-01/D-02 e STATUS_DO_PROJETO.md sobre a M-044) permanecem fora do escopo.
+P-07 A numeração permanece intencional: Relatorio_0.45 = Missão 12,
+     Relatorio_0.46 = Missão 13, Relatorio_0.47 = Missão 14, Relatorio_0.48 =
+     Missão 15 e Relatorio_0.44 reservado ao fechamento da M-044.
+
+=====================================================
+10. CLASSIFICAÇÃO FINAL
+=====================================================
+CORREÇÕES CONCLUÍDAS.
+
+P-01, P-02, P-03, P-04 e P-05 foram atendidos nos dois documentos autorizados,
+com evidência localizada, sem alterar código, configurações, decisões, escopo
+da M-044 ou estado do Git além do acréscimo deste relatório.
+
+Esta classificação não autoriza configurar URLs de bancos, conectar ao
+PostgreSQL, executar a suíte, executar Alembic, executar SQL ou alterar código
+para implementar proteção automática. Qualquer uma dessas ações depende de
+missão posterior e autorização explícita do Product Owner.
+
+FIM DO RELATORIO

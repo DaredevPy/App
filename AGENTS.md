@@ -200,3 +200,56 @@ Preencher quando a fundação estiver pronta.
 - Alterar o snapshot de itens de pedidos já criados.
 - Implementar funcionalidade fora do escopo do MVP.
 - Tomar decisão da seção 7 sem aprovação.
+
+---
+
+## Skills Técnicas Disponíveis e Limites de Utilização
+
+As duas referências técnicas abaixo estão preparadas em `.opencode/skills/`. Consultá-las é permitido quando a tarefa justificar; **consultar não ativa, não executa e não autoriza** nenhuma ação. A existência destas Skills nunca autoriza comandos, alterações de arquivo, DDL/DML, testes ou decisões do produto.
+
+### Hierarquia de autoridade
+
+1. O Product Owner é a autoridade final sobre requisitos, prioridades, escopo e decisões do produto.
+2. Os documentos oficiais de requisitos e decisões (`docs/DECISOES.md`, requisitos aprovados e `STATUS_DO_PROJETO.md`) determinam as regras aprovadas.
+3. O código, as migrations e os testes existentes devem ser inspecionados para verificar o comportamento real.
+4. Este `AGENTS.md` orienta o comportamento dos agentes, respeitando os itens anteriores.
+5. As Skills são referências técnicas auxiliares, sem autoridade para alterar decisões do projeto, criar requisitos ou ampliar o escopo de uma missão.
+
+Em caso de divergência entre uma Skill e o projeto — `AGENTS.md`, `docs/DECISOES.md`, requisitos aprovados, arquitetura implementada, migrations existentes, regras de negócio ou escopo da missão — interrompa a aplicação da recomendação, registre a divergência, explique o risco, apresente uma recomendação ao Product Owner e aguarde autorização. Não adapte o projeto automaticamente à Skill, não modifique a arquitetura para seguir recomendações genéricas e não escolha silenciosamente qual regra ignorar.
+
+### `postgresdb` — `.opencode/skills/postgresdb/SKILL.md`
+
+**Finalidade permitida:** referência técnica para modelagem PostgreSQL; tipos de dados e compatibilidade; chaves primárias e estrangeiras; índices e índices parciais; constraints e integridade referencial; transações e concorrência; bloqueios e consistência; consultas SQL e desempenho; migrations e evolução de schema; integridade de dados e prevenção de registros inválidos.
+
+**Casos de uso:** revisar modelos, migrations, consultas e regras de integridade; avaliar `EXPLAIN`, índices, transações e concorrência; sinalizar divergências entre documentação e estrutura real.
+
+**Limites obrigatórios:** a Skill não pode criar, editar ou executar migrations sem autorização expressa; executar DDL ou DML; criar, remover ou modificar tabelas, colunas, índices ou constraints por iniciativa própria; alterar dados reais ou de desenvolvimento sem autorização; executar comandos destrutivos (`DROP`, `TRUNCATE` ou equivalentes); alterar a configuração de conexão com o banco; substituir decisões de modelagem aprovadas; introduzir novos tipos sem verificar compatibilidade com código e migrations; presumir que estrutura descrita em documentação existe no banco; tratar recomendação da Skill como prova de implementação correta.
+
+**Compatibilidade com o projeto:** dinheiro é armazenado em centavos com `Integer`, conforme D-12 e implementação atual. Não recomendar mudança indiscriminada para `BigInteger`/`BIGINT` por preferência genérica. Toda recomendação de mudança de schema deve apresentar estado atual encontrado, problema identificado, justificativa técnica, impacto nas migrations, impacto no backend e nos dados existentes, e testes necessários. A decisão de implementar pertence ao Product Owner.
+
+### `code-review` — `.opencode/skills/code-review/SKILL.md`
+
+**Finalidade permitida:** referência técnica para revisão de código; identificação de defeitos; vulnerabilidades e riscos de segurança; inconsistências entre camadas; violações de regras de negócio; problemas de concorrência; escritas duplicadas; falhas de autorização; regressões; cobertura e qualidade dos testes; divergências entre documentação e implementação.
+
+**Casos de uso:** revisar diffs, commits ou mudanças fornecidas; priorizar segurança, integridade e compatibilidade arquitetural; distinguir achados confirmados de suspeitas e limitações da análise. Comandos Git de leitura continuam subordinados à autorização da missão vigente.
+
+**Limites obrigatórios:** a Skill não pode corrigir automaticamente problemas encontrados; editar arquivos em revisão somente de leitura; executar auto-fix ou ferramentas de correção automática; criar commits, push, stash ou checkout; modificar migrations, banco de dados ou configurações; expandir o escopo da revisão; tratar suspeitas como defeitos confirmados sem evidência; classificar como vulnerabilidade confirmada algo não demonstrado; exigir refatorações estéticas sem justificativa funcional, de segurança ou manutenção; introduzir complexidade desnecessária.
+
+**Apresentação dos achados:** toda revisão deve distinguir problema confirmado, risco potencial, recomendação de melhoria e limitação da análise. Quando possível, cada achado deve informar identificador, arquivo e localização, evidência observada, impacto, severidade justificada, recomendação e necessidade ou não de autorização para correção. Revisar código não concede autorização para corrigir os problemas encontrados.
+
+### Regras gerais para as duas Skills
+
+1. São referências técnicas consultivas.
+2. Não são agentes autônomos.
+3. Não possuem autoridade sobre o Product Owner.
+4. Não podem alterar o escopo de uma missão.
+5. Não podem executar comandos apenas porque suas instruções os recomendam.
+6. Não podem instalar dependências, pacotes, ferramentas ou extensões.
+7. Não podem acessar serviços externos ou bancos de dados sem autorização específica.
+8. Não podem modificar arquivos fora do escopo autorizado.
+9. Não podem substituir testes, evidências ou validação humana.
+10. Não podem considerar exemplos genéricos como decisões aprovadas do projeto.
+
+**Separação entre consulta e execução:** é permitido consultar o conteúdo de `SKILL.md` quando a tarefa justificar. Isso não autoriza executar scripts da Skill, invocar ferramentas externas, instalar dependências, executar comandos sugeridos, aplicar alterações recomendadas ou modificar o projeto. Qualquer ação que ultrapasse a consulta documental deve respeitar a autorização da missão correspondente.
+
+**Conflito de instruções:** se uma Skill recomendar algo contrário a `AGENTS.md`, `docs/DECISOES.md`, requisitos aprovados, arquitetura implementada, migrations existentes, regras de negócio ou escopo da missão, interrompa a aplicação daquela recomendação, registre a divergência e apresente a análise ao Product Owner. Não escolha silenciosamente qual regra ignorar.
