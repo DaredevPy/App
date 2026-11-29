@@ -1,0 +1,341 @@
+RELATORIO 0.68
+=====================================================
+Missao: Missao 31 - Validacao real das fixtures PostgreSQL
+Fase: 8 - Homologacao
+Inicio: 2026-11-29
+Conclusao: 2026-11-29
+Executado por: opencode/big-pickle
+Revisado por: pendente (revisao humana do Product Owner)
+Status final: CONCLUIDA COM RESSALVAS
+Classificacao: ETAPAS 1, 2, 3 E 4 EXECUTADAS COM SUCESSO. SEM FALHAS NOS
+               TESTES INDIVIDUAIS. COMPORTAMENTO REAL DE CALL/TEARDOWN
+               DEMONSTRADO. M-044 PERMANECE ABERTA. SUITE COMPLETA NAO
+               EXECUTADA, CONFORME ESCOPO.
+Motivo das ressalvas: todas as etapas autorizadas foram concluidas; as
+   ressalvas sao apenas de escopo e de fluxo: suite completa depende de nova
+   autorizacao, revisao humana pendente e M-044 nao foi encerrada.
+
+=====================================================
+1. IDENTIFICACAO DA MISSAO E AUTORIZACAO
+=====================================================
+Missao 31 autorizada para validar, com pytest e PostgreSQL real, as fixtures
+alteradas na Missao 30, sem presumir o resultado de 149 passed registrado na
+Missao 23 (Relatorio_0.59.txt).
+
+Autorizado nesta missao:
+   - pre-verificacao obrigatoria sem pytest;
+   - execucao individual dos testes que usam checkout_data e cart_data;
+   - validacao isolada real de falha no corpo do teste e no cleanup;
+   - criacao de App/Relatorio_0.68.txt.
+
+Fora de escopo e NAO executado:
+   - suite completa PostgreSQL;
+   - alteracao de codigo de producao, migrations, modelos, relacionamentos ou
+     outras fixtures;
+   - alteracao de conftest.py ou dos dois arquivos originais da Missao 30;
+   - alteracao de STATUS_DO_PROJETO.md;
+   - Alembic upgrade, downgrade, current ou check;
+   - commit, push, git add, reset, checkout, clean ou stash.
+
+=====================================================
+2. ETAPA 1 - PRE-VERIFICACAO OBRIGATORIA
+=====================================================
+Todas as conferencias foram feitas antes de qualquer pytest. Nenhuma URL
+completa, senha, token ou SECRET_KEY foi exibida ou registrada.
+
+   [x] Branch: m-044-postgres, com upstream origin/m-044-postgres.
+   [x] HEAD: d495416574b986f112dd4aa3b40d1722cb3928a0 (d495416, VS_07).
+   [x] `git diff --name-only`: somente
+       backend/tests/api/test_checkout.py e
+       backend/tests/api/test_public_cart.py.
+   [x] `git diff --cached --name-only`: vazio.
+   [x] `git diff --check`: sem problemas.
+   [x] Unicos arquivos de codigo modificados: os dois autorizados. Relatorios
+       0.62 a 0.67 permanecem como arquivos nao rastreados.
+   [x] TEST_DATABASE_URL: presente, nao vazia, sem caracteres de espaco.
+   [x] Destino sanitizado da URL: driver postgresql+psycopg2, host 127.0.0.1,
+       porta 5433, banco loja_test_suite, sem parametros de query.
+   [x] Nao aponta para SQLite, loja_test_migrations, BD_AULA_3, MUSEU nem
+       postgres.
+   [x] Destino efetivo apos a copia feita por tests/conftest.py: tambem
+       postgresql+psycopg2 em 127.0.0.1:5433/loja_test_suite, conferido via
+       app.core.config.get_settings(), sem exibir valores sensiveis.
+   [x] APP_ENV: presente, nao vazio e exatamente igual a "test".
+   [x] SECRET_KEY: presente, nao vazia e com pelo menos 16 caracteres.
+   [x] PYTEST_ADDOPTS: ausente.
+   [x] backend/pytest.ini sem addopts; apenas pythonpath e testpaths.
+   [x] PostgreSQL conectado: current_database=loja_test_suite,
+       current_setting('server_version')=18.6, inet_server_port()=5433.
+   [x] Banco exclusivo no momento da pre-verificacao: outras conexoes=0 e
+       outras conexoes ativas=0 em pg_stat_activity.
+   [x] Banco descartavel: nome explicitamente de teste, documentado em
+       docs/08_TESTES.md como banco exclusivo recriado/limpo entre execucoes;
+       datallowconn=True, datconnlimit=-1 e 0 tabelas no schema public.
+   [x] Arquivo residual backend/test_backend.db preservado, com SHA-256
+       f5b623f791d0f6507aeaba46bad2ac229a186c36c2afe8dbe51369ceafdd55e5.
+   [x] Nenhum teste foi executado durante a Etapa 1.
+
+Resultado da pre-verificacao: PASS. A execucao prosseguiu somente apos esse
+resultado.
+
+=====================================================
+3. ETAPA 2 - TESTES INDIVIDUAIS
+=====================================================
+Diretorio: C:\Loja_estatica\App\backend
+Variaveis usadas do proprio ambiente: TEST_DATABASE_URL, APP_ENV=test e
+SECRET_KEY. PYTHONDONTWRITEBYTECODE=1 foi definido apenas no processo filho
+para nao criar .pyc. pytest foi chamado com -p no:cacheprovider para nao criar
+.pytest_cache.
+
+Padrao do comando executado para cada teste:
+   python -m pytest -v -p no:cacheprovider <nodeid>
+
+Nomes exatos extraidos do codigo atual:
+
+checkout_data:
+   1. tests/api/test_checkout.py::test_checkout_is_public_and_returns_token
+   2. tests/api/test_checkout.py::test_checkout_rejects_invalid_customer
+   3. tests/api/test_checkout.py::test_checkout_rejects_unknown_coupon
+   4. tests/api/test_checkout.py::test_checkout_rejects_insufficient_stock
+   5. tests/api/test_checkout.py::test_visitor_can_query_order_with_token
+   6. tests/api/test_checkout.py::test_visitor_query_rejects_wrong_or_missing_token
+
+cart_data:
+   7. tests/api/test_public_cart.py::test_validation_recalculates_price_and_aggregates_duplicates
+   8. tests/api/test_public_cart.py::test_insufficient_stock_returns_error
+   9. tests/api/test_public_cart.py::test_unavailable_variants_are_rejected
+  10. tests/api/test_public_cart.py::test_invalid_payload_is_rejected
+  11. tests/api/test_public_cart.py::test_coupon_is_applied_by_backend
+  12. tests/api/test_public_cart.py::test_unknown_coupon_is_rejected
+
+Resultado individual (cada comando isolado):
+
+  #  coletados  aprovados  reprovados  erros  warnings  exit  duracao
+  1      1          1           0         0       1       0     2.71s
+  2      1          1           0         0       1       0     2.54s
+  3      1          1           0         0       1       0     2.22s
+  4      1          1           0         0       1       0     1.97s
+  5      1          1           0         0       1       0     2.76s
+  6      1          1           0         0       1       0     2.21s
+  7      1          1           0         0       1       0     2.25s
+  8      1          1           0         0       1       0     1.84s
+  9      1          1           0         0       1       0     2.23s
+ 10      1          1           0         0       1       0     2.05s
+ 11      1          1           0         0       1       0     1.86s
+ 12      1          1           0         0       1       0     1.96s
+
+Totais das 12 execucoes individuais: 12 coletados, 12 aprovados, 0
+reprovados, 0 erros, codigo de saida 0 em todas. Nao houve lettras F ou E.
+
+Linha final repetida no padrao:
+   1 passed, 1 warning in <duracao>
+
+Unico warning observado, preexistente e fora do escopo:
+   StarletteDeprecationWarning em
+   fastapi/testclient.py:1: Using `httpx` with `starlette.testclient` is
+   deprecated; install `httpx2` instead.
+
+Confirmacao do banco utilizado nos testes:
+   - TEST_DATABASE_URL sanitizado: postgresql+psycopg2 em 127.0.0.1:5433,
+     banco loja_test_suite.
+   - tests/conftest.py:9 copia TEST_DATABASE_URL para DATABASE_URL.
+   - get_settings().database_url apos essa copia aponta para o mesmo destino.
+   - Nenhum SQLite, nenhum Alembic e nenhum outro banco foi acessado.
+   - Apos os testes: current_database=loja_test_suite, server_version=18.6,
+     server_port=5433, outras conexoes=0, tabelas_public=0.
+
+=====================================================
+4. ETAPA 3 - FALHA NO TESTE E NO CLEANUP
+=====================================================
+Foi usado um plugin pytest em memoria, passado por pytest.main(...,
+plugins=[plugin]), sem criar arquivo de plugin, sem alterar os dois arquivos
+originais e sem alterar conftest.py. Como efeito colateral do pytest nesse
+processo, dois arquivos de bytecode de rewrite ja existentes foram atualizados;
+detalhe na secao 5.
+
+Mecanismo temporario em memoria:
+   - injecao de AssertionError("FALHA_TESTE_REAL") no hook
+     pytest_pyfunc_call, antes da chamada real do corpo do teste;
+   - troca, apenas no modulo de teste alvo, de SessionLocal por uma fabrica:
+     a primeira chamada retorna a sessao real de setup; a segunda retorna uma
+     sessao de limpeza que lanca RuntimeError("FALHA_CLEANUP_REAL") no primeiro
+     query(...).delete();
+   - rollback da sessao de limpeza preservado e registrado;
+   - Base.metadata.drop_all(engine) real foi mantido e apenas teve a chamada
+     registrada, sem ser substituido;
+   - nenhum DDL destrutivo extra, nenhum TRUNCATE, nenhum DROP DATABASE e
+     nenhum acesso a outro banco.
+
+Nao foi usado generator.throw(). A falha do teste foi registrada pelo proprio
+pytest na fase de call, e a fixture foi retomada pelo ciclo real de teardown.
+
+Alvo checkout_data:
+   tests/api/test_checkout.py::test_checkout_is_public_and_returns_token
+   Exit code: 1
+   Coletados: 1
+   Resultado: 1 failed, 1 warning, 1 error
+   Resumo curto:
+      FAILED tests/api/test_checkout.py::test_checkout_is_public_and_returns_token
+      ERROR tests/api/test_checkout.py::test_checkout_is_public_and_returns_token
+   Eventos observados, nesta ordem:
+      patch_memoria_aplicado,
+      falha_corpo_teste_injetada,
+      sessao_limpeza_aberta,
+      delete_limpeza_tentado,
+      rollback_limpeza,
+      sessao_limpeza_fechada,
+      drop_all_tentado
+
+Alvo cart_data:
+   tests/api/test_public_cart.py::test_validation_recalculates_price_and_aggregates_duplicates
+   Exit code: 1
+   Coletados: 1
+   Resultado: 1 failed, 1 error
+   Resumo curto:
+      FAILED tests/api/test_public_cart.py::test_validation_recalculates_price_and_aggregates_duplicates
+      ERROR tests/api/test_public_cart.py::test_validation_recalculates_price_and_aggregates_duplicates
+   Eventos observados, nesta ordem:
+      patch_memoria_aplicado,
+      falha_corpo_teste_injetada,
+      sessao_limpeza_aberta,
+      delete_limpeza_tentado,
+      rollback_limpeza,
+      sessao_limpeza_fechada,
+      drop_all_tentado
+
+Trecho do traceback de teardown confirmado nos dois alvos:
+   active_error = sys.exc_info()[1]
+   active_error if isinstance(active_error, Exception) else None
+   raise cleanup_error
+
+Interpretacao real observada:
+   - o pytest reportou a falha do corpo do teste como FAILED na fase de call;
+   - o pytest reportou a falha da limpeza como ERROR na fase de teardown;
+   - os dois resultados apareceram separadamente; o erro do teste nao foi
+     substituido pelo erro de cleanup;
+   - a cadeia real confirmou que sys.exc_info()[1] na fixture nao transportou
+     a excecao do teste: cleanup_error foi releancado e visivel como ERROR;
+   - o mecanismo original_error protege excecoes que atravessam o gerador
+     (setup), mas nao transporta a falha do corpo do teste;
+   - esta evidencia confirma a correcao registrada em Relatorio_0.67.txt e
+     nao depende de simulacao com generator.throw().
+
+Apos a Etapa 3:
+   - other connections=0;
+   - tabelas no schema public=0;
+   - rollback de limpeza e drop_all registrados;
+   - nenhum residuo observado em loja_test_suite.
+
+=====================================================
+5. VERIFICACOES FINAIS DE INTEGRIDADE
+=====================================================
+   [x] Git status apos todas as execucoes: mesmos dois arquivos de codigo
+       modificados e relatorios 0.62 a 0.67 nao rastreados, antes da criacao
+       deste 0.68.
+   [x] Nenhum arquivo do .pytest_cache alterado nesta missao: os arquivos
+       existentes datam de execucao anterior; -p no:cacheprovider foi usado em
+       todos os comandos.
+   [x] Bytecode registrado com exatidao: Etapa 2 usou
+       PYTHONDONTWRITEBYTECODE=1 e nao gerou .pyc. Na Etapa 3, o pytest.main
+       em processo sem essa variavel atualizou dois arquivos de bytecode de
+       rewrite ja existentes, em 17:32:58 e 17:33:01:
+       backend/tests/api/__pycache__/test_checkout.cpython-313-pytest-9.1.1.pyc
+       backend/tests/api/__pycache__/test_public_cart.cpython-313-pytest-9.1.1.pyc
+       Sao artefatos ignorados pelo Git; nenhum codigo-fonte foi alterado.
+   [x] backend/test_backend.db preservado com o mesmo SHA-256 da
+       pre-verificacao.
+   [x] Nenhum commit, push, git add, reset, checkout, clean ou stash.
+   [x] Nenhuma alteracao em modelos, migrations, endpoints, servicos,
+       conftest.py, STATUS_DO_PROJETO.md ou docs/DECISOES.md.
+
+=====================================================
+6. CRITERIOS DE ACEITACAO
+=====================================================
+[x] Branch e HEAD confirmados.
+[x] Somente os dois arquivos autorizados com alteracoes de codigo.
+[x] TEST_DATABASE_URL presente e destino validado sem segredos.
+[x] PostgreSQL 18.6, porta 5433 e banco loja_test_suite confirmados.
+[x] Banco exclusivo, descartavel e sem execucao concorrente confirmado.
+[x] APP_ENV=test e SECRET_KEY presentes.
+[x] Nenhum pytest executado na Etapa 1.
+[x] Nomes exatos dos 12 testes extraidos do codigo atual.
+[x] 12 testes executados individualmente em PostgreSQL real.
+[x] 12 aprovados, 0 reprovados, 0 erros, exit 0 em todas as execucoes.
+[x] Comando, coletados, aprovados, reprovados, erros, warnings, exit e banco
+    registrados.
+[x] Falha real no corpo do teste e no cleanup demonstrada com pytest.
+[x] FAILED e ERROR registrados separadamente.
+[x] Ausencia de generator.throw() na Etapa 3 confirmada.
+[x] Relatorio_0.68.txt criado na proxima sequencia disponivel.
+[ ] Suite completa PostgreSQL executada: NAO, fora de escopo.
+[ ] Revisao humana do Product Owner: pendente.
+
+=====================================================
+7. PROBLEMAS, RISCOS E DIVIDAS TECNICAS
+=====================================================
+- Nenhuma falha, erro ou regressao foi observada nos testes individualmente
+  selecionados.
+- Unico warning: StarletteDeprecationWarning preexistente; nao corrigido por
+  estar fora do escopo.
+- Efeito colateral da Etapa 3: dois arquivos de bytecode de rewrite do pytest,
+  ja existentes e ignorados pelo Git, tiveram o horario atualizado em
+  17:32:58 e 17:33:01. Nao foram criados arquivos auxiliares de plugin nem
+  alterados arquivos de codigo-fonte; a ausencia de PYTHONDONTWRITEBYTECODE
+  nesse processo foi registrada na secao 5.
+- Protecao contra banco incorreto continua procedural (pre-verificacao e leitura
+  de conftest/config), sem guard automatico no codigo.
+- STATUS_DO_PROJETO.md continua desatualizado em relacao aos relatorios e ao
+  estado real; nao foi alterado nesta missao.
+- Commit VS_07 (d495416) continua sem explicacao registrada de autoria e
+  intencao; nao foi analisado nesta missao.
+- M-044 permanece aberta; nenhuma aprovacao ou reprovacao foi emitida.
+- A suite completa nao foi executada nesta missao, conforme escopo explicito.
+
+=====================================================
+8. DIVERGENCIAS ENTRE DOCUMENTACAO E CODIGO
+=====================================================
+- Nenhuma divergencia nova foi introduzida nesta missao.
+- AGENTS.md, secao 6, pede atualizar STATUS_DO_PROJETO.md ao final da missao;
+  a Missao 31 veta expressamente essa alteracao. O escopo da missao prevaleceu
+  conforme a hierarquia de autoridade e a divergencia foi registrada.
+- O resultado real da Etapa 3 esta alinhado com a correcao registrada em
+  Relatorio_0.67.txt.
+- Divergencias preexistentes ja registradas em relatorios anteriores
+  permanecem: STATUS_DO_PROJETO.md desatualizado e pendencia de explicacao do
+  commit VS_07.
+
+=====================================================
+9. COMO VERIFICAR
+=====================================================
+   git -C App status --short --branch
+   git -C App rev-parse HEAD
+   git -C App diff --name-only
+Comparar a secao 4 deste relatorio com Relatorio_0.67.txt, secao 5.
+Para repetir os testes individuais, usar TEST_DATABASE_URL do ambiente e os
+12 nodeids listados na secao 3, com -p no:cacheprovider.
+Nao executar a suite completa com base neste relatorio: ela exige nova
+autorizacao especifica do Product Owner.
+
+=====================================================
+10. DOCUMENTOS ATUALIZADOS
+=====================================================
+   App/Relatorio_0.68.txt criado.
+   Nenhum outro arquivo foi criado, alterado ou excluido nesta missao.
+
+=====================================================
+11. GIT
+=====================================================
+Branch: m-044-postgres
+HEAD: d495416574b986f112dd4aa3b40d1722cb3928a0 (d495416, VS_07)
+Commits nesta missao: nenhum.
+Push: nao executado.
+
+=====================================================
+12. PROXIMA MISSAO SUGERIDA
+=====================================================
+Solicitar ao Product Owner autorizacao especifica para executar a suite
+completa PostgreSQL contra loja_test_suite. A Missao 31 nao autoriza essa
+execucao e nao encerra a M-044. Apos revisao humana, decidir o fechamento da
+M-044 e o uso de Relatorio_0.44.txt, que permanece reservado.
+
+FIM DO RELATORIO

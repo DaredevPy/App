@@ -1,3 +1,4 @@
+import sys
 import uuid
 
 import pytest
@@ -18,83 +19,109 @@ from app.models.user import Role, User, UserSession
 BASE_URL = "/api/v1/store/cart"
 
 
+def _release_fixture_resources(original_error: Exception | None) -> None:
+    """Tenta limpar registros e tabelas sem mascarar a excecao original."""
+    cleanup_error: Exception | None = None
+    try:
+        with SessionLocal() as db:
+            try:
+                db.query(AuditEvent).delete()
+                db.query(InventoryMovement).delete()
+                db.query(Inventory).delete()
+                db.query(Coupon).delete()
+                db.query(ProductVariant).delete()
+                db.query(Product).delete()
+                db.query(Category).delete()
+                db.query(UserSession).delete()
+                db.query(User).delete()
+                db.query(Role).delete()
+                db.commit()
+            except Exception as exc:
+                db.rollback()
+                cleanup_error = exc
+    except Exception as exc:
+        cleanup_error = exc
+    try:
+        Base.metadata.drop_all(engine)
+    except Exception as exc:
+        if cleanup_error is None:
+            cleanup_error = exc
+    if cleanup_error is not None and original_error is None:
+        raise cleanup_error
+
+
 @pytest.fixture
 def cart_data():
-    Base.metadata.create_all(engine)
-    active_variant_id = uuid.uuid4()
-    inactive_variant_id = uuid.uuid4()
-    archived_variant_id = uuid.uuid4()
-    with SessionLocal() as db:
-        category = Category(id=uuid.uuid4(), name="Roupas", slug="roupas")
-        product = Product(id=uuid.uuid4(), category_id=category.id, name="Camiseta")
-        archived = Product(
-            id=uuid.uuid4(),
-            category_id=category.id,
-            name="Arquivada",
-            status="arquivado",
+    try:
+        Base.metadata.create_all(engine)
+        active_variant_id = uuid.uuid4()
+        inactive_variant_id = uuid.uuid4()
+        archived_variant_id = uuid.uuid4()
+        with SessionLocal() as db:
+            category = Category(id=uuid.uuid4(), name="Roupas", slug="roupas")
+            product = Product(
+                id=uuid.uuid4(), category_id=category.id, name="Camiseta"
+            )
+            archived = Product(
+                id=uuid.uuid4(),
+                category_id=category.id,
+                name="Arquivada",
+                status="arquivado",
+            )
+            db.add_all(
+                [
+                    category,
+                    product,
+                    archived,
+                    ProductVariant(
+                        id=active_variant_id,
+                        product_id=product.id,
+                        sku="ATIVA",
+                        price_cents=1990,
+                    ),
+                    ProductVariant(
+                        id=inactive_variant_id,
+                        product_id=product.id,
+                        sku="INATIVA",
+                        price_cents=1000,
+                        is_active=False,
+                    ),
+                    ProductVariant(
+                        id=archived_variant_id,
+                        product_id=archived.id,
+                        sku="ARQUIVADA",
+                        price_cents=500,
+                    ),
+                ]
+            )
+            db.commit()
+            db.add_all(
+                [
+                    Inventory(
+                        id=uuid.uuid4(),
+                        variant_id=active_variant_id,
+                        quantity=3,
+                        low_stock_threshold=1,
+                    ),
+                    Inventory(
+                        id=uuid.uuid4(),
+                        variant_id=inactive_variant_id,
+                        quantity=9,
+                        low_stock_threshold=0,
+                    ),
+                ]
+            )
+            db.commit()
+        yield {
+            "active": str(active_variant_id),
+            "inactive": str(inactive_variant_id),
+            "archived": str(archived_variant_id),
+        }
+    finally:
+        active_error = sys.exc_info()[1]
+        _release_fixture_resources(
+            active_error if isinstance(active_error, Exception) else None
         )
-        db.add_all(
-            [
-                category,
-                product,
-                archived,
-                ProductVariant(
-                    id=active_variant_id,
-                    product_id=product.id,
-                    sku="ATIVA",
-                    price_cents=1990,
-                ),
-                ProductVariant(
-                    id=inactive_variant_id,
-                    product_id=product.id,
-                    sku="INATIVA",
-                    price_cents=1000,
-                    is_active=False,
-                ),
-                ProductVariant(
-                    id=archived_variant_id,
-                    product_id=archived.id,
-                    sku="ARQUIVADA",
-                    price_cents=500,
-                ),
-            ]
-        )
-        db.commit()
-        db.add_all(
-            [
-                Inventory(
-                    id=uuid.uuid4(),
-                    variant_id=active_variant_id,
-                    quantity=3,
-                    low_stock_threshold=1,
-                ),
-                Inventory(
-                    id=uuid.uuid4(),
-                    variant_id=inactive_variant_id,
-                    quantity=9,
-                    low_stock_threshold=0,
-                ),
-            ]
-        )
-        db.commit()
-    yield {
-        "active": str(active_variant_id),
-        "inactive": str(inactive_variant_id),
-        "archived": str(archived_variant_id),
-    }
-    with SessionLocal() as db:
-        db.query(AuditEvent).delete()
-        db.query(InventoryMovement).delete()
-        db.query(Inventory).delete()
-        db.query(Coupon).delete()
-        db.query(ProductVariant).delete()
-        db.query(Product).delete()
-        db.query(Category).delete()
-        db.query(UserSession).delete()
-        db.query(User).delete()
-        db.query(Role).delete()
-        db.commit()
-    Base.metadata.drop_all(engine)
 
 
 def test_validation_recalculates_price_and_aggregates_duplicates(cart_data) -> None:

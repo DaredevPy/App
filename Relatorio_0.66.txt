@@ -1,0 +1,293 @@
+RELATORIO 0.66
+=====================================================
+Missao: Missao 30 - Protecao do ciclo de vida das fixtures PostgreSQL
+Fase: 8 - Homologacao
+Inicio: 2026-11-29
+Conclusao: 2026-11-29
+Executado por: opencode/big-pickle
+Revisado por: pendente (revisao humana ainda nao realizada)
+Status final: CONCLUIDA COM RESSALVAS
+Motivo das ressalvas: implementacao e simulacoes isoladas concluidas com
+   sucesso; nao houve execucao de pytest nem de PostgreSQL real, conforme
+   restricao da missao. Nao ha aprovacao da M-044.
+
+=====================================================
+1. OBJETIVO E ESCOPO EXECUTADO
+=====================================================
+Corrigir o tratamento de falhas durante a preparacao e a limpeza das fixtures
+`checkout_data` e `cart_data`, evitando que excecoes anteriores ao `yield`
+deixem estruturas ou registros residuais no banco de testes.
+
+Escopo executado:
+   - Proteger o ciclo completo das duas fixtures, incluindo create_all(),
+     preparacao dos registros, commits e yield.
+   - Tentar a limpeza mesmo quando a falha ocorrer antes do yield.
+   - Tentar drop_all() mesmo se a exclusao de registros ou o commit da limpeza
+     falhar.
+   - Fechar/rollback das sessoes de limpeza quando necessario.
+   - Evitar que erros secundarios de limpeza mascarem a excecao original do
+     setup ou do teste.
+   - Preservar a ordem de persistencia da Missao 22, os dois commits de setup,
+     dados, quantidades, payloads e retornos.
+
+Fora de escopo e NAO executado:
+   - flush() como substituicao dos dois commits.
+   - Alteracao de modelos, relationships, migrations, endpoints, servicos,
+     conftest.py ou outras fixtures.
+   - Habilitacao de paralelismo.
+   - Alteracao de backend/test_backend.db.
+   - Downgrade ou alteracao em bancos fora do ambiente de testes autorizado.
+   - Suite completa PostgreSQL (sem autorizacao especifica nesta missao).
+   - Commit Git.
+
+=====================================================
+2. ARQUIVOS ALTERADOS
+=====================================================
+   M backend/tests/api/test_checkout.py
+   M backend/tests/api/test_public_cart.py
+
+`git diff --name-only` retornou somente esses dois caminhos. Os quatro
+relatorios 0.62 a 0.65 permanecem como arquivos nao rastreados, sem alteracao.
+Nenhum outro arquivo de codigo, teste, config ou documento foi modificado.
+
+=====================================================
+3. ESTRATEGIA DE PROTECAO IMPLEMENTADA
+=====================================================
+3.1 Import
+   Ambos os arquivos passaram a importar `sys`.
+
+3.2 Helper local em cada modulo
+   Foi adicionada a funcao `_release_fixture_resources(original_error)` em
+   cada arquivo. Ela:
+   - abre uma sessao de limpeza com `with SessionLocal() as db:`;
+   - executa a mesma sequencia de `query(...).delete()` de antes, na mesma
+     ordem;
+   - chama `db.commit()` ao final;
+   - se qualquer delete ou o commit falhar, chama `db.rollback()` e guarda o
+     erro como `cleanup_error`;
+   - depois disso, tenta `Base.metadata.drop_all(engine)` em um bloco
+     independente;
+   - so releanca `cleanup_error` quando `original_error` e None. Assim, quando
+     ja existe falha de setup ou de teste, a excecao original nao e substituida;
+   - se nao existe erro original, o erro de limpeza continua visivel como
+     erro de teardown.
+
+3.3 Fixture
+   A fixture inteira passou a estar dentro de `try`:
+      try:
+          Base.metadata.create_all(engine)
+          ... preparacao, primeiro commit, segundo commit ...
+          yield payload
+      finally:
+          active_error = sys.exc_info()[1]
+          _release_fixture_resources(
+              active_error if isinstance(active_error, Exception) else None
+          )
+
+   Consequencias:
+   - create_all() tambem ficou protegido (antes estava fora de qualquer try);
+   - falha no primeiro ou no segundo commit dispara o finally;
+   - falha no corpo do teste tambem dispara o finally;
+   - GeneratorExit (fechamento normal do gerador pelo pytest) nao e uma
+     Exception, entao erros de limpeza nesse caminho continuam reportados;
+   - os dois commits de setup permanecem exatamente nos mesmos pontos logicos,
+     antes do yield.
+
+3.4 O que NAO mudou
+   - Nenhum `flush()` foi introduzido.
+   - Nenhum modelo, relationship, migration, endpoint ou servico foi tocado.
+   - Nenhuma quantidade, sku, preco, status, flag is_active, cupom ou payload
+     foi alterado.
+   - O `yield` continua depois dos dois commits, preservando a visibilidade
+     dos dados para os endpoints que usam get_db.
+
+=====================================================
+4. COMO AS FALHAS FORAM SIMULADAS
+=====================================================
+Para nao tocar em banco nem criar arquivos auxiliares, foi usado um harness
+temporario executado apenas via stdin, sem gravacao em disco:
+   - leitura do codigo-fonte dos dois arquivos;
+   - `ast.parse` e `compile` em memoria;
+   - remocao dos nos de import na arvore, substituindo-os por objetos falsos:
+     Base.metadata (create_all/drop_all), SessionLocal, engine, modelos,
+     uuid.uuid4 e pytest.fixture identidade;
+   - execucao da arvore resultante em namespace isolado;
+   - acionamento manual do gerador da fixture com `next()`, `throw()` e novo
+     `next()`, conforme o ponto de falha desejado;
+   - injecao controlada de excecoes em: primeiro commit, segundo commit,
+     create_all, primeiro delete da limpeza, commit da limpeza e drop_all;
+   - registro de chamadas (add/add_all, commits, deletes, rollbacks, close,
+     create_all, drop_all) e comparacao da excecao final.
+
+Nenhum pytest foi executado. Nenhuma conexao com banco foi aberta. Nenhum SQL,
+Alembic ou DDL/DML real foi emitido. backend/test_backend.db nao foi lido nem
+modificado.
+
+=====================================================
+5. RESULTADO INDIVIDUAL DAS VALIDACOES OBRIGATORIAS
+=====================================================
+V-01 Inspecionar o diff e confirmar somente os dois arquivos autorizados
+     RESULTADO: PASS. `git diff --name-only` listou apenas
+     backend/tests/api/test_checkout.py e
+     backend/tests/api/test_public_cart.py. `git diff --check` nao reportou
+     problemas de whitespace.
+
+V-02 Validar sintaxe e compilacao dos arquivos
+     RESULTADO: PASS. `ast.parse` e `compile(source, nome, "exec")` sucederam
+     para os dois arquivos (190 e 244 linhas). Nao foi usado py_compile, para
+     nao criar __pycache__ fora do escopo.
+
+V-03 Simular falha no primeiro commit
+     RESULTADO: PASS nos dois arquivos. Erro original `FALHA_COMMIT_1`
+     preservado; limpeza iniciada; drop_all tentado uma vez; nenhum segundo
+     commit ocorreu na preparacao.
+
+V-04 Simular falha no segundo commit
+     RESULTADO: PASS nos dois arquivos. Erro original `FALHA_COMMIT_2`
+     preservado; registros pais ja adicionados no primeiro commit; limpeza
+     iniciada; drop_all tentado uma vez.
+
+V-05 Simular falha durante a exclusao dos registros
+     RESULTADO: PASS nos dois arquivos, em dois cenarios:
+       a) falha de delete apos falha no segundo commit: erro original
+          preservado, rollback na sessao de limpeza, drop_all tentado;
+       b) falha de delete com excecao injetada no corpo do teste: erro do
+          teste preservado, rollback e drop_all tentados.
+
+V-06 Simular falha durante o commit da limpeza
+     RESULTADO: PASS nos dois arquivos, em dois cenarios:
+       a) com falha previa no segundo commit: erro original preservado,
+          rollback registrado, drop_all tentado;
+       b) sem erro original: `FALHA_COMMIT_LIMPEZA` permaneceu visivel como
+          erro de teardown e drop_all foi tentado.
+
+V-07 Confirmar que drop_all() continua sendo tentado quando a exclusao ou o
+     commit falham
+     RESULTADO: PASS. Em todos os cenarios de falha de delete, commit da
+     limpeza e drop_all, o contador de tentativas de drop_all foi 1. Tambem
+     foi simulada falha no proprio drop_all sem erro original, que permaneceu
+     visivel.
+
+V-08 Confirmar que o erro original nao e ocultado por erros secundarios
+     RESULTADO: PASS. Nas combinacoes segundo commit + delete, segundo commit
+     + commit da limpeza, segundo commit + drop_all e teste + delete, a
+     excecao observada foi exatamente a original. Quando nao havia erro
+     original, o erro secundario foi releancado, mantendo visibilidade.
+
+V-09 Confirmar que dados e ordem de persistencia da Missao 22 permanecem
+     preservados
+     RESULTADO: PASS nos dois arquivos. Verificados:
+       - checkout_data: add_all com Category, Product, ProductVariant, Coupon;
+         commit 1; add de Inventory; commit 2; yield string do variant_id;
+         Coupon DEZ/1000/0/ativo, Inventory 4/1, variante CAMISETA-M/2500/M.
+       - cart_data: add_all com Category, Product, Product, tres
+         ProductVariant; commit 1; add_all com dois Inventory; commit 2;
+         yield dict com active/inactive/archived; skus ATIVA/INATIVA/
+         ARQUIVADA, precos 1990/1000/500, variante inativa is_active=False,
+         produto arquivado status="arquivado", estoques 3/1 e 9/0.
+       - nenhum `.flush(` presente; nomes de todas as funcoes de teste
+         preservados em relacao a HEAD; numero total de commits por modulo
+         inalterado.
+
+Validacao adicional: falha em create_all()
+     RESULTADO: PASS nos dois arquivos. Erro `FALHA_CREATE_ALL` preservado e
+     drop_all tentado, cobrindo o limite registrado na Missao 29.
+
+=====================================================
+6. EVIDENCIAS DE PRESERVACAO DOS DOIS COMMITS
+=====================================================
+Comparacao AST entre HEAD e arquivo atual:
+
+   checkout_data:
+      HEAD  : 3 chamadas a commit no modulo (2 setup + 1 limpeza),
+              operacoes add_all, add.
+      ATUAL : 2 commits dentro da fixture + 1 commit dentro do helper;
+              operacoes add_all, add. Total do modulo: 3.
+   cart_data:
+      HEAD  : 4 chamadas a commit no modulo (2 setup + 1 limpeza + 1 em teste),
+              operacoes add_all, add_all.
+      ATUAL : 2 commits dentro da fixture + 1 no helper + 1 em teste;
+              operacoes add_all, add_all. Total do modulo: 4.
+
+O commit da limpeza foi movido para `_release_fixture_resources`, sem mudar
+nem a ordem nem a quantidade de operacoes. O `yield` continua apos os dois
+commits de setup. A ordem pai -> Inventory, demonstrada em
+Relatorio_0.58.txt:67-74 e validada em PostgreSQL na Missao 23
+(Relatorio_0.59.txt:95), permanece intacta.
+
+=====================================================
+7. DIFF E VERIFICACOES REALIZADAS
+=====================================================
+   - `git status --short --branch`: branch m-044-postgres, HEAD d495416,
+     apenas os dois arquivos modificados e os relatorios 0.62 a 0.65 como
+     nao rastreados no inicio.
+   - `git diff --stat`: 2 arquivos, 178 insercoes e 124 remocoes. A maior
+     parte das linhas e reindentacao da fixture dentro do try e adicao do
+     helper; nao ha alteracao de regras de negocio.
+   - `git diff --name-only`: somente os dois arquivos autorizados.
+   - `git diff --check`: sem problemas.
+   - `ast.parse` + `compile` em memoria: OK.
+   - Comparacao AST HEAD/atual: funcoes preservadas, contagem de commits e
+     sequencia de add/add_all preservadas, nenhum flush.
+   - Simulacoes com objetos falsos: todos os cenarios PASS.
+   - Nenhum commit Git foi realizado.
+
+=====================================================
+8. LIMITACOES ENCONTRADAS
+=====================================================
+   - Nao foi executada a suite completa PostgreSQL, conforme restricao
+     explicita da missao.
+   - Nao foi executado pytest, nem mesmo um teste individual.
+   - As simulacoes usaram objetos falsos; elas provam o controle de fluxo do
+     codigo implementado, mas nao provam comportamento real de transacao
+     abortada do PostgreSQL, de DDL transactions, de pool ou de integracao
+     com o pytest.
+   - O rollback da sessao de limpeza foi registrado por objeto falso, nao
+     executado contra uma sessao SQLAlchemy real.
+   - Nao foi avaliado comportamento sob execucao paralela.
+   - Nao foi possivel verificar residuo real em banco, pois nenhum banco foi
+     acessado.
+   - Nenhuma aprovacao da M-044 pode ser inferida destes resultados.
+
+=====================================================
+9. PENDENCIAS IDENTIFICADAS
+=====================================================
+   - Revisao humana do Product Owner sobre o diff e a estrategia adotada.
+   - Execucao autorizada da suite PostgreSQL (alias TEST_DB_SUITE) para
+     confirmar os 149 passed registrados em Relatorio_0.59.txt e validar as
+     duas fixtures alteradas em banco real.
+   - Opcional, se autorizado em missao futura: estender a mesma protecao as
+     outras seis fixtures corrigidas na Missao 22, que estao fora deste escopo.
+   - Atualizacao de STATUS_DO_PROJETO.md permanece pendente e nao foi
+     autorizada nesta missao.
+
+=====================================================
+10. CONFIRMACOES FINAIS
+=====================================================
+   [x] Somente os dois arquivos autorizados foram alterados.
+   [x] Nenhum modelo, migration, endpoint, servico, conftest ou configuracao
+       foi alterado.
+   [x] Nenhum flush() foi introduzido.
+   [x] Os dois commits de setup e a ordem pai -> Inventory foram preservados.
+   [x] Dados, quantidades, payloads e retornos foram preservados.
+   [x] Sintaxe e compilacao validadas em memoria.
+   [x] Todas as seis validacoes obrigatorias e a validacao adicional de
+       create_all foram executadas por simulacao isolada.
+   [x] Nenhum banco foi acessado; nenhum SQL, Alembic ou pytest foi executado.
+   [x] Nenhum commit, push, git add, checkout, reset, clean ou stash foi
+       executado.
+   [x] Unico arquivo criado: App/Relatorio_0.66.txt.
+
+=====================================================
+11. STATUS FINAL
+=====================================================
+CONCLUIDA COM RESSALVAS.
+
+A implementacao foi concluida e todas as validacoes possiveis neste ambiente
+foram executadas com sucesso. As ressalvas existem porque nao houve execucao
+em PostgreSQL real nem execucao da suite pytest, e porque a revisao humana do
+Product Owner ainda nao ocorreu. Nao ha aprovacao ou reprovacao definitiva da
+M-044. A execucao deve ser interrompida aqui, aguardando revisao e nova
+autorizacao.
+
+FIM DO RELATORIO

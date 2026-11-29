@@ -1,0 +1,195 @@
+RELATORIO 0.67
+=====================================================
+Missao: Missao 30 - Revisao somente leitura e registro corretivo
+Fase: 8 - Homologacao
+Inicio: 2026-11-29
+Conclusao: 2026-11-29
+Executado por: opencode/big-pickle
+Revisado por: pendente (revisao humana do Product Owner)
+Status final: CONCLUIDA COM RESSALVAS
+Motivo das ressalvas: revisao executada sem pytest, sem banco e sem commit;
+   a aprovacao da Missao 30 e da M-044 continua pendente.
+
+=====================================================
+1. OBJETIVO
+=====================================================
+Revisar, somente leitura, as alteracoes da Missao 30 nas duas fixtures e
+registrar, no relatorio seguinte, a correcao necessaria ao Relatorio_0.66.txt,
+conforme docs/00_PROCESSO_E_MISSOES.md, secao 8.1: relatorio entregue nao e
+reescrito; a correcao vai no relatorio subsequente.
+
+=====================================================
+2. O QUE FOI ENTREGUE
+=====================================================
+- Diff completo de backend/tests/api/test_checkout.py.
+- Diff completo de backend/tests/api/test_public_cart.py.
+- Leitura integral dos dois arquivos, incluindo os dois helpers e as duas
+  fixtures, apresentada ao Product Owner.
+- Analise do comportamento de sys.exc_info() quando o pytest retoma a fixture
+  apos um teste que falhou.
+- Analise de falha simultanea no teste e no cleanup.
+- Registro de que a simulacao da Missao 30 com generator.throw() nao reproduziu
+  o ciclo real de teardown do pytest para o caso "teste falhou + cleanup falhou".
+- Criacao deste Relatorio_0.67.txt.
+
+=====================================================
+3. O QUE FICOU DE FORA
+=====================================================
+- Alteracoes de codigo, testes, conftest.py, modelos, relationships,
+  migrations, endpoints ou servicos.
+- Alteracoes de STATUS_DO_PROJETO.md, docs/DECISOES.md ou qualquer outro
+  documento de projeto.
+- Reescrita do Relatorio_0.66.txt.
+- Execucao de pytest, suite PostgreSQL, SQL, Alembic, DDL ou DML.
+- Commit, push, git add, checkout, reset, clean ou stash.
+- Aprovacao ou reprovacao da Missao 30 ou da M-044.
+
+=====================================================
+4. ARQUIVOS CRIADOS OU ALTERADOS
+=====================================================
+Criado:
+   App/Relatorio_0.67.txt
+Alterados: nenhum.
+
+Estado Git observado antes deste relatorio (leitura):
+   branch m-044-postgres
+   HEAD d495416 (VS_07)
+   M backend/tests/api/test_checkout.py
+   M backend/tests/api/test_public_cart.py
+   ?? Relatorio_0.62.txt
+   ?? Relatorio_0.63.txt
+   ?? Relatorio_0.64.txt
+   ?? Relatorio_0.65.txt
+   ?? Relatorio_0.66.txt
+
+Apos este relatorio, Relatorio_0.67.txt tambem consta como nao rastreado.
+Nenhum arquivo de codigo, teste ou configuracao foi tocado nesta etapa.
+
+=====================================================
+5. CORRECAO REGISTRADA AO RELATORIO 0.66
+=====================================================
+Local afetado: Relatorio_0.66.txt, secao 5, V-08 (linhas 171-175) e V-05b
+(linhas 154-155).
+
+O que foi afirmado:
+   no cenario "teste + delete", a excecao do teste teria sido preservada e o
+   erro de cleanup suprimido, com base em
+   gen.throw(RuntimeError("FALHA_TESTE")).
+
+Correcao:
+   O pytest real nao injeta a excecao do teste dentro do gerador da fixture.
+   A falha do teste e capturada e registrada pelo runner na fase de call. Na
+   fase de teardown, a fixture e retomada de forma normal, equivalente a
+   next(), e nao com throw().
+
+   Consequencias no ciclo real:
+   - dentro do finally da fixture, sys.exc_info()[1] e normalmente None;
+   - original_error recebe None;
+   - se o cleanup falhar, cleanup_error e releancado e aparece como ERROR de
+     teardown;
+   - o FAILED do teste permanece registrado separadamente; nao ha substituicao
+     da falha original do teste;
+   - porem, o mecanismo original_error nao enxerga a falha do teste: ele so
+     protege excecoes que atravessam o proprio gerador.
+
+   O caminho de setup continua correto:
+   - falha em create_all() ou em qualquer um dos dois commits antes do yield
+     propaga pelo gerador;
+   - nesse caso, sys.exc_info()[1] contem a excecao de setup e os erros de
+     cleanup sao suprimidos, preservando a causa original.
+
+   GeneratorExit nao e uma Exception. No fechamento normal do gerador, erros
+   de cleanup continuam visiveis.
+
+   Portanto, a simulacao com generator.throw() provou apenas o comportamento
+   artificial da injecao de excecao no ponto do yield. Ela nao reproduziu o
+   teardown real do pytest para o caso "teste falhou + cleanup falhou". As
+   demais simulacoes ( primeiro commit, segundo commit, delete da limpeza,
+   commit da limpeza, drop_all e create_all ) permanecem coerentes com o fluxo
+   do codigo implementado.
+
+Codigo relevante, lido e inalterado nesta revisao:
+   backend/tests/api/test_checkout.py
+      _release_fixture_resources: linhas 24-54
+      checkout_data finally: linhas 100-104
+   backend/tests/api/test_public_cart.py
+      _release_fixture_resources: linhas 22-50
+      cart_data finally: linhas 120-124
+
+=====================================================
+6. TESTES
+=====================================================
+Comandos executados nesta etapa (somente leitura):
+   git -C App --no-pager diff -- backend/tests/api/test_checkout.py
+   git -C App --no-pager diff -- backend/tests/api/test_public_cart.py
+   git -C App status --short --branch
+   leitura integral dos dois arquivos e dos documentos obrigatorios
+Resultado: nao aplicavel; nenhum teste automatizado foi executado.
+Nao executado: pytest, suite PostgreSQL, Alembic, SQL, DDL ou DML.
+Motivo: revisao somente leitura e ausencia de autorizacao especifica para
+   execucao de testes nesta etapa.
+
+=====================================================
+7. CRITERIOS DE ACEITACAO
+=====================================================
+[x] Diff completo dos dois arquivos lido e apresentado.
+[x] Codigo completo dos dois helpers e das duas fixtures lido e apresentado.
+[x] Comportamento de sys.exc_info() no teardown real explicado.
+[x] Falha simultanea teste + cleanup analisada sem afirmar suppressao real.
+[x] Limitacao da simulacao com generator.throw() registrada.
+[x] Correcao registrada em relatorio sequencial, sem reescrever o 0.66.
+[x] Nenhum codigo, teste, configuracao ou documento de projeto alterado.
+[ ] Validacao em pytest/PostgreSQL real (nao executada).
+[ ] Revisao humana do Product Owner (pendente).
+
+=====================================================
+8. PROBLEMAS, RISCOS E DIVIDAS TECNICAS
+=====================================================
+- Risco de interpretacao: o V-08 do Relatorio_0.66 pode sugerir que a falha do
+  teste foi ativamente protegida pelo parametro original_error. A correcao
+  desta secao esclarece que isso so vale para excecoes que atravessam o gerador.
+- Divergencia documental preexistente: STATUS_DO_PROJETO.md segue desatualizado,
+  com ultimo relatorio registrado em Relatorio_0.43.txt e com a afirmacao de
+  "sem PostgreSQL real". Nao foi alterado nesta etapa.
+- Commit externo VS_07 (d495416) continua sem explicacao registrada de autoria
+  e intencao. Nao foi analisado nesta revisao.
+- M-044 permanece aberta. Nenhuma aprovacao ou reprovacao foi emitida.
+
+=====================================================
+9. DIVERGENCIAS ENTRE DOCUMENTACAO E CODIGO
+=====================================================
+- Nenhuma divergencia nova entre codigo e documentos foi introduzida nesta
+  revisao. A divergencia preexistente do STATUS_DO_PROJETO.md esta registrada
+  na secao 8.
+
+=====================================================
+10. COMO VERIFICAR
+=====================================================
+   git -C App --no-pager diff -- backend/tests/api/test_checkout.py backend/tests/api/test_public_cart.py
+   git -C App status --short --branch
+Comparar Relatorio_0.66.txt:171-175 com a secao 5 deste relatorio.
+Nao ha comando de teste autorizado nesta etapa.
+
+=====================================================
+11. DOCUMENTOS ATUALIZADOS
+=====================================================
+   App/Relatorio_0.67.txt criado.
+   Nenhum outro documento atualizado.
+
+=====================================================
+12. GIT
+=====================================================
+Branch: m-044-postgres
+HEAD: d495416 (VS_07)
+Commits nesta etapa: nenhum.
+Push: nao executado.
+
+=====================================================
+13. PROXIMA MISSAO SUGERIDA
+=====================================================
+Nenhuma nova missao sugerida nesta etapa. Recomenda-se aguardar revisao humana
+do Product Owner sobre a Missao 30 e sobre os Relatorios 0.66 e 0.67. Se
+autorizado em missao propria, executar a suite PostgreSQL real e atualizar
+STATUS_DO_PROJETO.md.
+
+FIM DO RELATORIO

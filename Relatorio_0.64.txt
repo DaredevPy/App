@@ -1,0 +1,468 @@
+RELATORIO 0.64
+=====================================================
+Missao: Missao 28 - Auditoria das fixtures e da ordem de persistencia
+Fase: 8 - Homologacao
+Inicio: 2026-11-29
+Conclusao: 2026-11-29
+Executado por: opencode/big-pickle
+Revisado por: pendente (revisao humana ainda nao realizada)
+Status final: CONCLUIDA COM RESSALVAS
+Classificacao: AUDITORIA ESTATICA DAS OITO FIXTURES CONCLUIDA; ORDEM DE
+               PERSISTENCIA ADEQUADA A FK IDENTIFICADA; RISCOS DE CLEANUP
+               REGISTRADOS; SEM APROVACAO OU REPROVACAO DA M-044
+
+=====================================================
+1. OBJETIVO E ESCOPO
+=====================================================
+Auditar as oito fixtures alteradas na Missao 22, verificando se as alteracoes
+sao tecnicamente corretas, se a ordem de persistencia resolve a causa
+identificada (violacao de FK em inventory.variant_id) e se a preparacao e a
+limpeza dos testes apresentam riscos. Nao foi modificado nada.
+
+Escopo: os oito arquivos de teste listados na missao. Consulta permitida:
+conftest.py, os modelos inventory, product_variant, product e category,
+app/db/base.py, app/db/session.py, pytest.ini e os relatorios 0.57, 0.58,
+0.59, 0.62 e 0.63. app/db/session.py e pytest.ini foram consultados por serem
+indispensaveis para compreender engine, sessao e ciclo de vida; nenhum outro
+arquivo foi aberto.
+
+Nao foram executados pytest, conexao com PostgreSQL, Alembic, SQL, commit,
+push, git add, checkout, reset, clean ou stash.
+
+=====================================================
+2. ESTADO INICIAL DO GIT
+=====================================================
+Repositorio: C:/Loja_estatica/App.
+Branch: m-044-postgres, com upstream origin/m-044-postgres.
+HEAD: d495416 (VS_07).
+Estado inicial:
+   ## m-044-postgres...origin/m-044-postgres
+   ?? Relatorio_0.62.txt
+   ?? Relatorio_0.63.txt
+Nao havia arquivos de codigo ou teste modificados. Os oito arquivos auditados
+estao versionados no commit VS_07; a comparacao HEAD^..HEAD foi feita somente
+para leitura.
+
+=====================================================
+3. ANALISE INDIVIDUAL DAS OITO FIXTURES
+=====================================================
+Convencoes: "pais" = Category, Product, ProductVariant, Role/User e Coupon
+quando existentes; "Inventory" = registros de estoque. Em todos os casos o
+padrao alterado e o mesmo: primeiro os pais sao adicionados e confirmados;
+depois os registros Inventory sao adicionados e confirmados.
+
+3.1 backend/tests/api/test_admin_coupons.py
+   Preparacao: fixture `clean_db` (linhas 29-59) faz create_all(engine) em 31,
+      cria Role/User administrador com commit em 42, e faz yield em 43.
+   Funcao alterada: `seed_catalog_and_orders()` (75-110), chamada dentro dos
+      testes, apos clean_db ja estar ativa.
+   Registros: Category, Product, ProductVariant (sku CUPOM-RELATORIO) e Coupon
+      DEZ em add_all (86-100), commit em 101; Inventory quantity=10,
+      low_stock_threshold=1 em db.add (102-109), commit em 110.
+   FKs: Product.category_id -> categories.id; ProductVariant.product_id ->
+      products.id; Inventory.variant_id -> product_variants.id;
+      User.role_id -> roles.id (criado por clean_db).
+   Confirmacao: Inventory e inserido apos o commit da variante (101 < 110).
+   Outros dependentes: tres pedidos criados por chamadas a /store/checkout
+      (112-123). O cleanup de clean_db delete OrderItem, Order,
+      InventoryMovement, Inventory, Coupon, ProductVariant, Product, Category,
+      LoginAttempt, UserSession, User e Role (44-58) e faz drop_all em 59.
+
+3.2 backend/tests/api/test_admin_inventory.py
+   Preparacao: fixture `clean_db` (25-41): create_all em 27, yield em 28,
+      cleanup em 29-40 e drop_all em 41.
+   Funcao alterada: `seed_low_stock_scenario()` (236-304), chamada nos testes.
+   Registros: Role/User, Category, tres Products e tres ProductVariant (um
+      inativo) em add_all (253-280), commit em 281; tres Inventory com
+      quantidades 2/10/0 e limiares 5/2/5 em add_all (282-303), commit em 304.
+   FKs: mesma cadeia Category -> Product -> ProductVariant -> Inventory, mais
+      User.role_id -> roles.id.
+   Confirmacao: Inventory inserido apos o commit da variante (281 < 304).
+   Outros dependentes: nao ha criacao de Order, OrderItem ou Coupon neste
+      arquivo (verificado por busca); o cleanup cobre AuditEvent,
+      InventoryMovement, Inventory, ProductVariant, Product, Category,
+      LoginAttempt, UserSession, User e Role.
+   Observacao: `seed_user_and_variant()` (44-62) tambem prepara dados neste
+      arquivo, mas nao cria Inventory e nao foi alterada; nao ha risco de FK
+      nela.
+
+3.3 backend/tests/api/test_admin_orders.py
+   Preparacao: fixture `clean_db` (27-46): create_all em 29, yield em 30,
+      cleanup em 31-45 e drop_all em 46.
+   Funcao alterada: `seed(clean_db)` (49-94).
+   Registros: Role/User, Category, Product, ProductVariant (ADMIN-PEDIDO) e
+      Coupon DEZ em add_all (69-83), commit em 84; Inventory quantity=5,
+      threshold=1 em db.add (85-92), commit em 93.
+   FKs: cadeia usual acrescida de User.role_id.
+   Confirmacao: Inventory apos variante (84 < 93).
+   Outros dependentes: pedidos criados por `create_order()` via checkout; o
+      cleanup cobre OrderItem, Order, InventoryMovement, Inventory, Coupon e
+      demais tabelas.
+
+3.4 backend/tests/api/test_admin_sales_report.py
+   Preparacao: fixture `clean_db` (29-48): create_all em 31, yield em 32,
+      cleanup em 33-47 e drop_all em 48.
+   Funcao alterada: `seed(clean_db)` (51-95).
+   Registros: Role/User, Category, Product, ProductVariant (RELATORIO-VENDAS) e
+      Coupon DEZ em add_all (70-84), commit em 85; Inventory quantity=10,
+      threshold=1 em db.add (86-93), commit em 94.
+   FKs: cadeia usual acrescida de User.role_id.
+   Confirmacao: Inventory apos variante (85 < 94).
+   Outros dependentes: pedidos criados por `create_orders()` (98 em diante);
+      cleanup cobre OrderItem, Order, InventoryMovement, Inventory, Coupon e
+      demais tabelas.
+
+3.5 backend/tests/api/test_checkout.py
+   Preparacao e alteracao na propria fixture `checkout_data` (23-77):
+      create_all(engine) em 25; Category, Product, ProductVariant
+      (CAMISETA-M) e Coupon DEZ em add_all (37-51), commit em 52; Inventory
+      quantity=4, threshold=1 em db.add (53-60), commit em 61; yield em 62;
+      cleanup em 63-76 e drop_all em 77.
+   FKs: Product.category_id, ProductVariant.product_id e
+      Inventory.variant_id. Nao ha User/Role (checkout publico).
+   Confirmacao: Inventory apos variante (52 < 61).
+   Outros dependentes: Order, OrderItem, InventoryMovement e AuditEvent criados
+      pelo endpoint nos testes; o cleanup os remove em ordem segura (64-76).
+   Particularidade: a alteracao esta no SETUP da fixture, antes do yield. Ver
+      item 6.
+
+3.6 backend/tests/api/test_public_cart.py
+   Preparacao e alteracao na propria fixture `cart_data` (21-97):
+      create_all(engine) em 23; Category, dois Products (um arquivado) e tres
+      ProductVariant (ATIVA, INATIVA, ARQUIVADA) em add_all (36-61), commit em
+      62; dois Inventory (active=3/threshold=1 e inactive=9/threshold=0) em
+      add_all (63-78), commit em 79; yield em 80-84; cleanup em 85-96 e
+      drop_all em 97.
+   FKs: Product.category_id, ProductVariant.product_id e
+      Inventory.variant_id. Nao ha User/Role nem pedidos neste arquivo.
+   Confirmacao: Inventory apos variante (62 < 79).
+   Particularidade: a variante arquivada permanece sem Inventory, preservando
+      o cenario do teste. Alteracao tambem no SETUP antes do yield (item 6).
+
+3.7 backend/tests/integration/test_checkout_concurrency.py
+   Preparacao: fixture `clean_db` (21-35): create_all em 23, yield em 24,
+      cleanup em 25-34 e drop_all em 35.
+   Funcao alterada: `seed_last_unit(clean_db)` (38-66): Category, Product e
+      ProductVariant (CONCORRENCIA-P) em add_all (49-55), commit em 56;
+      Inventory quantity=1, low_stock_threshold=0 em db.add (57-64), commit em
+      65; retorna variant_id em 66.
+   FKs: cadeia Category -> Product -> ProductVariant -> Inventory.
+   Confirmacao: Inventory apos variante (56 < 65).
+   Outros dependentes: pedidos, itens e movimentos criados pelos dois workers;
+      cleanup cobre AuditEvent, OrderItem, Order, InventoryMovement, Inventory,
+      ProductVariant, Product e Category.
+
+3.8 backend/tests/integration/test_order_service.py
+   Preparacao: fixture `db_session` do conftest.py (38-46): cria engine,
+      create_all em 41, abre sessao com `with factory() as session` (43-44),
+      drop_all em 45 e dispose em 46.
+   Funcao alterada: `seed(db_session, stock=5)` (18-55): Category, Product,
+      ProductVariant (CAMISETA-P) e Coupon DEZ em add_all (30-44), commit em 45;
+      Inventory quantity=stock, threshold=1 em db_session.add (46-53), commit
+      em 54; retorna variant_id em 55.
+   FKs: cadeia usual; User/Role nao sao criados.
+   Confirmacao: Inventory apos variante (45 < 54).
+   Outros dependentes: Order/OrderItem/AuditEvent criados pelo OrderService; a
+      remocao e feita por drop_all do conftest.
+
+=====================================================
+4. COMPARACAO ANTES/DEPOIS E CONFRONTO COM O RELATORIO 0.58
+=====================================================
+Numeros de linhas (git diff --numstat HEAD^..HEAD, somente leitura):
+
+   Arquivo                          | Insercoes | Remocoes
+   ---------------------------------|-----------|---------
+   test_admin_coupons.py            | 9         | 6
+   test_admin_inventory.py          | 5         | 0
+   test_admin_orders.py             | 9         | 6
+   test_admin_sales_report.py       | 9         | 6
+   test_checkout.py                 | 9         | 6
+   test_public_cart.py              | 5         | 0
+   test_checkout_concurrency.py     | 9         | 6
+   test_order_service.py            | 9         | 6
+   TOTAL                            | 64        | 36
+
+O total 64/36 e exatamente o registrado no Relatorio_0.58.txt:111. Os arquivos
+com 5/0 tiveram apenas fechamento do primeiro add_all, commit e abertura de um
+segundo add_all em torno dos Inventory ja existentes; os demais tiveram o
+objeto Inventory removido do add_all unico e reinserido em db.add apos o commit.
+
+Conteudo anterior (HEAD^): Category, Product, ProductVariant, Inventory e
+Coupon adicionados juntos em um unico db.add_all e confirmados por um unico
+db.commit(). Conteudo atual (HEAD): pais confirmados primeiro, Inventory
+confirmado depois.
+
+Nao ha alteracoes adicionais de imports, assercoes, endpoints, mensagens ou blocos de
+cleanup: os hunk do diff estao restritos as funcoes/fixtures de preparacao.
+Isso confere com a descricao do Relatorio_0.58.txt:93-113.
+
+=====================================================
+5. ANALISE DA ORDEM DE PERSISTENCIA E DA CAUSA RAIZ
+=====================================================
+5.1 Cadeia de FK confirmada no codigo
+   - Inventory.variant_id -> product_variants.id, ondelete RESTRICT
+     (app/models/inventory.py:17-19); UniqueConstraint em variant_id (linha 12).
+   - ProductVariant.product_id -> products.id, RESTRICT
+     (app/models/product_variant.py:31-33).
+   - Product.category_id -> categories.id, RESTRICT (app/models/product.py:17-19).
+   - Constraint declarada tambem na migration 0008_inventory_tables.py:31-33,
+     conforme registrado no Relatorio_0.58.txt:54-55.
+
+5.2 Relacionamento ORM
+   Introspecao em memoria nesta auditoria (sem banco):
+      Inventory.relationships = []
+      ProductVariant.relationships = []
+      Product.relationships = []
+      Category.relationships = []
+   Nao existe relationship entre Inventory e ProductVariant, e nenhum foi
+   introduzido. Isso confirma o achado do Relatorio_0.58.txt:56-61.
+
+5.3 Comportamento do SQLAlchemy
+   O Relatorio_0.58.txt:60-74 documenta a introspeccao feita na Missao 22:
+      ANTES (add_all unico): categories -> inventory -> products ->
+                             product_variants
+      DEPOIS (dois commits): categories -> products -> product_variants ->
+                             inventory
+   Sem relationship, o unit of work nao infere a dependencia e usa o sort key
+   do mapper, que coloca "app.models.inventory.Inventory" antes de
+   "app.models.product_variant.ProductVariant". Em PostgreSQL a FK RESTRICT e
+   aplicada, e o INSERT de inventory falha se a variante ainda nao existir.
+
+5.4 A separacao resolve a dependencia?
+   SIM, para a dependencia identificada. Com o primeiro commit, as linhas de
+   categoria, produto e variante estao visiveis no banco antes de qualquer
+   INSERT em inventory. A ordem deixa de depender da heuristica do ORM e passa
+   a ser garantida por duas transacoes. Isso e coerente com os eventos reais
+   registrados: Relatorio_0.57.txt:60,74-99 (17 failed + 12 errors por FK) e
+   Relatorio_0.59.txt:86-95,238-239 (149 passed, 0 erros). Nenhum desses testes
+   foi executado nesta missao; a afirmativa e de coherencia logica com as
+   evidencias documentadas, nao de reproducao.
+
+5.5 Limite da solucao
+   A correcao e local nas fixtures. Se outro codigo (servico, repositorio ou
+   nova fixture) adicionar Inventory junto com uma variante ainda nao
+   persistida em um unico flush, o mesmo erro pode reaparecer. Isso nao e um
+   problema demonstrado nas oito fixtures auditadas.
+
+=====================================================
+6. ANALISE DE CLEANUP E FALHAS DURANTE SETUP
+=====================================================
+Distincoes exigidas pela missao:
+   - Limpeza de registros: sequencia de `db.query(...).delete()` seguida de
+     `db.commit()` no teardown. Remove linhas, nao encerra conexao nem remove
+     tabelas.
+   - Encerramento da sessao: saida do bloco `with SessionLocal() as db:` (ou
+     `with factory() as session:` no conftest), que chama close(). Faz rollback
+     apenas do que NAO foi commitado; nao desfaz o primeiro commit.
+   - Remocao das tabelas: `Base.metadata.drop_all(engine)`, apos a limpeza de
+     linhas, usando o engine global em sete arquivos e o engine local do
+     conftest em test_order_service.py.
+   - Rollback de transacao: acontece no close() da sessao; por si so nao remove
+     as linhas do primeiro commit, que ja estao persistidas.
+
+6.1 Grupo A - seed executado dentro do teste, com fixture externa ja ativa
+   Arquivos: test_admin_coupons.py, test_admin_inventory.py,
+   test_admin_orders.py, test_admin_sales_report.py,
+   test_checkout_concurrency.py e test_order_service.py.
+   Nas cinco primeiras, a fixture `clean_db` foi configurada antes do corpo do
+   teste (create_all + yield). Se o segundo commit da funcao de seed falhar, o
+   teste falha, mas o teardown de `clean_db` ja esta registrado pelo pytest e
+   executa as deletagens e o drop_all. Nas cinco, ha rollback da sessao no
+   close(), e a limpeza de linhas cobre o que cada modulo cria.
+   Em test_order_service.py, a protecao e do `db_session` do conftest: o bloco
+   `with factory() as session` e encerrado, drop_all(engine) e engine.dispose()
+   sao executados no teardown da fixture.
+   Conclusao para o Grupo A: nao ha risco demonstravel de residuo causado pela
+   falha do segundo commit, porque a limpeza nao depende do sucesso da funcao
+   de seed.
+
+6.2 Grupo B - seed embutido no setup da propria fixture, antes do yield
+   Arquivos: test_checkout.py (`checkout_data`) e test_public_cart.py
+   (`cart_data`).
+   Nesses dois, a sequencia e: create_all -> primeiro commit -> segundo commit
+   -> yield -> limpeza -> drop_all. Se o segundo commit falhar, a excecao ocorre
+   ANTES do yield; o codigo de limpeza pos-yield NAO e executado. O bloco
+   `with SessionLocal()` ainda encerra a sessao, mas o primeiro commit ja
+   persistiu categoria, produto, variante e cupom.
+   Impacto provavel: tabelas criadas por create_all permanecem no engine global
+   e linhas do primeiro commit permanecem no banco, podendo afetar testes
+   posteriores que reutilizam o mesmo engine. Isso e um risco estrutural
+   demonstravel pela leitura do codigo, NAO um incidente observado: os
+   relatorios 0.57 e 0.59 nao registram falha nesses commits.
+   Classificacao: OBSERVACAO (risco), nao PROBLEMA, porque nenhuma falha real
+   foi demonstrada e o padrao de yield e anterior a Missao 22.
+
+6.3 Limpeza em caso de sucesso
+   Sim, nos oito arquivos. Cada um possui teardown explicito apos yield, com
+   delete em ordem compativel com as FKs (filhos antes dos pais) e commit final
+   da limpeza, seguido de drop_all.
+
+6.4 Equivalencia entre as oito limpezas
+   Nao sao identicas. As variantes de admin (coupons, orders, sales_report)
+   delete 13 tabelas, incluindo Order/OrderItem/Coupon e LoginAttempt;
+   test_admin_inventory delete 10 tabelas e nao trata Order/Coupon/LoginAttempt
+   de forma explicita, compativel com o fato de que esse modulo nao cria
+   pedidos nem cupons (verificado por busca); test_checkout_concurrency delete
+   8 tabelas; test_checkout e test_public_cart delete 11 tabelas cada, com
+   conjuntos diferentes. A adequacao depende do que cada modulo cria, logo a
+   diferenca nao e, por si, um defeito. Nao foi possivel provar, sem execucao,
+   que todos os conjuntos sao completos em cenarios de falha.
+
+6.5 Risco de drop_all enquanto outros testes dependem das tabelas
+   Sete modulos usam o engine global de app/db/session.py e chamam drop_all no
+   teardown de cada teste. Isso e seguro apenas com execucao serial. O
+   pytest.ini local (1-3) nao configura xdist nem paralelismo; nenhuma evidencia
+   nesta auditoria indica uso de `-n` ou PYTEST_ADDOPTS. Classificado como
+   OBSERVACAO: se paralelismo externo for habilitado, um teste pode remover
+   tabelas enquanto outro as utiliza.
+
+=====================================================
+7. ANALISE ESPECIFICA DA CONCORRENCIA
+=====================================================
+Arquivo: test_checkout_concurrency.py.
+
+   [x] Inventory de quantidade 1 e low_stock_threshold=0 e persistido apos a
+       variante: commit da variante em 56, db.add(Inventory(...)) em 57-64,
+       commit em 65.
+   [x] Cenario preservado: `seed_last_unit` continua retornando o mesmo
+       variant_id (66) e nao altera quantity=1 nem low_stock_threshold=0.
+   [x] Contexto dos workers: `test_simultaneous_checkouts_do_not_oversell_last_unit`
+       (79-99) cria ThreadPoolExecutor(max_workers=2) em 82 e submete
+       `run_checkout` com o MESMO variant_id e indices 1 e 2 em 83. A funcao
+       `run_checkout` (69-76) abre uma SessionLocal propria por worker e usa o
+       mesmo payload base, com cliente distinto por indice. Nada disso foi
+       alterado.
+   [x] Os commits adicionais ocorrem antes da criacao do pool (56 e 65 < 82),
+       entao nao ha janela de corrida na preparacao entre os dois workers.
+   [x] Assercoes finais (91-99) permanecem inalteradas: exatamente um sucesso,
+       uma falha, estoque zero, um pedido, um item e uma movimentacao de saida.
+   [x] Risco introduzido: se o segundo commit falhasse, a excecao ocorreria
+       antes dos workers; a fixture clean_db ja estaria ativa e seu teardown
+       faria a limpeza. Nao foi identificado risco novo para a concorrencia em
+       si. O uso de sessoes distintas por worker e o engine global permanecem
+       como projeto preexistente, nao alterado.
+   O teste concorrente NAO foi executado, conforme exigencia da missao.
+
+=====================================================
+8. ACHADOS CLASSIFICADOS
+=====================================================
+Classificacoes: CONFIRMADO (evidencia direta no codigo), NAO CONFIRMADO
+(evidencia insuficiente), PROBLEMA (inconsistencia demonstravel), OBSERVACAO
+(risco ou melhoria que nao invalida automaticamente a solucao).
+
+ID   | Classe        | Achado e evidencia
+-----|---------------|-------------------------------------------------------
+F-01 | CONFIRMADO    | Nas oito funcoes alteradas, os pais sao commitados antes
+     |               | da criacao do Inventory. Exemplos: checkout.py 52/61,
+     |               | public_cart.py 62/79, order_service.py 45/54,
+     |               | checkout_concurrency.py 56/65.
+F-02 | CONFIRMADO    | FK inventory.variant_id -> product_variants.id RESTRICT
+     |               | (inventory.py:17-19); cadeia Products/Category tambem
+     |               | RESTRICT (product.py:17-19, product_variant.py:31-33).
+F-03 | CONFIRMADO    | Nao ha relationships ORM entre as quatro entidades
+     |               | (introspeccao: listas vazias), sem alteracao de modelos.
+F-04 | CONFIRMADO    | Diff 64 insercoes/36 remocoes, identico ao
+     |               | Relatorio_0.58.txt:111; alteracoes restritas as funcoes
+     |               | de preparacao, sem tocar cleanup, imports ou assercoes.
+F-05 | CONFIRMADO    | Quantidades e limiares foram preservados (10, 5, 4, 3/9,
+     |               | 2/10/0, 1, stock) e o cenario de concorrencia mantem
+     |               | quantity=1/threshold=0.
+F-06 | CONFIRMADO    | Grupo A (seis arquivos): a fixture externa ja estava
+     |               | ativa, logo seu teardown executa mesmo se o segundo
+     |               | commit da funcao de seed falhar.
+F-07 | CONFIRMADO    | Conftest db_session encerra a sessao, faz drop_all e
+     |               | dispose no teardown (conftest.py:43-46).
+F-08 | CONFIRMADO    | Concorrencia: mesmo variant_id para os dois workers,
+     |               | commits antes do pool e assercoes inalteradas.
+F-09 | OBSERVACAO    | Grupo B (checkout.py e public_cart.py): limpeza e drop_all
+     |               | estao apos o yield; se o segundo commit falhar no setup,
+     |               | nada disso executa e parent rows/tabelas podem restar.
+     |               | Risco estrutural nao observado em execucao real.
+F-10 | OBSERVACAO    | O primeiro commit e definitivo; o rollback no close() da
+     |               | sessao nao o desfaz. Falha no segundo commit deixa
+     |               | estado parcial (pais sem estoque).
+F-11 | OBSERVACAO    | Limpezas nao sao equivalentes entre os oito arquivos;
+     |               | cada conjunto parece calibrado ao que o modulo cria,
+     |               | mas nao foi validado por execucao.
+F-12 | OBSERVACAO    | Engine global + drop_all por teste e inseguro sob
+     |               | paralelismo externo; pytest.ini nao habilita xdist.
+F-13 | OBSERVACAO    | Ausencia de relationship ORM permanece; novo codigo com
+     |               | padrao de add_all unico pode repetir a FK violation.
+F-14 | NAO CONFIRMADO| Comportamento real de falha do segundo commit e eventual
+     |               | residuo no banco: nao houve pytest nem conexao.
+F-15 | NAO CONFIRMADO| Comportamento sob execucao paralela e do teste
+     |               | concorrente: nao executados nesta missao.
+F-16 | PROBLEMA      | Nenhum problema real foi demonstrado nas oito fixtures
+     |               | auditadas. Riscos acima sao hipoteticos/estruturais.
+
+=====================================================
+9. LIMITACOES DA AUDITORIA
+=====================================================
+   - Auditoria estatica: nenhum pytest foi executado, nenhuma conexao com
+     PostgreSQL foi aberta e nenhum SQL ou Alembic foi executado.
+   - Nao foi possivel reproduzir a FK violation original nem confirmar por
+     execucao que a ordem nova funciona; a conclusao usa codigo, introspeccao
+     em memoria e os resultados documentados em 0.57, 0.58 e 0.59.
+   - Nao foi feita injecao de falha no segundo commit; o comportamento em caso
+     de erro e inferido da estrutura yield/teardown do pytest.
+   - Nao foi avaliada a execucao paralela nem o teste de concorrencia.
+   - A analise de completeness das limpezas e estatica; alguns modulos criam
+     registros via endpoints, cujo efeito so foi verificado por leitura dos
+     proprios testes.
+   - Nao foram examinados arquivos fora da lista permitida, exceto
+     app/db/session.py e pytest.ini, por serem indispensaveis a esta auditoria.
+   - Nao houve aprovacao ou reprovacao definitiva da M-044.
+
+=====================================================
+10. CONCLUSAO ESPECIFICA DESTA MISSAO
+=====================================================
+As oito alteracoes examinadas tem justificativa tecnica coerente e atingem o
+objetivo declarado: ProductVariant e persistido e confirmado antes de
+Inventory, eliminando a dependencia que o PostgreSQL rejeitava. O volume do
+diff corresponde ao Relatorio_0.58.txt e nao ha alteracoes adicionais sem
+justificativa nas funcoes de preparacao.
+
+Nenhum problema real foi demonstrado. Foram registrados riscos que nao
+invalidam a solucao, sobretudo a ausencia de limpeza quando o segundo commit
+falha dentro das duas fixtures que fazem o seed no proprio setup
+(test_checkout.py e test_public_cart.py), e a inseguranca do engine global com
+drop_all sob paralelismo.
+
+A M-044 continua aberta. A decisao de avancar para a Missao 29 pertence ao
+Product Owner; esta missao nao executa testes para validar hipoteses e nao
+avanca automaticamente.
+
+=====================================================
+11. CONFIRMACAO DE AUSENCIA DE ALTERACOES
+=====================================================
+   [x] Nenhum codigo de producao foi alterado.
+   [x] Nenhum teste ou fixture foi alterado ou executado.
+   [x] Nenhuma migration ou configuracao foi alterada.
+   [x] Nenhum banco foi acessado; nenhum PostgreSQL, SQLite ou outro motor
+       foi conectado.
+   [x] Nenhum SQL, Alembic ou pytest foi executado.
+   [x] Nenhum commit, push, git add, checkout, reset, clean ou stash foi
+       executado.
+   [x] Nenhum relatorio anterior foi modificado.
+   [x] Unico arquivo criado: App/Relatorio_0.64.txt.
+   Estado Git final: o mesmo do inicio, acrescido de ?? Relatorio_0.64.txt.
+
+=====================================================
+12. CRITERIOS DE ACEITACAO
+=====================================================
+   [x] Objetivo e escopo registrados.
+   [x] Estado inicial do Git registrado.
+   [x] As oito fixtures examinadas individualmente.
+   [x] Ordem de persistencia verificada.
+   [x] Causa da violacao de FK confrontada com o codigo.
+   [x] Cleanup analisado individualmente.
+   [x] Riscos de falha durante setup examinados.
+   [x] Fixture de concorrencia avaliada sem execucao.
+   [x] Diff comparado com o Relatorio_0.58.txt.
+   [x] Conclusoes com evidencias verificaveis.
+   [x] Limitacoes registradas.
+   [x] Confirmado que nenhum codigo, teste ou banco foi alterado.
+   [x] Relatorio_0.64.txt criado.
+   [ ] Avanco automatico para a Missao 29: NAO; depende do Product Owner.
+
+FIM DO RELATORIO

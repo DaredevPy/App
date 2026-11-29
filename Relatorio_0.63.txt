@@ -1,0 +1,364 @@
+RELATORIO 0.63
+=====================================================
+Missao: Missao 27 - Auditoria dos defaults booleanos
+Fase: 8 - Homologacao
+Inicio: 2026-11-29
+Conclusao: 2026-11-29
+Executado por: opencode/big-pickle
+Revisado por: pendente (revisao humana ainda nao realizada)
+Status final: CONCLUIDA COM RESSALVAS
+Classificacao: AUDITORIA DOS TRES MODELOS CONCLUIDA; NENHUM PROBLEMA
+               DEMONSTRADO NO ESCOPO; SEM APROVACAO OU REPROVACAO DA M-044
+
+=====================================================
+1. OBJETIVO E ESCOPO
+=====================================================
+Auditar tecnicamente os tres modelos alterados na Missao 20, verificando a
+expressao server_default, a preservacao de default=True, a compatibilidade com
+PostgreSQL, a compatibilidade com as migrations existentes e a ausencia de
+efeitos colaterais ou inconsistencias.
+
+A missao e exclusivamente de auditoria. Nao foi corrigido nada.
+
+Arquivos dentro do escopo:
+   - backend/app/models/category.py
+   - backend/app/models/product_variant.py
+   - backend/app/models/user.py
+
+Arquivos consultados, permitidos pela missao:
+   - backend/app/db/migrations/versions/0002_security_tables.py
+   - backend/app/db/migrations/versions/0005_categories.py
+   - backend/app/db/migrations/versions/0007_product_variants.py
+   - backend/tests/unit/test_boolean_defaults.py
+   - Relatorio_0.55.txt, Relatorio_0.56.txt, Relatorio_0.57.txt e
+     Relatorio_0.62.txt
+   - backend/app/db/base.py e backend/requirements.txt (contexto SQLAlchemy)
+   - historico Git somente para leitura (diff HEAD^..HEAD dos tres modelos)
+
+Nao foram executados pytest, conexao com PostgreSQL, Alembic, SQL, commit,
+push, git add, checkout, reset, clean ou stash.
+
+=====================================================
+2. ESTADO INICIAL DO GIT
+=====================================================
+Repositorio: C:/Loja_estatica/App.
+Branch: m-044-postgres, com upstream origin/m-044-postgres, sem divergencia
+   de commits (0/0 na comparacao com o upstream, registrada na Missao 26).
+HEAD: d495416 (VS_07).
+Estado inicial (`git status --short --branch`):
+   ## m-044-postgres...origin/m-044-postgres
+   ?? Relatorio_0.62.txt
+Nao havia arquivos de codigo, teste ou migration modificados. O unico item
+nao rastreado era o relatorio da missao anterior.
+
+=====================================================
+3. ANALISE INDIVIDUAL DOS TRES MODELOS
+=====================================================
+Metodo: leitura integral dos tres arquivos, diff HEAD^..HEAD restrito a eles,
+e introspecao em memoria dos objetos SQLAlchemy (sem conexao e sem execucao
+de SQL).
+
+3.1 backend/app/models/category.py
+   [x] Import de true: linha 4, na mesma linha dos demais imports do
+       sqlalchemy; `func` continua importado.
+   [x] Declaracao de is_active: linhas 24-26,
+       `is_active: Mapped[bool] = mapped_column(Boolean, default=True,
+       server_default=true())`.
+   [x] server_default=true(): linha 25.
+   [x] default=True preservado: linha 25.
+   [x] Outros campos: inalterados. O diff possui exatamente dois hunk: a linha
+       de import e a linha de is_active. created_at e updated_at continuam com
+       server_default=func.now() e onupdate=func.now() (linhas 28 e 31).
+   [x] Imports desnecessarios: nenhum. `func` e usado nas linhas 28 e 31;
+       `true` e usado na linha 25; Boolean, DateTime, Index, String,
+       UniqueConstraint e Uuid permanecem referenciados.
+   Introspecao: coluna categories.is_active = BOOLEAN, nullable=False,
+       default.arg=True, server_default do tipo True_, SQL compilado `true`,
+       DDL `is_active BOOLEAN DEFAULT true NOT NULL,`, sem `true()`.
+
+3.2 backend/app/models/product_variant.py
+   [x] Import de true: linha 14, dentro do bloco de imports; `func` na linha
+       13 permanece.
+   [x] Declaracao de is_active: linhas 42-44, mesma forma dos demais modelos.
+   [x] server_default=true(): linha 43.
+   [x] default=True preservado: linha 43.
+   [x] Outros campos: inalterados. O diff contem apenas a adicao de `true` no
+       import e a troca na linha de is_active. created_at/updated_at seguem com
+       func.now() (linhas 46 e 49). Nenhuma coluna de dimensao, preco, sku ou
+       chave estrangeira foi tocada.
+   [x] Imports desnecessarios: nenhum. `func` usado nas linhas 46 e 49;
+       `true` usado na linha 43; todos os demais imports do bloco continuam
+       referenciados.
+   Introspecao: coluna product_variants.is_active = BOOLEAN, nullable=False,
+       default.arg=True, server_default do tipo True_, SQL compilado `true`,
+       DDL `is_active BOOLEAN DEFAULT true NOT NULL,`, sem `true()`.
+
+3.3 backend/app/models/user.py
+   [x] Import de true: linha 14, dentro do bloco de imports; `func` na linha
+       12 permanece.
+   [x] Declaracao de is_active: linhas 55-57, classe User, mesma forma.
+   [x] server_default=true(): linha 56.
+   [x] default=True preservado: linha 56.
+   [x] Outros campos: inalterados. O diff contem apenas a adicao de `true` no
+       import e a troca na linha de is_active. As classes Role e UserSession,
+       os relacionamentos (linhas 39, 71, 72 e 100) e os demais campos nao
+       foram modificados. `func` continua usado em Role.created_at/updated_at
+       (33, 36), User.created_at/updated_at (65, 68),
+       UserSession.last_seen_at (91) e UserSession.created_at (97).
+   [x] Imports desnecessarios: nenhum.
+   Introspecao: coluna users.is_active = BOOLEAN, nullable=False,
+       default.arg=True, server_default do tipo True_, SQL compilado `true`,
+       DDL `is_active BOOLEAN DEFAULT true NOT NULL,`, sem `true()`.
+
+3.4 Sintese do diff (somente leitura)
+   category.py        +2/-2   (linha de import + linha de is_active)
+   product_variant.py +2/-1   (import true + linha de is_active)
+   user.py            +2/-1   (import true + linha de is_active)
+   Em nenhum dos tres arquivosha alteracao de tipo, nulabilidade, indice,
+   constraint, relacionamento, timestamp ou logica de servico.
+
+3.5 Confirmacao da causa original
+   Introspecao em memoria, sem banco:
+      sqlalchemy.func.true()  -> `true()`
+      sqlalchemy.true()       -> `true`
+   Isso corresponde ao registrado em Relatorio_0.55.txt:72-85 (DDL rejeitado
+   com `DEFAULT true()`) e em Relatorio_0.56.txt:59-67 (justificativa da troca).
+
+=====================================================
+4. DIFERENCA ENTRE DEFAULT PYTHON E SERVER_DEFAULT
+=====================================================
+4.1 O que faz `default=True`
+   E um default do lado cliente, aplicado pelo SQLAlchemy no momento do INSERT
+   quando a coluna nao recebe valor explicito. Nao e gravado no DDL. Evidencia
+   direta desta auditoria: introspecao retornou `default.arg=True` nas tres
+   colunas, e uma tabela temporaria em memoria com apenas `default=True`
+   compilou para `is_active BOOLEAN NOT NULL`, sem clausula DEFAULT.
+
+4.2 O que faz `server_default=true()`
+   E um default do lado banco, emitido no DDL como `DEFAULT true`. O PostgreSQL
+   aplica esse valor quando um INSERT omite a coluna. Evidencia: a tabela de
+   demonstracao com apenas `server_default=true()` compilou para
+   `is_active BOOLEAN DEFAULT true NOT NULL`; o objeto interno e da classe
+   True_, nao uma chamada de funcao.
+
+4.3 Coexistencia
+   Os dois defaults podem coexistir sem conflito. O `default=True` cobre
+   INSERTs feitos pelo SQLAlchemy; o `server_default=true()` cobre INSERTs que
+   omitem a coluna por outros caminhos. Ambos produzem o mesmo valor logico
+   (verdadeiro), entao nao ha divergencia semantica. O DDL observado contem
+   uma unica clausula DEFAULT, originada do server_default.
+
+4.4 Situacoes em que um nao se aplica
+   - `default=True` nao e aplicado quando o chamador fornece valor explicito,
+     nem por gravadores que nao passam pelo SQLAlchemy (SQL direto, outro
+     cliente, ferramenta externa). Por nao estar no DDL, o banco nao o conhece.
+   - `server_default=true()` nao e aplicado quando o INSERT fornece valor
+     explicito. Um NULL explicito nao ativa o default e viola o NOT NULL.
+   - Nenhum dos dois e retroativo: linhas ja existentes nao sao alteradas.
+   - O `server_default` so passa a existir no banco se o schema tiver sido
+     criado com a migracao ou com create_all usando o modelo corrigido.
+
+=====================================================
+5. COMPARACAO COM AS MIGRATIONS
+=====================================================
+Migrations localizadas e lidas na integra nas partes relevantes:
+
+   Tabela            | Migration                  | Declaracao encontrada
+   users             | 0002_security_tables.py:40 | sa.Column("is_active",
+                     |                            | sa.Boolean(),
+                     |                            | server_default=sa.true(),
+                     |                            | nullable=False)
+   categories        | 0005_categories.py:17      | mesma declaracao
+   product_variants  | 0007_product_variants.py:23| mesma declaracao
+
+Comparacao item a item:
+
+   Item                  | Modelo (atual)              | Migration
+   ----------------------|-----------------------------|---------------------
+   Expressao default     | true() (sqlalchemy.true)    | sa.true()
+   Classe SQLAlchemy     | True_                       | True_
+   SQL PostgreSQL        | true                        | true
+   Tipo                  | Boolean -> BOOLEAN          | sa.Boolean() ->
+                         |                             | BOOLEAN
+   Obrigatoriedade       | Mapped[bool] (nao Optional) | nullable=False
+                         | -> nullable=False           |
+   DDL compilado         | is_active BOOLEAN DEFAULT   | mesmo resultado para
+                         | true NOT NULL               | a coluna
+   Indice relacionado    | ix_categories_is_active     | criado em
+                         | (category.py:15)            | 0005:34
+
+   A busca em todas as migrations em versions/*.py nao encontrou outra
+   operacao que crie ou altere `is_active` nessas tres tabelas. As unicas
+   ocorrencias de `sa.true()` nas migrations sao exatamente nessas tres linhas.
+   Nenhuma migration foi modificada nesta missao.
+
+   Conclusao da comparacao: ha paridade de tipo, nulabilidade e expressao de
+   default entre os modelos e as migrations para as tres colunas, no nivel de
+   codigo e de DDL compilado em memoria. Nao foi possivel, por limite da
+   missao, confirmar o estado fisico em um PostgreSQL real nesta auditoria.
+
+   Observacao fora do escopo, registrada apenas para transparencia: a varredura
+   da pasta de migrations tambem revelou `coupons.is_active` com
+   `server_default="1"` em 0009_coupons.py:26. O modelo Coupon e essa migration
+   nao estao entre os arquivos permitidos nesta missao, portanto nao foram
+   avaliados e nao entram na conclusao.
+
+=====================================================
+6. ANALISE DO TESTE UNITARIO
+=====================================================
+Arquivo: backend/tests/unit/test_boolean_defaults.py (19 linhas, lido na
+integra).
+
+   [x] Compila DDL com dialeto PostgreSQL: linha 16,
+       `str(CreateTable(table).compile(dialect=postgresql.dialect()))`.
+   [x] Cobre os tres modelos: linhas 12-13, com os tres __table__ e ids
+       ["categories", "product_variants", "users"].
+   [x] Detecta retorno de true(): linha 19, `assert "true()" not in ddl`.
+   [x] Verifica o DDL esperado: linha 18,
+       `assert "is_active BOOLEAN DEFAULT true NOT NULL" in ddl`.
+
+Limitacoes e lacunas identificadas:
+   - O teste apenas compila DDL em memoria. Nao abre conexao, nao executa
+     create_all, nao executa INSERT e nao prova que o PostgreSQL aceita o DDL
+     nem que aplica o default em tempo de insercao.
+   - Nao verifica o default Python (`default=True`). Uma regressao que
+     removesse apenas `default=True` passaria neste teste.
+   - Nao compara o DDL do modelo com o DDL produzido pelas migrations. A
+     paridade com as migrations foi verificada nesta auditoria por leitura,
+     nao por teste automatizado.
+   - A assercao e por substring exata. Mudancas de formatacao, espacamento ou
+     versao do SQLAlchemy podem quebrar o teste mesmo sem mudanca semantica.
+     A versao instalada e SQLAlchemy 2.0.44 (requirements.txt:5).
+   - Usa `postgresql.dialect()` generico, sem fixar versao do servidor.
+   - Nao cobre outras colunas booleanas do projeto.
+
+   A evidencia de comportamento real em PostgreSQL nao vem deste teste, mas
+   dos relatorios 0.55, 0.56 e 0.57: 0.55 registrou 134 erros de setup por
+   `DEFAULT true()`; 0.56 registrou a correcao e a compilacao esperada; 0.57:
+   63-72 registrou a queda de 134 para 12 erros e a ausencia de novos erros de
+   true() em execucao real. Esses relatorios foram consultados, nao reproduzidos.
+
+=====================================================
+7. ACHADOS CLASSIFICADOS
+=====================================================
+Classificacoes usadas: CONFIRMADO (evidencia direta no codigo/migration),
+NAO CONFIRMADO (evidencia insuficiente), PROBLEMA (inconsistencia demonstravel),
+OBSERVACAO (melhoria ou risco que nao invalida a correcao).
+
+ID     | Classificacao | Achado
+-------|---------------|---------------------------------------------------------
+F-01   | CONFIRMADO    | `true` importado e efetivamente usado nos tres modelos;
+       |               | nenhum import desnecessario introduzido. category.py:4,25;
+       |               | product_variant.py:14,43; user.py:13,56. `func` segue
+       |               | usado em todos (28/31; 46/49; 33/36/65/68/91/97).
+F-02   | CONFIRMADO    | `server_default=true()` e `default=True` presentes em
+       |               | is_active nos tres modelos; introspecao: default.arg
+       |               | = True, server_default = True_, SQL = true.
+F-03   | CONFIRMADO    | DDL compilado: `is_active BOOLEAN DEFAULT true NOT NULL`
+       |               | e nenhuma ocorrencia de `true()` nos tres modelos.
+F-04   | CONFIRMADO    | `func.true()` gera `true()` e `sqlalchemy.true()` gera
+       |               | `true`; coincide com a causa registrada em 0.55 e
+       |               | com a justificativa de 0.56.
+F-05   | CONFIRMADO    | Migrations 0002:40, 0005:17 e 0007:23 usam
+       |               | sa.Boolean(), server_default=sa.true(), nullable=False;
+       |               | nenhuma migration posterior altera essas colunas.
+F-06   | CONFIRMADO    | Paridade modelo/migration de tipo, nulabilidade e
+       |               | expressao de default no nivel de DDL compilado.
+F-07   | CONFIRMADO    | Nenhum campo, indice, constraint, relacionamento ou
+       |               | timestamp foi alterado alem da linha de is_active e
+       |               | do import; diff +2/-2, +2/-1, +2/-1.
+F-08   | CONFIRMADO    | Os defaults Python e de servidor coexistem e sao
+       |               | semanticamente alinhados; apenas o server_default
+       |               | aparece no DDL.
+F-09   | OBSERVACAO    | `default=True` nao cobre INSERTs fora do SQLAlchemy e
+       |               | nao e retroativo; `server_default` nao cobre valores
+       |               | explicitos, inclusive NULL (que viola NOT NULL).
+F-10   | OBSERVACAO    | O teste unitario e guarda de compilacao de DDL, nao
+       |               | teste de banco; nao verifica default Python nem
+       |               | paridade com migrations; assercao por substring.
+F-11   | OBSERVACAO    | Padrao diverso em 0009_coupons.py:26
+       |               | (server_default="1"); fora do escopo, nao avaliado.
+F-12   | NAO CONFIRMADO| Comportamento fisico em PostgreSQL real nesta missao:
+       |               | nao houve conexao, create_all, INSERT, pytest ou
+       |               | Alembic. Evidencias anteriores existem nos relatorios,
+       |               | mas nao foram reproduzidas aqui.
+F-13   | NAO CONFIRMADO| Comportamento de gravadores que nao usam SQLAlchemy
+       |               | (SQL direto, outros servicos): nao inspecionados por
+       |               | estarem fora da lista de arquivos permitidos.
+F-14   | PROBLEMA      | Nenhum achado desta categoria dentro do escopo
+       |               | auditado. Isso nao e garantia de ausencia de defeito;
+       |               | veja F-12 e F-13.
+
+=====================================================
+8. LIMITACOES DA AUDITORIA
+=====================================================
+   - Nao foi executado pytest, por proibicao expressa. O resultado "3 passed"
+     do Relatorio_0.56.txt:85-86 foi lido, nao reproduzido.
+   - Nao foi estabelecida conexao com PostgreSQL, nao foi executado SQL e nao
+     foi executado Alembic. Toda a evidencia nova desta missao e de leitura de
+     arquivos, diff Git e compilacao de DDL em memoria.
+   - A introspecao foi feita com SQLAlchemy 2.0.44 (requirements.txt:5).
+     Comportamento em outras versoes nao foi avaliado.
+   - Nao foram examinados arquivos de servico, schemas, repositorios ou outras
+     tabelas, por nao estarem na lista de arquivos permitidos. Por isso nao e
+     possivel afirmar que nenhum codigo externo depende de um default diferente.
+   - Nao foi possivel confirmar nesta missao o estado do schema em banco real;
+     a paridade modelo/migration e documental e de DDL compilado.
+   - Nao foi emitida aprovacao ou reprovacao definitiva da M-044, conforme
+     determinado pela missao e pela revisao humana pendente.
+
+=====================================================
+9. CONCLUSAO ESPECIFICA DESTA MISSAO
+=====================================================
+A auditoria dos tres modelos foi concluida. Dentro do escopo permitido:
+   - a expressao `server_default=true()` esta corretamente aplicada nos tres
+     campos `is_active`, substituindo `func.true()`;
+   - `default=True` foi preservado e continua sendo um default Python separado
+     do default do banco;
+   - o DDL PostgreSQL compilado e `is_active BOOLEAN DEFAULT true NOT NULL`,
+     sem `true()`, para categories, product_variants e users;
+   - as migrations correspondentes usam a mesma expressao booleana, o mesmo
+     tipo e a mesma obrigatoriedade;
+   - nao ha imports desnecessarios, alteracoes de outros campos ou efeitos
+     colaterais demonstraveis nos tres arquivos;
+   - o teste unitario verifica o que se propoe, mas tem lacunas conhecidas e
+     nao substitui evidencia de banco real.
+
+Nenhum PROBLEMA foi demonstrado no escopo auditado. As conclusoes que dependem
+de execucao real permanecem NAO CONFIRMADO nesta missao e devem ser tratadas
+pela revisao humana e pelas missoes seguintes. A M-044 continua aberta; nao
+houve aprovacao ou reprovacao definitiva.
+
+=====================================================
+10. CONFIRMACAO DE AUSENCIA DE ALTERACOES
+=====================================================
+   [x] Nenhum codigo de producao foi alterado.
+   [x] Nenhum teste foi alterado ou executado.
+   [x] Nenhuma migration foi alterada.
+   [x] Nenhuma configuracao foi alterada.
+   [x] Nenhum banco foi acessado; nenhum PostgreSQL, SQLite ou outro motor
+       foi conectado.
+   [x] Nenhum SQL foi executado; a compilacao de DDL foi apenas em memoria.
+   [x] Nenhum pytest, Alembic, commit, push, git add, checkout, reset, clean
+       ou stash foi executado.
+   [x] Nenhum relatorio anterior foi modificado.
+   [x] Unico arquivo criado: App/Relatorio_0.63.txt.
+   Estado Git final: o mesmo do inicio, acrescido de ?? Relatorio_0.63.txt.
+
+=====================================================
+11. CRITERIOS DE ACEITACAO
+=====================================================
+   [x] Objetivo e escopo registrados.
+   [x] Estado inicial do Git registrado.
+   [x] Os tres modelos examinados integralmente.
+   [x] Defaults Python e de servidor avaliados e distinguidos.
+   [x] Migrations correspondentes localizadas e comparadas.
+   [x] Teste unitario examinado, com limitacoes registradas.
+   [x] Conclusoes classificadas com evidencias verificaveis.
+   [x] Limitacoes da auditoria registradas.
+   [x] Confirmado que nenhum codigo, teste, banco ou migration foi alterado.
+   [x] Relatorio_0.63.txt criado.
+   [ ] Aprovacao ou reprovacao definitiva da M-044: fora desta missao.
+   [ ] Avanco automatico para a Missao 28: NAO; depende do Product Owner.
+
+FIM DO RELATORIO

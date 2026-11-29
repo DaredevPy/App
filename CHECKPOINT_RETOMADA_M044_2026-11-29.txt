@@ -1,0 +1,331 @@
+CHECKPOINT DE ENCERRAMENTO E RETOMADA - M-044
+=====================================================
+Data: 2026-11-29
+Projeto: Loja Estatica
+Finalidade: permitir que outro modelo ou nova sessao do OpenCode retome o
+   trabalho sem depender da memoria da conversa de 29/11/2026.
+Tipo: documento de contexto. NAO e Relatorio_0.69.txt e NAO consome a
+   sequencia de relatorios.
+Emitido por: opencode/big-pickle
+Revisao humana: pendente.
+Status da M-044: ABERTA. Nao ha aprovacao, reprovacao ou encerramento.
+
+=====================================================
+1. IDENTIFICACAO DO PROJETO
+=====================================================
+Nome: Loja Estatica.
+Raiz da sessao/workspace: C:\Loja_estatica
+Raiz do repositorio Git: C:\Loja_estatica\App
+Backend: C:\Loja_estatica\App\backend
+Documentos: C:\Loja_estatica\App\docs
+Relatorios: C:\Loja_estatica\App\Relatorio_NN.txt
+
+Stack tecnologica:
+   - Frontend: Flutter Web (Dart).
+   - Backend: Python + FastAPI.
+   - Banco: PostgreSQL real.
+   - ORM/migrations: SQLAlchemy 2.x + Alembic (D-02 decidido).
+   - Testes backend: pytest.
+   - Testes frontend: flutter test.
+   - Comunicacao: REST / JSON.
+   - Pagamentos: Mercado Pago (integracoes externas com dubles nos testes).
+   - Versionamento: Git.
+   - Chaves primarias UUID e dinheiro em centavos com Integer (D-12).
+
+Objetivo atual: homologacao da M-044 com PostgreSQL real. O trabalho de
+29/11/2026 produziu evidencias tecnicas, mas a decisao formal pertence ao
+Product Owner. Nao encerrar a M-044 nesta retomada.
+
+=====================================================
+2. ESTADO GIT OBSERVADO
+=====================================================
+Comandos de leitura executados para este checkpoint:
+   git -C App status --short --branch
+   git -C App rev-parse HEAD
+   git -C App log -1 --format='%h %H %ad %s' --date=iso-strict
+   git -C App diff --name-only
+   git -C App diff --cached --name-only
+   git -C App diff --check
+
+Resultado:
+   Branch atual: m-044-postgres
+   Upstream: origin/m-044-postgres
+   HEAD completo: d495416574b986f112dd4aa3b40d1722cb3928a0
+   HEAD abreviado: d495416
+   Identificacao do HEAD: VS_07
+   Assunto do commit: VS_07
+   Data do commit: 2026-11-29T16:19:01-03:00
+
+Alteracoes de codigo nao commitadas (unstaged):
+   M backend/tests/api/test_checkout.py
+   M backend/tests/api/test_public_cart.py
+
+Indice (staging): vazio. `git diff --cached --name-only` nao retornou arquivos.
+`git diff --check`: sem problemas.
+
+Relatorios nao rastreados antes deste checkpoint:
+   ?? Relatorio_0.62.txt
+   ?? Relatorio_0.63.txt
+   ?? Relatorio_0.64.txt
+   ?? Relatorio_0.65.txt
+   ?? Relatorio_0.66.txt
+   ?? Relatorio_0.67.txt
+   ?? Relatorio_0.68.txt
+
+Apos a criacao deste documento, tambem constara como nao rastreado:
+   ?? CHECKPOINT_RETOMADA_M044_2026-11-29.txt
+
+Confirmacao: nesta atividade nao houve git add, commit, push, reset, checkout,
+clean, stash ou qualquer outra operacao Git que modifique o estado. O HEAD
+continua sendo d495416 (VS_07).
+
+=====================================================
+3. HISTORICO RECENTE - MISSOES 20 A 31
+=====================================================
+Resumo cronologico. Detalhes completos estao nos respectivos Relatorios
+0.56 a 0.68.
+
+Missao 20 - Relatorio_0.56.txt - CORRECAO DOS DEFAULTS BOOLEANOS
+   backend/app/models/category.py, product_variant.py e user.py: troca de
+   server_default=func.true() por server_default=true(), mantendo default=True
+   no lado Python. Criado backend/tests/unit/test_boolean_defaults.py.
+   Migrations nao alteradas. Status: CONCLUIDA COM RESSALVAS.
+
+Missao 21 - Relatorio_0.57.txt - REEXECUCAO DA FRENTE 1
+   Resultado real: 149 coletados, 120 aprovados, 17 reprovados, 12 erros,
+   codigo de saida 1. A correcao da Missao 20 nao eliminou a FK violada.
+   Status: NAO CONCLUIDA. Nenhuma correcao automatica nessa missao.
+
+Missao 22 - Relatorio_0.58.txt - CORRECAO DA ORDEM PAI -> INVENTORY
+   causa: inventory.variant_id referencia product_variants.id, mas o ORM
+   fazia flush de Inventory antes de ProductVariant por nao haver relationship.
+   Correcao restrita as fixtures: dois commits, primeiro persistindo
+   categorias/produtos/variantes e o segundo persistindo Inventory.
+   Oito arquivos de teste foram ajustados. Modelos de producao, migrations,
+   configuracoes e documentacao oficial nao foram alterados. Status:
+   CONCLUIDA COM RESSALVAS; sem validacao em PostgreSQL real nessa missao.
+
+Missao 23 - Relatorio_0.59.txt - SUITE COMPLETA EM POSTGRESQL REAL
+   149 coletados, 149 aprovados, 0 reprovados, 0 erros, 0 ignorados,
+   1 warning (StarletteDeprecationWarning preexistente), codigo de saida 0,
+   171,48 s. Frente 1 reexecutada com sucesso tecnico; Frente 2 nao executada.
+   IMPORTANTE: este resultado e ANTERIOR as alteracoes da Missao 30 e NAO
+   prova o estado atual da suite completa. Status: CONCLUIDA COM RESSALVAS.
+
+Missao 24 - Relatorio_0.60.txt - UPGRADE/CURRENT/CHECK DAS MIGRATIONS
+   Em loja_test_migrations: `alembic upgrade head` ate 0010 (head),
+   `alembic current` em 0010 e `alembic check` sem novas operacoes.
+   Downgrade nao autorizado e nao executado. Status: CONCLUIDA PARCIALMENTE.
+
+Missao 25 - Relatorio_0.61.txt - DOWNGRADE CONTROLADO
+   Em loja_test_migrations: `alembic downgrade base` executado com sucesso.
+   A tabela alembic_version foi preservada e ficou vazia. Nenhum upgrade foi
+   executado depois disso. Status: CONCLUIDA COM RESSALVAS.
+
+Missao 26 - Relatorio_0.62.txt - INVENTARIO DAS ALTERACOES DA M-044
+   Levantamento somente leitura das alteracoes das Missoes 20 e 22,
+   identificacao da composicao do commit VS_07 e registro de divergencias
+   documentais preexistentes. Sem aprovacao ou reprovacao.
+
+Missao 27 - Relatorio_0.63.txt - AUDITORIA DOS DEFAULTS BOOLEANOS
+   Auditoria dos tres modelos alterados na Missao 20: default=True preservado,
+   server_default=true() compativel com PostgreSQL e com as migrations.
+   Nenhum problema demonstrado no escopo. Nada corrigido.
+
+Missao 28 - Relatorio_0.64.txt - AUDITORIA DAS FIXTURES
+   Auditoria estatica das oito fixtures alteradas na Missao 22: ordem de
+   persistencia pais -> Inventory adequada a FK identificada; riscos de
+   cleanup registrados para orientar a Missao 29. Nada alterado.
+
+Missao 29 - Relatorio_0.65.txt - RISCO DE FALHA NO SETUP
+   Avaliacao estatica sem implementacao. Recomendacao tecnica: proteger
+   checkout_data e cart_data contra excecoes antes do yield, sem comprometer
+   a ordem dos dois commits validada na Missao 23. Nada alterado.
+
+Missao 30 - Relatorio_0.66.txt - PROTECAO DO CICLO DE VIDA DAS FIXTURES
+   Escopo exclusivo:
+      backend/tests/api/test_checkout.py
+      backend/tests/api/test_public_cart.py
+   Implementado helper _release_fixture_resources, try/finally nas fixtures,
+   releitura de sys.exc_info() no finally, rollback e drop_all independentes.
+   Ordem da Missao 22, dois commits de setup, dados, quantidades, payloads e
+   retornos preservados. flush() nao foi usado como substituto dos commits.
+   Validacao por AST/compile/diff e simulacoes isoladas; sem pytest e sem
+   PostgreSQL real naquela missao. Status: CONCLUIDA COM RESSALVAS.
+
+Missao 30 (revisao) - Relatorio_0.67.txt - CORRECAO DOCUMENTAL
+   Revisao somente leitura. Registrou que a explicacao V-08 do
+   Relatorio_0.66.txt usou generator.throw() e, portanto, nao reproduziu o
+   teardown real do pytest. No ciclo real, sys.exc_info()[1] no finally e
+   normalmente None. Relatorio_0.66.txt NAO foi reescrito: a correcao foi
+   registrada no relatorio subsequente, conforme docs/00_PROCESSO_E_MISSOES.md.
+   Status: CONCLUIDA COM RESSALVAS.
+
+Missao 31 - Relatorio_0.68.txt - VALIDACAO REAL DAS FIXTURES
+   Etapa 1: pre-verificacao aprovada, sem pytest. Branch/HEAD, somente os dois
+   arquivos autorizados modificados, TEST_DATABASE_URL sanitizada, PostgreSQL
+   18.6 na porta 5433 em loja_test_suite, banco exclusivo/descartavel sem
+   conexoes concorrentes, APP_ENV=test e SECRET_KEY presentes.
+   Etapa 2: 12 testes individuais extraidos do codigo atual (6 de
+   checkout_data e 6 de cart_data): 12 coletados, 12 aprovados, 0 reprovados,
+   0 erros, codigo de saida 0 em todas. Unico warning:
+   StarletteDeprecationWarning preexistente.
+   Etapa 3: plugin pytest em memoria, sem arquivos auxiliares de plugin e sem
+   generator.throw(), injetou falha no corpo do teste e no primeiro delete()
+   da limpeza nas duas fixtures. Resultado real: FAILED na fase de call e
+   ERROR na fase de teardown, registrados separadamente. rollback() e
+   drop_all() reais foram executados; banco ficou sem tabelas residuais.
+   Etapa 4: Relatorio_0.68.txt criado. Suite completa NAO executada.
+   Status: CONCLUIDA COM RESSALVAS.
+
+Destaques consolidation:
+   - Defaults booleanos corrigidos na Missao 20 e auditados na Missao 27.
+   - Ordem pai -> Inventory corrigida na Missao 22 e validada em banco real
+     na Missao 23.
+   - 149 testes aprovados na Missao 23, antes da Missao 30.
+   - Upgrade em 0010 e check sem divergencias na Missao 24; downgrade base na
+     Missao 25.
+   - Ciclo de vida das duas fixtures protegido na Missao 30.
+   - V-08 do Relatorio_0.66 corrigida no Relatorio_0.67.
+   - 12 testes individuais aprovados na Missao 31, apos a Missao 30.
+   - FAILED + ERROR demonstrados de forma real no pytest na Missao 31.
+
+=====================================================
+4. ESTADO TECNICO ATUAL
+=====================================================
+PostgreSQL:
+   - Versao observada: 18.6.
+   - Host: 127.0.0.1.
+   - Porta: 5433.
+   - Banco de testes: loja_test_suite. Usar exclusivamente este banco.
+   - Banco de migrations: loja_test_migrations. Estado registrado apos a
+     Missao 25: alembic_version preservada e vazia; nao executar Alembic agora.
+   - O banco loja_test_suite e exclusivo e descartavel. Apos a Missao 31
+     foram observadas 0 tabelas no schema public e 0 outras conexoes.
+   - Nao usar PostgreSQL 15 na porta 5432, BD_AULA_3, MUSEU, postgres nem
+     qualquer outro banco.
+
+Variaveis necessarias para testes:
+   - TEST_DATABASE_URL: obrigatoria; deve apontar para loja_test_suite.
+   - APP_ENV=test.
+   - SECRET_KEY: presente, nao vazia, com pelo menos 16 caracteres.
+   - backend/tests/conftest.py copia TEST_DATABASE_URL para DATABASE_URL e
+     define defaults de teste: SESSION_COOKIE_SECURE=false,
+     LOGIN_MAX_ATTEMPTS=3, LOGIN_BLOCK_MINUTES=15 e TEST_ARGON2_FAST=1.
+   - PYTEST_ADDOPTS ausente no ambiente observado; pytest.ini sem addopts.
+
+Regra de segredo: NUNCA exibir ou registrar senha, URL completa de banco,
+tokens ou valor de SECRET_KEY. Nas verificacoes foram registrados apenas
+scheme, host, porta, nome do banco e presenca/ausencia das variaveis.
+
+Protecao contra banco incorreto (R-01): ainda procedural. Consiste em
+pre-verificacao sanitizada, leitura de conftest.py e conferencia via
+get_settings().database_url. NAO existe guard automatico no codigo que iniba
+um teste de rodar contra banco incorreto.
+
+Arquivo residual preservado:
+   backend/test_backend.db
+   SHA-256: f5b623f791d0f6507aeaba46bad2ac229a186c36c2afe8dbe51369ceafdd55e5
+   Mesmo hash antes e depois da Missao 31. Nao apagar nem alterar.
+
+Artefatos de bytecode: durante a Etapa 3 da Missao 31, o pytest.main executado
+em processo sem PYTHONDONTWRITEBYTECODE atualizou dois arquivos de bytecode de
+rewrite ja existentes e ignorados pelo Git:
+   backend/tests/api/__pycache__/test_checkout.cpython-313-pytest-9.1.1.pyc
+      17:32:58 de 29/11/2026
+   backend/tests/api/__pycache__/test_public_cart.cpython-313-pytest-9.1.1.pyc
+      17:33:01 de 29/11/2026
+Nenhum codigo-fonte foi alterado por esse efeito colateral. O diretorio
+backend/.pytest_cache nao teve arquivos alterados nesta missao.
+
+=====================================================
+5. PENDENCIAS
+=====================================================
+- A suite completa PostgreSQL NAO foi executada apos as alteracoes da
+  Missao 30. O resultado de 149 passed pertence a Missao 23 e nao pode ser
+  presumido como valido para o estado atual.
+- Missao 32 foi sugerida, mas AINDA NAO FOI AUTORIZADA.
+- Revisao e decisao formal do Product Owner estao pendentes para as Missoes
+  30 e 31 e para os Relatorios 0.66, 0.67 e 0.68.
+- M-044 permanece aberta. Relatorio_0.44.txt esta reservado para o fechamento
+  real e NAO deve ser criado sem autorizacao.
+- STATUS_DO_PROJETO.md esta desatualizado em relacao aos relatorios e ao
+  estado real. Nao foi alterado nas Missoes 30 e 31 porque o escopo vetava.
+- Divergencia preexistente entre AGENTS.md e docs/DECISOES.md: AGENTS.md,
+  secao 7, ainda lista estrategia de autenticacao/sessoes e ORM/migrations
+  como pendentes, enquanto docs/DECISOES.md registra D-01 e D-02 como
+  decididas. Conforme a hierarquia, DECISOES.md prevalece; AGENTS.md nao foi
+  alterado.
+- Tambem ha divergencia entre a regra geral do AGENTS.md, secao 6, de
+  atualizar STATUS_DO_PROJETO.md ao fim da missao e os escopos expressos das
+  Missoes 30 e 31, que proibiam essa alteracao.
+- Explicacao documental da autoria/intencao do commit VS_07 (d495416) ainda
+  pendente. A composicao tecnica foi inventariada no Relatorio_0.62.txt.
+- Protecao R-01 contra banco incorreto segue procedural, sem guard automatico.
+- Frente 2 da M-044 nao foi executada.
+
+=====================================================
+6. PROXIMA ACAO EXATA
+=====================================================
+Proxima atividade sugerida, NAO executar agora: preparar a Missao 32 para
+executar a suite completa PostgreSQL apos as alteracoes da Missao 30.
+
+Comando previsto:
+   python -m pytest -q
+
+Diretorio previsto:
+   C:\Loja_estatica\App\backend
+
+Restricoes previstas:
+   - usar exclusivamente loja_test_suite via TEST_DATABASE_URL;
+   - nao usar SQLite, loja_test_migrations ou qualquer outro banco;
+   - nao executar Alembic;
+   - nao alterar codigo, fixtures, conftest.py, modelos, migrations ou
+     documentos de projeto;
+   - nao fazer commit, push ou operacoes Git de alteracao;
+   - definir escopo ENTRA/NAO ENTRA na propria missao.
+
+A execucao exige autorizacao expressa do Product Owner. Este checkpoint NAO
+autoriza a execucao e nao encerra a M-044.
+
+=====================================================
+7. REGRAS PARA RETOMADA
+=====================================================
+- Nao presumir autorizacao para executar testes. Cada execucao depende de
+  missao autorizada pelo Product Owner.
+- Nao executar Alembic upgrade, downgrade, current ou check sem autorizacao
+  especifica.
+- Nao alterar codigo, testes, configuracoes, migrations, modelos ou
+  relacionamentos sem missao autorizada.
+- Nao fazer commit, push, git add, reset, checkout, clean ou stash.
+- Nao modificar, reescrever ou apagar relatorios anteriores. Correcoes de
+  relatorio entregue devem ir no relatorio subsequente.
+- Revisar o ultimo relatorio antes de propor uma nova missao.
+- Preservar a autoridade final do Product Owner sobre requisitos, escopo,
+  aprovacao e fechamento da M-044.
+- Trabalhar em missoes pequenas, com escopo ENTRA/NAO ENTRA e criterios de
+  aceitacao explicitos.
+- Nao expor senhas, URLs completas de banco ou SECRET_KEY.
+- Nao criar Relatorio_0.44.txt sem autorizacao de fechamento da M-044.
+- Git e codigo vencem documentacao desatualizada; sinalizar divergencias em
+  vez de resolve-las silenciosamente.
+
+=====================================================
+8. INSTRUCAO PARA O PROXIMO MODELO
+=====================================================
+Ao retomar, ler nesta ordem:
+   1. App/AGENTS.md
+   2. App/docs/00_PROCESSO_E_MISSOES.md
+   3. App/docs/DECISOES.md
+   4. App/Relatorio_0.66.txt
+   5. App/Relatorio_0.67.txt
+   6. App/Relatorio_0.68.txt
+   7. App/CHECKPOINT_RETOMADA_M044_2026-11-29.txt
+
+Depois disso:
+   - apresentar ao Product Owner o estado encontrado;
+   - confirmar que a M-044 continua aberta;
+   - nao executar testes, Alembic, SQL, alteracoes de codigo ou Git;
+   - aguardar orientacao e autorizacao explicita para a proxima missao.
+
+FIM DO CHECKPOINT

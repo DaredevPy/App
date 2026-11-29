@@ -1,0 +1,683 @@
+RELATORIO 0.65
+=====================================================
+Missao: Missao 29 - Avaliacao do risco de falha no setup das fixtures
+Fase: 8 - Homologacao
+Inicio: 2026-11-29
+Conclusao: 2026-11-29
+Executado por: opencode/big-pickle
+Revisado por: pendente (revisao humana ainda nao realizada)
+Tipo de trabalho: AUDITORIA ESTATICA, SEM IMPLEMENTACAO
+Status final: CONCLUIDA
+Classificacao: RECOMENDACAO TECNICA APRESENTADA; NENHUMA ALTERACAO
+               REALIZADA; SEM APROVACAO OU REPROVACAO DA M-044
+
+=====================================================
+1. IDENTIFICACAO DA MISSAO
+=====================================================
+Missao 29, Fase 8 (Homologacao), projeto Loja Estatica, repositorio
+C:/Loja_estatica/App, branch m-044-postgres.
+Relatorio anterior: Relatorio_0.64.txt.
+Objetivo central declarado pelo Product Owner: entender como proteger a
+preparacao das fixtures checkout_data e cart_data contra falhas antes do yield,
+sem comprometer a correcao da ordem de persistencia validada na Missao 23.
+A missao e exclusivamente de auditoria estatica. A recomendacao final NAO
+representa autorizacao para implementar e NAO inicia a Missao 30.
+
+=====================================================
+2. OBJETIVO E ESCOPO
+=====================================================
+2.1 Objetivo
+Avaliar como garantir limpeza de recursos e registros quando a preparacao das
+duas fixtures falhar antes do yield, considerando ciclo de vida do pytest,
+sessoes e transacoes SQLAlchemy, rollback, encerramento de sessao, remocao de
+registros, remocao de tabelas e efeitos sobre testes posteriores. O resultado
+deve ser uma recomendacao fundamentada, sem codigo implementado.
+
+2.2 Arquivos principais lidos na integra
+   - backend/tests/api/test_checkout.py
+   - backend/tests/api/test_public_cart.py
+
+2.3 Arquivos auxiliares permitidos e lidos
+   - backend/tests/conftest.py
+   - backend/app/db/session.py
+   - backend/app/db/base.py
+   - backend/app/models/inventory.py
+   - backend/app/models/product_variant.py
+   - backend/app/models/product.py
+   - backend/app/models/category.py
+   - pytest.ini
+
+2.4 Referencias documentais consultadas
+   - Relatorio_0.57.txt (linhas 74-113, 165, 173-178, 211-215)
+   - Relatorio_0.58.txt (linhas 47-126, 183-197, 241-248)
+   - Relatorio_0.59.txt (linhas 95, 117-122)
+   - Relatorio_0.64.txt (linhas 115-140, 249-317, 350-381)
+
+2.5 Arquivos adicionais consultados, com justificativa
+   A missao permite consultar outros arquivos somente se indispensaveis a uma
+   dependencia direta do problema. Foram consultados:
+   - backend/app/core/config.py: necessario para saber se database_url do
+     engine global e a mesma variavel de ambiente configurada no conftest.
+     Evidencia: config.py:20 declara database_url e config.py:44-46 mostra
+     get_settings() com lru_cache.
+   - backend/app/main.py e backend/app/api/deps.py, mais busca por get_db nos
+     endpoints: necessario para confirmar quais sessoes os endpoints usam.
+     Evidencia: main.py:18 inclui o router; deps.py:11 importa get_db e
+     deps.py:37/136 o injeta; checkout.py:6/15 e cart.py:4/13 fazem o mesmo.
+   Nenhum outro arquivo foi aberto nesta missao.
+
+2.6 Proibicoes respeitadas
+   Nenhum codigo, teste, fixture, migration ou configuracao foi alterado.
+   Nenhum pytest, teste individual, Alembic, SQL, conexao com banco (inclusive
+   PostgreSQL), alteracao de banco ou variavel de ambiente foi executado.
+   Nenhum commit, push, git add, checkout, reset, clean ou stash foi executado.
+   Nenhum relatorio anterior foi modificado. A recomendacao nao foi
+   implementada e a Missao 30 nao foi iniciada.
+
+=====================================================
+3. ESTADO INICIAL DO GIT
+=====================================================
+Repositorio: C:/Loja_estatica/App.
+Branch: m-044-postgres, com upstream origin/m-044-postgres (sem divergencia de
+commits registrada na Missao 26).
+HEAD: d495416 (VS_07), autor externo ao fluxo de missoes, conforme
+Relatorio_0.62.txt.
+Saida de `git status --short --branch` no inicio:
+   ## m-044-postgres...origin/m-044-postgres
+   ?? Relatorio_0.62.txt
+   ?? Relatorio_0.63.txt
+   ?? Relatorio_0.64.txt
+Nao havia arquivos de codigo, teste ou migration modificados. Os tres itens
+nao rastreados sao relatorios de missoes anteriores.
+
+=====================================================
+4. ANALISE INDIVIDUAL DE checkout_data
+=====================================================
+Arquivo: backend/tests/api/test_checkout.py, fixture `checkout_data` (23-77).
+
+4.1 Sequencia exata (evidencia direta no arquivo)
+   Linha 23: decorador @pytest.fixture, escopo padrao (funcao).
+   Linha 25: `Base.metadata.create_all(engine)` usando o engine global importado
+             em 7 de app.db.session.
+   Linha 26: gera variant_id.
+   Linha 27: abre `with SessionLocal() as db:` (sessao A).
+   Linhas 28-51: constroi Category, Product, ProductVariant (sku CAMISETA-M,
+             price_cents=2500, size=M) e Coupon (code DEZ, percentual 1000,
+             used_count=0, is_active=True); `db.add_all([...])` em 37-51.
+   Linha 52: PRIMEIRO COMMIT (persiste categoria, produto, variante e cupom).
+   Linhas 53-60: `db.add(Inventory(...))` com quantity=4 e
+             low_stock_threshold=1, usando variant_id.
+   Linha 61: SEGUNDO COMMIT (persiste estoque). O bloco `with` termina aqui;
+             a sessao A e fechada ANTES do yield.
+   Linha 62: `yield str(variant_id)` (payload e uma string).
+   Linhas 63-76: limpeza em uma NOVA sessao (sessao B): delete de AuditEvent,
+             OrderItem, Order, InventoryMovement, Inventory, Coupon,
+             ProductVariant, Product, Category, UserSession, User e UserRole
+             (12 operacoes, 64-75), `db.commit()` em 76.
+   Linha 77: `Base.metadata.drop_all(engine)` no engine global.
+
+4.2 Relacoes de FK envolvidas (CONFIRMADO)
+   Product.category_id -> categories.id (product.py:17-19).
+   ProductVariant.product_id -> products.id (product_variant.py:31-33).
+   Inventory.variant_id -> product_variants.id RESTRICT (inventory.py:17-19).
+   User.role_id -> roles.id (user.py, conforme Relatorio_0.64.txt:69).
+   A ordem atual (pais no commit 52, Inventory no commit 61) e exatamente a
+   correcao da Missao 22 documentada em Relatorio_0.58.txt:94-95.
+
+4.3 Comportamento por ponto de falha
+   Ponto                         | Evidencia | Consequencia estimada
+   ------------------------------|-----------|----------------------
+   create_all falha (25)         | linha 25  | Sem sessao, sem yield,
+                                 |           | sem limpeza e sem drop_all.
+                                 |           | Tabelas podem ficar parciais
+                                 |           | (hipotese, nao reproduzida).
+   primeiro commit falha (52)    | linha 52  | `with` encerra com excecao;
+                                 |           | rollback do nao confirmado;
+                                 |           | sem yield; limpeza e drop_all
+                                 |           | nao executam. Tabelas criadas
+                                 |           | permanecem (CONFIRMADO por
+                                 |           | leitura da estrutura).
+   segundo commit falha (61)     | linhas    | Primeiro commit ja persistiu
+                                 | 52/61     | pais; sessao fecha; sem yield;
+                                 |           | limpeza e drop_all nao executam.
+                                 |           |Este e o risco central.
+   teste falha apos yield        | linhas    | Codigo apos yield executa na
+                                 | 62-77     | finalizacao normal do fixture
+                                 |           | do pytest (comportamento
+                                 |           | documentado; nao reproduzido).
+   delete falha na limpeza       | 63-75     | Comportamento documentado do
+                                 |           | Python: interrompe o bloco;
+                                 |           | deletes seguintes e drop_all
+                                 |           | nao executam (hipotese
+                                 |           | fundamentada, nao reproduzida).
+   commit da limpeza falha (76)  | linha 76  | Mesmo efeito; drop_all em 77
+                                 |           | e pulado.
+   drop_all falha (77)           | linha 77  | Tabelas permanecem no engine
+                                 |           | global (hipotese).
+
+4.4 Classificacao individual
+   CONFIRMADO: setup com dois commits antes do yield (52 e 61), sessao de
+   setup fechada em 61, limpeza e drop_all somente depois de 62.
+   CONFIRMADO: a fixture cria Coupon, logo a limpeza de Coupon em 69 e
+   necessaria para este modulo.
+   OBSERVACAO: nao ha protecao para a janela entre o primeiro commit e o
+   yield; evidencia Relatorio_0.64.txt:279-293.
+   OBSERVACAO: create_all/drop_all usam o engine global compartilhado (linha 7),
+   logo um residuo afeta outros testes que reutilizam o mesmo engine.
+
+=====================================================
+5. ANALISE INDIVIDUAL DE cart_data
+=====================================================
+Arquivo: backend/tests/api/test_public_cart.py, fixture `cart_data` (21-97).
+
+5.1 Sequencia exata (evidencia direta no arquivo)
+   Linha 21: @pytest.fixture.
+   Linha 23: `Base.metadata.create_all(engine)` no engine global (import em 7).
+   Linhas 24-26: gera tres ids (active, inactive, archived).
+   Linha 27: abre `with SessionLocal() as db:` (sessao A).
+   Linhas 28-60: cria Category, Product "Camiseta", Product "Arquivada" com
+             status="arquivado", e tres ProductVariant: ATIVA (1990), INATIVA
+             (1000, is_active=False) e ARQUIVADA (500).
+   Linha 62: PRIMEIRO COMMIT apos `db.add_all([...])` em 36-61.
+   Linhas 63-78: `db.add_all([...])` com dois Inventory: active quantity=3,
+             threshold=1; inactive quantity=9, threshold=0. A variante
+             arquivada permanece sem estoque, preservando o cenario do teste.
+   Linha 79: SEGUNDO COMMIT; o `with` termina aqui e a sessao A e fechada.
+   Linhas 80-84: `yield` de um dicionario com as chaves active, inactive e
+             archived (payload diferente do checkout, que devolve string).
+   Linhas 85-96: limpeza em nova sessao (sessao B): delete de AuditEvent,
+             InventoryMovement, Inventory, Coupon, ProductVariant, Product,
+             Category, UserSession, User e Role (10 operacoes), commit em 96.
+   Linha 97: `Base.metadata.drop_all(engine)`.
+
+5.2 Diferencas em relacao a checkout_data (CONFIRMADO)
+   - Dois `add_all` no setup (36-61 e 63-78), contra `add_all` + `db.add` no
+     checkout.
+   - Tres variantes e duas categorias de produto, contra uma variante e um
+     produto.
+   - Duas linhas de Inventory, contra uma.
+   - `is_active=False` explicito na variante inativa (linha 52) e produto
+     arquivado (linha 34) fazem parte do cenario.
+   - Nao cria Coupon, User, Role, Order ou OrderItem; mesmo assim a limpeza
+     inclui Coupon, UserSession, User e Role (89, 93-95), provavelmente de forma
+     defensiva (hipotese: pode tratar residuos de outros modulos).
+   - Payload do yield e dict, nao string.
+   - Conjunto de limpeza tem 10 deletes, nao 12.
+   Portanto as fixtures NAO sao identicas; qualquer correcao futura deve
+   preservar cada payload e cada dado especifico.
+
+5.3 Comportamento por ponto de falha
+   Os pontos de falha sao analogos aos de checkout_data: create_all (23),
+   primeiro commit (62), segundo commit (79), teste apos yield (80-84),
+   limpeza (85-96) e drop_all (97). A janela critica e a mesma: se o commit
+   79 falhar, o commit 62 ja persistiu categoria, produtos e variantes, e nao
+   ha yield para disparar a limpeza em 85-97.
+   A diferenca pratica e o volume de estado parcial: ate tres variantes e dois
+   produtos podem ficar persistidos, mais a tabela inteira criada em 23.
+
+5.4 Classificacao individual
+   CONFIRMADO: dois commits antes do yield (62 e 79), sessao de setup fechada
+   em 79, limpeza e drop_all somente apos o yield em 80-84.
+   CONFIRMADO: ordem pais -> Inventory preserva a correcao da Missao 22
+   (Relatorio_0.58.txt:96-97).
+   OBSERVACAO: risco de residuo na mesma janela, com dados diferentes dos de
+   checkout_data.
+
+=====================================================
+6. CICLO DE VIDA DAS SESSOES
+=====================================================
+6.1 Sessoes envolvidas (CONFIRMADO)
+   Sessao A (setup): `SessionLocal()` de app.db.session:10, ligada ao engine
+   global de app.db.session:9. `autoflush=False` e `expire_on_commit=False`.
+   Nas duas fixtures ela e fechada no fim do bloco `with` (checkout:61,
+   cart:79), antes do yield.
+   Sessao B (limpeza): outra `SessionLocal()`, aberta apos o yield
+   (checkout:63, cart:85), usada apenas para `query(...).delete()` e commit.
+   Sessoes dos endpoints: `get_db()` (session.py:13-15) abre `SessionLocal()`
+   por requisicao. Os endpoints de checkout (checkout.py:6/15/24), carrinho
+   (cart.py:4/13) e os demais usam `Depends(get_db)` (deps.py:11/37/136). Logo
+   os endpoints veem os dados porque o commit foi feito no MESMO engine global.
+   Sessao do conftest: `db_session` (conftest.py:38-46) usa engine LOCAL criado
+   por `create_test_engine()` (23-31) e `make_session_factory()` (34-35), com
+   create_all em 41, yield em 44, drop_all em 45 e dispose em 46. Ela nao e
+   usada por checkout_data nem por cart_data.
+
+6.2 Diferencas conceituais que nao podem ser confundidas
+   Operacao                | O que faz | O que NAO faz
+   ------------------------|-----------|---------------
+   rollback da transacao   | Desfaz alteracoes ainda nao confirmadas da
+                           | transacao atual. | Nao desfaz commit anterior.
+   commit confirmado       | Torna as alteracoes permanentes e visiveis a
+                           | outras sessoes. | Nao pode ser desfeito por
+                           | rollback/close.
+   encerramento da sessao  | `with` chama close(): rollback do pendente,
+                           | libera conexao e limpa estado do ORM. | Nao
+                           | apaga linhas commitadas.
+   remocao de registros    | `query(...).delete()` + commit: remove linhas.
+                           | Nao remove tabelas nem encerra o engine.
+   remocao de tabelas      | `Base.metadata.drop_all(engine)`: remove o
+                           | schema (e, com ele, as linhas). | Nao e
+                           | substituto de rollback de um commit especifico;
+                           | afeta todos os que usam o engine.
+
+   Evidencia: session.py:9-15, conftest.py:23-46, checkout.py:27/61-77,
+   cart.py:27/79-97, Relatorio_0.64.txt:249-261.
+
+6.3 Semantica do fixture generator do pytest (CONFIRMADO como comportamento
+   documentado, NAO reproduzido nesta missao)
+   - Codigo antes do yield e setup; codigo depois do yield e finalizador.
+   - Se o setup levantar excecao antes do yield, o finalizador nao e
+     registrado/alcancado; o codigo pos-yield nao roda.
+   - Se o yield for alcancado, o finalizador roda mesmo que o teste falhe.
+   - Excecao no finalizador e reportada como erro de teardown e pode
+     dificultar a leitura da falha original.
+   Essa semantica explica por que Relatorio_0.64.txt:283-286 classificou a
+   janela como risco estrutural. Nenhuma injecao de falha foi feita aqui.
+
+=====================================================
+7. AVALIACAO DE try/finally
+=====================================================
+7.1 Ideia avaliada (ilustracao conceitual, NAO implementada)
+   Envolver create_all + sessao de setup + yield em um `try`, e mover limpeza +
+   drop_all para um `finally`. Estrutura conceitual:
+      Base.metadata.create_all(engine)
+      try:
+          with SessionLocal() as db:
+              ... pais ...; db.commit()
+              ... Inventory ...; db.commit()
+          yield payload
+      finally:
+          try:
+              with SessionLocal() as db:
+                  ... deletes ...; db.commit()
+          finally:
+              Base.metadata.drop_all(engine)
+   O aninhamento interno e necessario para que drop_all nao seja pulado se um
+   delete ou o commit da limpeza falhar.
+
+7.2 Falha no primeiro commit (HIPOTESE fundamentada na semantica)
+   O `finally` executa na propagacao da excecao. A limpeza nao encontrara
+   registros desta fixture (nada foi confirmado), e drop_all removera as
+   tabelas criadas em 25/23. Risco residuo: baixo.
+
+7.3 Falha no segundo commit (HIPOTESE fundamentada na semantica)
+   O `finally` executa: a nova sessao de limpeza remove o primeiro commit
+   (pais e cupom quando existir) e drop_all remove as tabelas. Este e o caso
+   que a alteracao corrige diretamente. A ordem da Missao 22 continua intacta,
+   pois os dois commits e a sequencia de `add` nao mudam.
+
+7.4 Falha durante o proprio teste
+   Comportamento atual: o codigo pos-yield ja executa (6.3). Com try/finally,
+   continua executando pelo mesmo mecanismo; nao ha regressao esperada.
+
+7.5 Falha durante a limpeza
+   Sem aninhamento, um delete ou commit que lance excecao interrompe o bloco e
+   deixa drop_all sem execucao. Com `try/finally` interno, drop_all e tentado.
+   Detalhe tecnico relevante (HIPOTESE, nao reproduzido): em PostgreSQL, apos
+   um erro o transaction fica abortada ate rollback; por isso a limpeza e o
+   drop_all devem usar sessoes/transacoes separadas, e a sessao B deve ser
+   encerrada (rollback) antes de executar o DDL de drop_all.
+
+7.6 Erro secundario escondendo o original (OBSERVACAO)
+   Se setup e `finally` falharem, a excecao do finally pode substituir a
+   original (com encadeamento), e o pytest pode reportar erro de teardown
+   alem do erro de setup. Mitigacoes conceituais: manter a limpeza simples,
+   garantir que drop_all rode mesmo apos falha de delete, e registrar a falha
+   original. Nao foi possivel verificar como o pytest apresentaria a saida
+   sem executar testes.
+
+7.7 Limite do try/finally
+   Se `Base.metadata.create_all(engine)` (checkout:25, cart:23) falhar e o
+   `try` comecar depois dela, o finally nao cobre essa falha. Alternativa:
+   colocar create_all dentro do try ou registrar um finalizer com
+   `request.addfinalizer` antes de qualquer passo de preparacao. Isso exige
+   adicionar o parametro `request` a fixture, mudanca de assinatura a ser
+   avaliada em missao futura.
+
+7.8 Classificacao
+   RECOMENDACAO: try/finally e mecanismo adequado e direto para a janela
+   identificada, desde que com aninhamento para proteger drop_all e com
+   cobertura de create_all/finalizer.
+   OBSERVACAO: nao resolve, por si, o fato de o primeiro commit ja ter
+   persistido dados antes da falha; apenas garante que serao removidos.
+
+=====================================================
+8. ANALISE DE TRANSACOES E ROLLBACK
+=====================================================
+8.1 Estados apos cada operacao (CONFIRMADO por leitura + semantica SQLAlchemy)
+   `db.add_all` somente registra objetos na sessao; com autoflush=False
+   (session.py:10) nao emite INSERT imediato.
+   `db.flush()` emite INSERTs/UPDATEs na transacao atual, sem COMMIT; os dados
+   ficam visiveis somente para a propria transacao.
+   `db.commit()` confirmar a transacao; os dados ficam visiveis para as
+   sessoes dos endpoints (get_db, session.py:13-15).
+   `db.rollback()` desfaz apenas o que estava pendente na transacao atual.
+   `Session.close()` (fim do `with`) faz rollback do pendente e libera a
+   conexao; nao desfaz commits anteriores.
+   `query(...).delete() + commit` remove linhas de forma definitiva.
+   `drop_all` remove tabelas; e DDL, nao rollback.
+
+8.2 Por que nao basta remover o primeiro commit (CONFIRMADO)
+   Relatorio_0.58.txt:60-74 demonstra que, sem relationship ORM entre
+   Inventory e ProductVariant, o flush com todos os objetos pendentes emite:
+      ANTES: categories -> inventory -> products -> product_variants
+      DEPOIS: categories -> products -> product_variants -> inventory
+   O PostgreSQL rejeita o INSERT de inventory quando a variante ainda nao
+   existe; isso produziu 17 failed + 12 errors em 0.57:165,173-178. Simples
+  mente apagar o commit da linha 52/62 reintroduziria a falha.
+
+8.3 Como manter UMA transacao sem reintroduzir a FK (HIPOTESE tecnica
+   fundamentada; NAO executada nesta missao)
+   Mecanismo demonstravel pela semantica do SQLAlchemy:
+      passo 1: `db.add_all([... categoria, produto, variante, cupom ...])`
+      passo 2: `db.flush()`  -> INSERT dos pais na transacao atual
+      passo 3: `db.add(Inventory(...))`
+      passo 4: `db.commit()` -> INSERT de inventory e COMMIT unico
+   Como o Inventory so entra na sessao no passo 3, ele nao existe no flush do
+   passo 2; a ordem de INSERT passa a ser pais -> inventory dentro da MESMA
+   transacao. A FK e satisfeita porque a linha de product_variants ja foi
+   inserida na transacao corrente. O `yield` deve continuar DEPOIS do commit
+   para que os endpoints vejam os dados.
+   Condicoes para essa alternativa:
+   - `autoflush=False` exige `flush()` explicito (session.py:10).
+   - A garantia continua sendo a ordem das chamadas no codigo, nao um
+     relationship ORM; nenhum modelo precisa mudar.
+   - Se o flush falhar, o rollback da sessao descarta os pais (sem estado
+     parcial commitado); se o commit falhar, rollback descarta tudo.
+   - Ainda e necessario proteger create_all e drop_all, pois DDL de tabela nao
+     e desfeito pelo rollback da transacao da sessao.
+   - Nao foi demonstrado por execucao; deve ser validado em missao futura com
+     captura de INSERT (como em Relatorio_0.58.txt:67-74) e suite PostgreSQL.
+
+8.4 Conclusao sobre transacao (RECOMENDACAO condicionada)
+   A transacao unica com flush ordenado e tecnicamente possivel e reduz a
+   origem do residuo (commit parcial). Ela NAO substitui a necessidade de
+   try/finally, porque ainda ha create_all/drop_all e limpeza de residuos de
+   execucoes anteriores. Deve ser tratada como reforco opcional, nao como
+   pre-requisito para eliminar a janela antes do yield.
+
+=====================================================
+9. COMPARACAO DAS ALTERNATIVAS
+=====================================================
+Foram comparadas quatro alternativas. Nenhuma foi implementada.
+
+9.1 Alternativa 1 - Protecao do setup com try/finally
+   Funcionamento: create_all prepara o schema; try envolve a sessao A, os dois
+   commits e o yield; finally executa limpeza em sessao B e drop_all, com
+   aninhamento para proteger o drop_all (7.1).
+   Vantagens: ataca exatamente a janela relatada em 0.64; preserva os dois
+   commits e a ordem da Missao 22 sem alterar dados, payload ou endpoints;
+   nao exige mudanca de modelos, migrations ou configuracao.
+   Riscos: erro na limpeza pode esconder a causa original; create_all fora do
+   try ficaria desprotegido; exige cuidado com transacao abortada no
+   PostgreSQL (7.5).
+   Complexidade: baixa a media (duas fixtures, poucas linhas deslocadas).
+   Compatibilidade: alta; continua usando engine global e SessionLocal.
+   Preserva Missao 22: SIM, integralmente (52/61 e 62/79 inalterados).
+
+9.2 Alternativa 2 - Sessao unica com transacao explicita (dois flush, um commit)
+   Funcionamento: substituir o primeiro commit por `flush()`, manter o `add`
+   do Inventory e finalizar com um unico `commit()` (8.3), tambem dentro de
+   try/finally para limpeza e drop_all.
+   Vantagens: remove o estado parcial commitado; rollback desfaz pais e
+   estoque juntos; menor numero de transacoes; mantem a ordem de INSERT.
+   Riscos: depende de duas chamadas de flush na ordem certa; se alguem mover o
+   yield para antes do commit, os endpoints deixam de ver os dados; exige
+   demonstracao da ordem de INSERT e testes no PostgreSQL.
+   Complexidade: media; muda semantica de visibilidade dentro da fixture.
+   Compatibilidade: alta com a arquitetura atual (mesmo engine/sessao).
+   Preserva Missao 22: SIM, se o flush dos pais preceder o add do Inventory;
+   NAO se o primeiro commit for apenas removido (8.2).
+
+9.3 Alternativa 3 - Separacao entre preparacao, persistencia e limpeza
+   Funcionamento: extrair helpers (por exemplo `_seed_catalog`, `_seed_stock`,
+   `_cleanup`) e uma unica fixture/envoltorio que registra finalizer antes de
+   qualquer preparacao (`request.addfinalizer`), com engine e sessao
+   explicitamente gerenciados. Poderia ser local nas duas fixtures ou
+   compartilhado via conftest.py.
+   Vantagens: finalizer registrado antes de create_all cobre tambem falha no
+   DDL; limpeza unica e reutilizavel; facilita testes de injecao de falha;
+   padronizacao futura das oito fixtures.
+   Riscos: maior superficie de refator; se os helpers alterarem sku, preco,
+   quantity ou is_active, as assercoes mudam; extrair para conftest afeta
+   outros modulos que usam db_session.
+   Complexidade: media a alta.
+   Compatibilidade: media; exige decidir escopo e parametro `request`.
+   Preserva Missao 22: SIM, se a ordem dos helpers for pai -> estoque.
+
+9.4 Alternativa 4 - Reutilizar/adaptar fixture auxiliar existente
+   Funcionamento: usar `db_session` do conftest.py:38-46 como base das duas
+   fixtures, aproveitando create_all/drop_all/dispose ja existentes.
+   Vantagens: reaproveita codigo; garante dispose do engine local.
+   Riscos (CONFIRMADO): `db_session` usa engine LOCAL de create_test_engine()
+   (conftest.py:23-31), enquanto as fixtures e os endpoints usam o engine
+   GLOBAL de app.db.session:9 (deps.py:11/37, checkout.py:6, cart.py:4).
+   Embora config.py:20 e conftest.py:9 leiam a mesma variavel DATABASE_URL,
+   sao engines distintos, com configuracoes de pool diferentes (StaticPool
+   apenas no SQLite, pool_pre_ping=True no global). Alem disso, db_session nao
+   faz delete de registros, apenas drop_all, e nao cria o payload esperado
+   pelas fixtures. Adaptar tudo isso aumenta o risco de interferencia.
+   Complexidade: alta.
+   Compatibilidade: baixa sem mudancas amplas; nao recomendada nesta missao.
+   Preserva Missao 22: indeterminado sem implementacao e testes; classificado
+   como NAO CONFIRMADO.
+
+9.5 Comparativo resumido
+   Criterio                  | Alt 1 | Alt 2 | Alt 3 | Alt 4
+   --------------------------|-------|-------|-------|-------
+   Cobre falha antes yield   | SIM   | SIM   | SIM   | NAO CONF.
+   Remove estado parcial     | via   | SIM   | via   | NAO CONF.
+                             | limpeza|      |limpeza|
+   Preserva ordem M22        | SIM   | SIM*  | SIM*  | NAO CONF.
+   Preserva payload/dados    | SIM   | SIM   | SIM*  | NAO CONF.
+   Mudanca em producao       | NAO   | NAO   | NAO   | NAO
+   Complexidade              | baixa | media | media | alta
+   Risco de regressao        | baixo | medio | medio | alto
+   * desde que implementado exatamente como descrito e validado por testes.
+
+=====================================================
+10. IMPACTOS E RISCOS
+=====================================================
+10.1 Impacto sobre cenarios funcionais (avaliado; nenhuma alteracao feita)
+   Dados que DEVEM permanecer identicos:
+   - checkout_data: sku CAMISETA-M, price_cents=2500, size=M, Coupon DEZ com
+     1000 basis points, Inventory quantity=4/threshold=1 e retorno string do
+     variant_id (checkout.py:30-62).
+   - cart_data: skus ATIVA/INATIVA/ARQUIVADA, precos 1990/1000/500,
+     is_active=False na inativa, status="arquivado" no produto arquivado,
+     estoques 3/1 e 9/0, variante arquivada sem estoque, e retorno dict com
+     active/inactive/archived (cart.py:28-84).
+   Endpoints: continuam usando get_db no engine global; o commit ou, na Alt 2,
+   o flush+commit deve permanecer ANTES do yield para visibilidade.
+   Ordem dos testes: nao ha autouse/session-scope envolvido; a correcao nao
+   deve alterar ordem de execucao nem adicionar dependencias entre testes.
+   Interferencia: a protecao reduz residuos; porem o engine global e o
+   drop_all por teste continuam compartilhados, entao paralelismo externo
+   continua inseguro (Relatorio_0.64.txt:311-317).
+   drop_all: deve continuar apos a limpeza de registros e deve ser protegido
+   contra falha na limpeza (7.5).
+
+10.2 Achados classificados (cada um com evidencia ou hipotese explicita)
+   ID    | Classe        | Achado e evidencia
+   ------|---------------|---------------------------------------------------
+   C-01  | CONFIRMADO    | checkout_data faz dois commits antes do yield
+         |               | (52, 61, 62) e cart_data tambem (62, 79, 80-84).
+   C-02  | CONFIRMADO    | A sessao de setup e fechada antes do yield em
+         |               | ambos (checkout:61, cart:79); a limpeza usa nova
+         |               | sessao (checkout:63, cart:85).
+   C-03  | CONFIRMADO    | Se o yield nao e alcancado, o codigo pos-yield
+         |               | nao roda (semantica documentada do pytest, nao
+         |               | reproduzida). Evidencia estrutural: 62/63-77 e
+         |               | 80-84/85-97; relato em 0.64:283-293.
+   C-04  | CONFIRMADO    | A ordem pais -> Inventory foi proposital e corrige
+         |               | a FK RESTRICT documentada em 0.58:60-74, 94-109.
+   C-05  | CONFIRMADO    | Endpoints usam SessionLocal global (deps.py:11/37,
+         |               | checkout.py:6, cart.py:4), logo o engine das
+         |               | fixtures nao pode ser trocado sem validacao.
+   C-06  | CONFIRMADO    | db_session do conftest usa engine local distinto
+         |               | (conftest.py:23-31, 38-46), incompativel com
+         |               | reuso direto sem adaptacao.
+   C-07  | OBSERVACAO    | try/finally sem aninhamento pode pular drop_all se
+         |               | a limpeza falhar; hipotese baseada na semantica
+         |               | do Python, nao reproduzida (7.5).
+   C-08  | OBSERVACAO    | create_all fora do try fica descoberto; evidencia
+         |               | checkout:25 e cart:23 (7.7).
+   C-09  | OBSERVACAO    | Erro na limpeza pode mascarar erro de setup;
+         |               | hipotese documentada, nao reproduzida (7.6).
+   C-10  | PROBLEMA      | Nenhum PROBLEMA novo foi demonstrado. O risco de
+         |               | residuo permanece classificado como OBSERVACAO em
+         |               | 0.64:292-293 e NAO foi reproduzido nesta missao.
+   C-11  | NAO CONFIRMADO| Comportamento real de Falha do segundo commit e
+         |               | eventual residuo: sem pytest, sem banco, sem
+         |               | injecao de falha.
+   C-12  | NAO CONFIRMADO| Equivalencia de engines/URL em execucao real;
+         |               | inferida de config.py:20/conftest.py:9, nao
+         |               | verificada por conexao.
+   R-01  | RECOMENDACAO  | Adotar try/finally com aninhamento como protecao
+         |               | basica, preservando os dois commits da Missao 22.
+   R-02  | RECOMENDACAO  | Avaliar, em missao futura e com testes, a troca do
+         |               | primeiro commit por flush() para transacao unica.
+   R-03  | RECOMENDACAO  | Nao reutilizar db_session do conftest nesta
+         |               | correcao, pelo risco de engine e payload.
+
+=====================================================
+11. RECOMENDACAO TECNICA
+=====================================================
+11.1 Alternativa preferida
+   Alternativa 1 (try/finally com limpeza e drop_all protegidos) como NUCLEO
+   obrigatorio de protecao, complementada pela Alternativa 2 (flush ordenado
+   e commit unico) como reforco a ser avaliado na mesma missao futura, apenas
+   se os testes demonstrarem a ordem de INSERT.
+   Justificativa (nao e escolha por simplicidade):
+   - A Alternativa 1 cobre exatamente a janela identificada em 0.64 sem
+     alterar nenhum dado, payload, endpoint ou ordem de persistencia ja
+     validada em PostgreSQL na Missao 23 (0.59:95, 117-122).
+   - A Alternativa 2 elimina a CAUSA do estado parcial (commit intermediario),
+     mas nao elimina a necessidade de finally, pois create_all/drop_all e
+     limpezas de residuos anteriores continuam existindo.
+   - A Alternativa 3 e adequada apenas se o Product Owner quiser padronizar
+     as oito fixtures; aumenta o raio da mudanca sem necessidade imediata.
+   - A Alternativa 4 tem risco demonstravel de engine/payload divergentes.
+   - Nenhuma recomendacao altera modelos, migrations, configuracao ou
+     codigo de producao.
+
+11.2 Mudancas conceituais necessarias (para missao futura)
+   - Transformar o setup em regiao protegida: create_all dentro do try ou
+     finalizer registrado antes dele.
+   - Garantir que limpeza e drop_all estejam em finally aninhado, com sessao
+     encerrada/rollback antes do DDL.
+   - Se adotada a Alternativa 2: substituir o primeiro commit por flush()
+     explicito e manter o yield apos o commit unico.
+   - Manter a ordem de INSERT pai -> Inventory por chamadas explicito, ja que
+     nao existe relationship ORM.
+
+11.3 Riscos residuais apos futura correcao
+   - Erro na limpeza pode mascarar erro original.
+   - Engine global compartilhado e drop_all por teste continuam inseguros sob
+     paralelismo externo.
+   - A ordem de persistencia continua dependente de convencao no codigo, nao
+     de constraint/relationship no modelo.
+   - Sem execucao real, a protecao proposta permanece hipotese ate validacao.
+
+11.4 Autorizacao
+   Esta recomendacao NAO autoriza implementacao. Nenhuma missao seguinte foi
+   criada ou iniciada. Aguardar revisao humana e autorizacao expressa do
+   Product Owner.
+
+=====================================================
+12. ARQUIVOS QUE SERIAM AFETADOS NUMA FUTURA CORRECAO
+=====================================================
+   Obrigatorios, se a recomendacao for autorizada:
+   - backend/tests/api/test_checkout.py (fixture checkout_data, 23-77).
+   - backend/tests/api/test_public_cart.py (fixture cart_data, 21-97).
+   Opcional, apenas se a Alternativa 3 for escolhida:
+   - backend/tests/conftest.py (helper/finalizer compartilhado).
+   NAO afetariam:
+   - Codigo de producao (app/).
+   - Models e migrations.
+   - backend/app/db/session.py, backend/app/db/base.py.
+   - pytest.ini e variaveis de ambiente.
+   - Relatorios anteriores.
+
+=====================================================
+13. TESTES RECOMENDADOS PARA UMA FUTURA IMPLEMENTACAO
+=====================================================
+   Nao executados nesta missao; apenas recomendados para a missao de
+   implementacao, se autorizada:
+   1) Suite completa em PostgreSQL real (alias TEST_DB_SUITE), conferindo o
+      resultado 149 passed / 0 errors registrado em 0.59:95.
+   2) Verificacao de payload: checkout_data continua devolvendo string e
+      cart_data dict com active/inactive/archived; assercoes atuais permanecem.
+   3) Verificacao de dados: quantidades 4 e 3/9, limites 1 e 1/0, cupom DEZ,
+      variante inativa e produto arquivado inalterados.
+   4) Injecao controlada de falha no SEGUNDO commit (monkeypatch do nome
+      SessionLocal no modulo de teste), conferindo que limpeza e drop_all
+      rodam e que nao restam linhas/tabelas para o proximo teste.
+   5) Injecao de falha no PRIMEIRO commit e em create_all, cobrindo o limite
+      7.7.
+   6) Injecao de falha em um delete da limpeza, confirmando que drop_all ainda
+      e tentado e que a sessao e encerrada antes do DDL.
+   7) Se adotada a Alternativa 2: captura de INSERT com DBAPI falso, como em
+      0.58:67-74, provando categories -> products -> product_variants ->
+      inventory dentro de uma unica transacao.
+   8) Execucao de dois testes consecutivos que usam o mesmo engine global,
+      confirmando ausencia de residuo apos falha simulada.
+   9) Confirmacao de que nenhuma execucao usa paralelismo externo, ou, se
+      usar, que drop_all por teste foi redesenhado.
+
+=====================================================
+14. LIMITACOES DA AUDITORIA
+=====================================================
+   - Auditoria exclusivamente estatica: nenhum pytest, teste individual,
+     PostgreSQL, outro banco, SQL, Alembic ou alteracao de ambiente.
+   - Nao foi injetada falha em nenhum commit, delete, create_all ou drop_all;
+     todos os comportamentos de falha sao hipoteses fundamentadas na leitura
+     do codigo e na semantica documentada do pytest/SQLAlchemy/Python.
+   - Nao foi possivel medir residuo real nem confirmar como o pytest reportaria
+     excecoes simultaneas de setup e teardown.
+   - A equivalencia de DATABASE_URL entre conftest.py e app/core/config.py e
+     inferida do codigo; nao houve conexao para confirma-la.
+   - A ordem de INSERT da Alternativa 2 nao foi demonstrada nesta missao;
+     depende de validacao futura com captura de SQL e PostgreSQL real.
+   - Nao foram examinados arquivos fora da lista permitida, exceto os tres
+     justificados em 2.5.
+   - Nao houve aprovacao ou reprovacao definitiva da M-044.
+
+=====================================================
+15. CONFIRMACAO DE AUSENCIA DE ALTERACOES
+=====================================================
+   [x] Nenhum codigo de producao foi alterado.
+   [x] Nenhum teste ou fixture foi alterado ou executado.
+   [x] Nenhuma migration, configuracao ou variavel de ambiente foi alterada.
+   [x] Nenhum banco foi acessado; nenhum PostgreSQL, SQLite ou outro motor foi
+       conectado.
+   [x] Nenhum SQL, Alembic, create_all ou drop_all foi executado.
+   [x] Nenhum commit, push, git add, checkout, reset, clean ou stash foi
+       executado.
+   [x] Nenhum relatorio anterior foi modificado.
+   [x] A recomendacao nao foi implementada e a Missao 30 nao foi iniciada.
+   [x] Unico arquivo criado: App/Relatorio_0.65.txt.
+   Estado Git final esperado: o mesmo do inicio, acrescido de
+   ?? Relatorio_0.65.txt.
+
+=====================================================
+16. CONCLUSAO SEM APROVACAO OU REPROVACAO DA M-044
+=====================================================
+A auditoria estatica confirmou que checkout_data e cart_data possuem a mesma
+janela nao protegida: dois commits de setup antes do yield, com limpeza e
+drop_all somente depois dele. Se o segundo commit falhar, o primeiro ja tera
+persistido os registros pais e nada do codigo de limpeza sera executado. Isso
+continua classificado como OBSERVACAO, nao como PROBLEMA demonstrado, porque
+nenhuma falha real foi reproduzida nesta missao.
+
+A correcao da Missao 22 (pais antes de Inventory) foi preservada em toda a
+analise e deve permanecer em qualquer implementacao futura. A recomendacao e
+try/finally com limpeza e drop_all protegidos, complementada opcionalmente por
+uma transacao unica com flush ordenado. As quatro alternativas foram
+comparadas quanto a funcionamento, vantagens, riscos, complexidade,
+compatibilidade e preservacao da correcao anterior.
+
+Nenhuma alteracao foi feita. A M-044 permanece aberta, sem aprovacao ou
+reprovacao, e a decisao de prosseguir pertence exclusivamente ao Product Owner.
+
+FIM DO RELATORIO

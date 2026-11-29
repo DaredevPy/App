@@ -1,0 +1,479 @@
+RELATORIO 0.62
+=====================================================
+Missao: Missao 26 - Inventario das alteracoes da M-044
+Fase: 8 - Homologacao
+Inicio: 2026-11-29
+Conclusao: 2026-11-29
+Executado por: opencode/big-pickle
+Revisado por: pendente (revisao humana ainda nao realizada)
+Status final: CONCLUIDA COM RESSALVAS
+Classificacao: INVENTARIO TECNICO COMPLETO; SEM APROVACAO OU REPROVACAO DAS
+               CORRECOES; M-044 PERMANECE ABERTA
+
+=====================================================
+1. OBJETIVO
+=====================================================
+Preparar a auditoria humana das alteracoes realizadas nas Missoes 20 e 22,
+identificando exatamente quais arquivos foram modificados, o conteudo das
+alteracoes e a relacao de cada uma com os problemas encontrados nos testes
+PostgreSQL da M-044.
+
+Esta missao e exclusivamente de levantamento e documentacao. O resultado e um
+inventario para orientar as Missoes 27, 28 e 29. Nao ha veredito de aprovacao
+ou reprovacao, nao ha classificacao de severidade e nao ha correcao.
+
+=====================================================
+2. AUTORIZACAO, ESCOPO E LIMITES RESPEITADOS
+=====================================================
+Foram inspecionados, somente para leitura:
+   - estado atual do Git e branch;
+   - diff dos arquivos em relacao ao HEAD;
+   - conteudo completo de backend/tests/unit/test_boolean_defaults.py;
+   - Relatorio_0.55.txt, Relatorio_0.56.txt, Relatorio_0.57.txt,
+     Relatorio_0.58.txt e Relatorio_0.59.txt;
+   - conteudo original e atual dos trechos envolvidos, via historico Git
+     (HEAD^ e HEAD);
+   - documentos de contexto exigidos por AGENTS.md e pela Skill code-review:
+     AGENTS.md, STATUS_DO_PROJETO.md, docs/00_PROCESSO_E_MISSOES.md,
+     docs/DECISOES.md e Relatorio_0.61.txt.
+
+Expressamente proibido e NAO executado nesta missao: alterar codigo ou testes;
+executar pytest; conectar ao PostgreSQL; executar Alembic; commit, push,
+stash, checkout, reset, clean ou git add; reformatar, corrigir, apagar ou
+renomear arquivos; modificar relatorios anteriores.
+
+A Skill code-review foi consultada apenas como referencia de estrutura e de
+separacao entre fato confirmado, suspeita e limitacao. Nao foi emitido
+veredito APPROVE/REQUEST CHANGES/NEEDS DISCUSSION, porque a Missao 26 veta
+aprovacao e reprovacao; a autoridade da missao prevalece sobre o formato da
+Skill, conforme a hierarquia de AGENTS.md.
+
+=====================================================
+3. ESTADO INICIAL DO GIT
+=====================================================
+Repositorio: C:/Loja_estatica/App (git rev-parse --show-toplevel).
+Branch: m-044-postgres, com upstream origin/m-044-postgres.
+Sincronizacao: HEAD...origin/m-044-postgres = 0/0 (sem commits a frente ou
+   atras).
+Estado da arvore: LIMPA. `git status --short --branch` retornou somente a
+   linha da branch e `git status --porcelain=v1 -uall` retornou vazio.
+HEAD: d495416574b986f112dd4aa3b40d1722cb3928a0
+   subject: VS_07
+   autor: Renato Piment <renatopiment@gmail.com>
+   data: 2026-11-29T16:19:01-03:00
+   pai: 4e290462ebf645b467554accb72965f41bccdb07 (VS_06)
+
+DESCOBERTA RELEVANTE: nao existe mais diff em relacao ao HEAD. Todas as
+alteracoes que os Relatorios 0.56 a 0.61 descreviam como modificadas ou nao
+rastreadas foram consolidadas no commit VS_07, criado as 16:19:01-03:00,
+ou seja, apos a Missao 25 (que terminou por volta das 16:08). Esse commit nao
+foi criado nesta missao e nao aparece como autorizado nos relatorios anteriores.
+Foi executado por agente externo ao fluxo das Missoes 20-25, com mensagem
+generica "VS_07" e sem ID de missao.
+
+Composicao do VS_07: 21 arquivos, 2703 insercoes e 40 remocoes no total.
+   - 9 relatorios: Relatorio_0.53.txt a Relatorio_0.61.txt;
+   - 12 arquivos de codigo/teste: os tres modelos, oito fixtures e o novo
+     teste unitario.
+   - Trecho de codigo/teste isolado: 89 insercoes e 40 remocoes
+     (`git diff --numstat HEAD^ HEAD`).
+   - `git diff --check HEAD^ HEAD`: codigo 0, sem erros de espaco.
+
+Como o conteudo original permanece integralmente em HEAD^ (VS_06), a
+comparacao pedida pela missao foi possivel e confiavel. Nao houve motivo para
+interromper o inventario por perda do original.
+
+=====================================================
+4. LISTA DOS ARQUIVOS INVENTARIADOS
+=====================================================
+Nenhum arquivo estava modificado ou nao rastreado no inicio da missao. A lista
+abaixo corresponde aos 12 arquivos de codigo/teste presentes no diff
+HEAD^..HEAD, exatamente os 12 nomeados na Missao 26.
+
+Modelos (alterados na Missao 20, Relatorio_0.56.txt):
+   backend/app/models/category.py
+   backend/app/models/product_variant.py
+   backend/app/models/user.py
+
+Testes (alterados na Missao 22, Relatorio_0.58.txt):
+   backend/tests/api/test_admin_coupons.py
+   backend/tests/api/test_admin_inventory.py
+   backend/tests/api/test_admin_orders.py
+   backend/tests/api/test_admin_sales_report.py
+   backend/tests/api/test_checkout.py
+   backend/tests/api/test_public_cart.py
+   backend/tests/integration/test_checkout_concurrency.py
+   backend/tests/integration/test_order_service.py
+
+Teste novo (criado na Missao 20, Relatorio_0.56.txt):
+   backend/tests/unit/test_boolean_defaults.py
+
+Nao constam nesse diff: migrations, alembic.ini, env.py, configuracoes, testes
+de outros arquivos, codigo de producao fora dos tres modelos, documentacao
+oficial ou relatorios anteriores a 0.53.
+
+=====================================================
+5. RESUMO INDIVIDUAL DAS ALTERACOES
+=====================================================
+5.1 backend/app/models/category.py (+2/-2)
+   Antes: importava `func` e declarava
+      is_active: Mapped[bool] = mapped_column(
+          Boolean, default=True, server_default=func.true()
+      )
+   Agora: importa tambem `true` e declara
+      Boolean, default=True, server_default=true()
+   `default=True`, `func.now()` em created_at/updated_at e as demais colunas
+   permanecem inalterados.
+
+5.2 backend/app/models/product_variant.py (+2/-1)
+   Antes: `func.true()` no server_default de is_active; `func` no import.
+   Agora: `true` adicionado ao import e `server_default=true()` em is_active.
+   Demais colunas e dimensoes inalteradas.
+
+5.3 backend/app/models/user.py (+2/-1)
+   Antes: `func.true()` no server_default de is_active; `func` no import.
+   Agora: `true` adicionado ao import e `server_default=true()` em is_active.
+   `func.now()` em last_seen_at e demais colunas inalterados.
+
+5.4 backend/tests/unit/test_boolean_defaults.py (arquivo novo, +19/-0)
+   Conteudo completo (19 linhas): importa pytest,
+   sqlalchemy.dialects.postgresql, sqlalchemy.schema.CreateTable e as tres
+   tabelas (Category, ProductVariant, User). Define um teste parametrizado com
+   tres casos, ids ["categories", "product_variants", "users"], que compila
+   `CreateTable(table).compile(dialect=postgresql.dialect())` e afirma:
+      "is_active BOOLEAN DEFAULT true NOT NULL" in ddl
+      "true()" not in ddl
+   Nao abre conexao, nao cria engine e nao chama create_all/drop_all.
+
+5.5 backend/tests/api/test_checkout.py (+9/-6)
+   Fixture checkout_data: `Inventory(...)` com quantity=4 foi retirado do
+   `db.add_all([...])` unico. O catalogo (category, product, variant, coupon) e
+   confirmado com `db.commit()` (linha 52); depois `db.add(Inventory(...))`
+   (linha 53) e um segundo `db.commit()` (linha 61). Teardown posterior
+   (linhas 63-77) apaga AuditEvent, OrderItem, Order, InventoryMovement,
+   Inventory, Coupon, ProductVariant, Product, Category, UserSession,
+   UserRole e User, e chama Base.metadata.drop_all(engine).
+
+5.6 backend/tests/api/test_public_cart.py (+5/-0)
+   Fixture cart_data: o `db.add_all([...])` foi fechado apos os tres
+   ProductVariant (linha 60), seguido de `db.commit()` (linha 62). Um novo
+   `db.add_all([...])` (linha 63) insere dois Inventory (active=3 e inactive=9)
+   e ha segundo `db.commit()` (linha 79).
+
+5.7 backend/tests/api/test_admin_sales_report.py (+9/-6)
+   Fixture seed: Inventory(quantity=10) removido do add_all unico; apos o
+   commit do catalogo, `db.add(Inventory(...))` e novo `db.commit()`.
+
+5.8 backend/tests/api/test_admin_orders.py (+9/-6)
+   Fixture seed: Inventory(quantity=5) removido do add_all unico; apos o
+   commit do catalogo, `db.add(Inventory(...))` e novo `db.commit()`.
+
+5.9 backend/tests/api/test_admin_inventory.py (+5/-0)
+   Fixture seed_low_stock_scenario: o add_all dos produtos/variantes foi
+   fechado (linha 279), `db.commit()` na linha 281, e um novo
+   `db.add_all([...])` (linha 282) insere tres Inventory (quantidades 2, 10 e
+   0; limiares 5, 2 e 5), com commit final na linha 304.
+
+5.10 backend/tests/api/test_admin_coupons.py (+9/-6)
+   Fixture seed_catalog_and_orders: Inventory(quantity=10) removido do
+   add_all unico; apos o commit do catalogo, `db.add(Inventory(...))` e novo
+   `db.commit()`.
+
+5.11 backend/tests/integration/test_order_service.py (+9/-6)
+   Funcao seed(db_session, stock=5): Inventory(quantity=stock) removido do
+   add_all unico; apos `db_session.commit()`, `db_session.add(Inventory(...))`
+   e segundo `db_session.commit()`.
+
+5.12 backend/tests/integration/test_checkout_concurrency.py (+9/-6)
+   Fixture seed_last_unit: Inventory(quantity=1, low_stock_threshold=0)
+   removido do add_all unico; apos o commit do catalogo, `db.add(...)` e novo
+   `db.commit()`.
+
+Padrao agregado das oito fixtures: 64 insercoes e 36 remocoes, exatamente o
+numero registrado no Relatorio_0.58.txt:111.
+
+=====================================================
+6. RELACAO ENTRE ALTERACAO E PROBLEMA
+=====================================================
+6.1 PROBLEMA A - DDL PostgreSQL invalido (Missao 20)
+   Sintoma original (Relatorio_0.55.txt:63-85, 155-163, 196-203):
+   12 passed, 0 failed, 134 errors em 134,55 s. Os 134 erros eram de setup,
+   durante Base.metadata.create_all(), com
+   `psycopg2.errors.SyntaxError` em
+   "is_active BOOLEAN DEFAULT true() NOT NULL". As migrations ja usavam
+   sa.true(), que compila para `true` sem parenteses; os modelos usavam
+   func.true(), que gera uma chamada de funcao SQL `true()`, invalida no DDL.
+   Arquivos de origem: category.py, product_variant.py e user.py.
+
+   Alteracoes que responderam a esse problema: os tres modelos (itens 5.1 a
+   5.3) e o novo teste unitario (item 5.4).
+
+   Comportamento anterior: DDL gerado com `DEFAULT true()`, create_all falhava
+   e 134 testes nao chegavam a executar.
+   Comportamento atual: DDL gerado com `DEFAULT true`, com `default=True`
+   Python preservado; teste unitario verifica a compilacao sem tocar no banco.
+
+   Evidencia de relacao:
+      - Relatorio_0.56.txt:15-17 descreve a incompatibilidade confirmada no
+        0.55 e a troca func.true() -> true().
+      - Relatorio_0.56.txt:82-84 registra as tres linhas compiladas:
+        `is_active BOOLEAN DEFAULT true NOT NULL,` para categories,
+        product_variants e users.
+      - Relatorio_0.56.txt:85-86 registra 3 passed para o novo teste.
+      - Relatorio_0.57.txt:63-72 compara 0.55 com 0.57: erros de setup cairam
+        de 134 para 12 e nao ha mais erro de true() na saida real.
+      - Verificacao de integridade feita nesta missao: hashes SHA-256 dos
+        blobs HEAD^ dos tres modelos sao exatamente os hashes "antes" do
+        Relatorio_0.56.txt:41-43 (407136E6..., 40B78852..., 57C09CB5...), e
+        os blobs HEAD sao exatamente os hashes "depois" daquele mesmo
+        relatorio:55-57 (BF7AEB04..., B431928A..., 3CA2D808...). Isso prova
+        que o original recuperavel e o atual sao os mesmos arquivos avaliados
+        na Missao 20.
+
+6.2 PROBLEMA B - Violacao de FK em inventory (Missao 22)
+   Sintoma original (Relatorio_0.57.txt:60, 74-99, 165-178):
+   149 coletados, 120 passed, 17 failed, 12 errors. Todos os 29 problemas
+   tinham a mesma causa: psycopg2.errors.ForeignKeyViolation /
+   sqlalchemy.exc.IntegrityError em
+   "fk_inventory_variant_id_product_variants", com a mensagem de que a chave
+   (variant_id) nao estava presente em product_variants.
+
+   Causa raiz documentada (Relatorio_0.58.txt:48-83):
+   app/models/inventory.py declara variant_id como
+   ForeignKey("product_variants.id", ondelete="RESTRICT") sem relationship
+   ORM; nao existe relationship entre Inventory e ProductVariant. O unit of
+   work do SQLAlchemy ordena INSERTs por relationships e, na ausencia delas,
+   usa o sort key do mapper ("app.models.inventory.Inventory" antes de
+   "app.models.product_variant.ProductVariant"). Assim, o INSERT em inventory
+   era enviado antes do INSERT em product_variants. Em SQLite a FK pode ficar
+   mascarada; no PostgreSQL real a FK RESTRICT e aplicada.
+   Evidencia offline registrada no 0.58:67-71:
+      ANTES (add_all unico): categories -> inventory -> products ->
+                             product_variants
+      DEPOIS (dois commits): categories -> products -> product_variants ->
+                             inventory
+
+   Alteracoes que responderam a esse problema: as oito fixtures (itens 5.5 a
+   5.12). Nenhum modelo de producao, migration, servico, repositorio ou
+   configuracao foi alterado para esse problema.
+
+   Comportamento anterior: um unico add_all e um unico commit, com ordem de
+   INSERT incompativel com a FK.
+   Comportamento atual: pais (categoria, produto, variante e cupom, quando
+   existente) persistidos e confirmados primeiro; Inventory persistido e
+   confirmado em seguida.
+
+   Evidencia de relacao:
+      - Relatorio_0.57.txt:90-94 lista os mesmos oito arquivos que depois
+        foram alterados no 0.58.
+      - Relatorio_0.58.txt:93-111 lista os oito arquivos e o diff agregado de
+        64 insercoes/36 remocoes, conferido nesta missao por numstat.
+      - Relatorio_0.58.txt:176-197 registra a validacao offline da ordem e a
+        execucao da fixture checkout_data com create_all/drop_all em engine
+        PostgreSQL com DBAPI falso (sem conexao): ordem resultante
+        categories -> coupons -> products -> product_variants -> inventory.
+      - Relatorio_0.59.txt:86-95, 107-125 e 238-239 registra 149 passed,
+        0 failed, 0 errors e afirma que os 29 problemas anteriores desapareceram
+        na execucao real em PostgreSQL.
+      - Conferencia de linhas nesta missao: em test_checkout.py o commit esta
+        na linha 52 e o db.add(Inventory(...)) na linha 53, exatamente como
+        registrado no Relatorio_0.58.txt:95.
+
+6.3 PROBLEMA C - Frente 2 / Alembic (Missoes 24 e 25, registrado apenas como
+   contexto)
+   Relatorio_0.60.txt: upgrade head, current (0010 (head)) e check (sem novas
+   operacoes) com codigo 0 em loja_test_migrations.
+   Relatorio_0.61.txt: inspecao somente de leitura sem dados inesperados,
+   downgrade base com codigo 0, current sem revisao ativa, alembic_version
+   preservada e vazia.
+   Essas evidencias nao demonstram as correcoes de fixtures; demonstram que as
+   migrations reversiveis funcionam. Nao houve alteracao de migrations nesta
+   cadeia de missoes.
+
+=====================================================
+7. EVIDENCIAS ENCONTRADAS - QUADRO RESUMO
+=====================================================
+Execucao | Relatorio | Coletados | Passed | Failed | Errors
+  1a Frente 1 | 0.55 | 146 | 12  | 0  | 134 (DEFAULT true())
+  2a Frente 1 | 0.57 | 149 | 120 | 17 | 12  (FK inventory)
+  3a Frente 1 | 0.59 | 149 | 149 | 0  | 0
+  Obs: 1 warning (StarletteDeprecationWarning) preexistente nas tres.
+
+Comandos Git de leitura executados nesta missao e suas finalidades:
+   - status --short --branch e status --porcelain=v1 -uall: estado limpo;
+   - log -3 --oneline --decorate e show -s --format: identificacao do VS_07;
+   - show --stat HEAD e diff --numstat HEAD^ HEAD: composicao e volume;
+   - diff HEAD^ HEAD (12 arquivos): conteudo original e atual;
+   - show HEAD^:<path>: trechos anteriores das duas fixtures com add_all;
+   - hashlib sobre `git show <rev>:<path>`: validacao dos hashes do 0.56;
+   - diff --check HEAD^ HEAD: lint de espaco, codigo 0;
+   - rev-list --left-right --count HEAD...origin/m-044-postgres: 0/0.
+
+Nenhum desses comandos alterou o repositorio.
+
+=====================================================
+8. ALTERACOES SEM JUSTIFICATIVA TECNICA CLARA
+=====================================================
+Nao foi encontrada alteracao de codigo ou teste sem justificativa nos
+Relatorios 0.56 e 0.58: os tres modelos e o teste novo respondem ao Problema A,
+e as oito fixtures respondem ao Problema B, com evidencia de execucao antes e
+depois.
+
+Dois pontos, porem, nao possuem justificativa documentada no repositorio e
+devem ser esclarecidos na auditoria:
+   1) O commit VS_07 em si: nao ha relatorio, missao ou decisao que autorize
+      ou explique o commit que consolidou codigo e relatorios. A mensagem e
+      "VS_07", sem ID de missao, e o autor e externo ao fluxo das Missoes
+      20-25. Nao se pode afirmar intencao apenas pelo metadata.
+   2) A ausencia de relationship ORM entre Inventory e ProductVariant foi
+      contornada nas fixtures, nao resolvida no modelo. Isso e uma escolha
+      tecnica registrada no 0.58:117-120, mas o impacto em codigo futuro nao
+      foi avaliado em nenhum relatorio.
+
+=====================================================
+9. DIVERGENCIAS ENTRE RELATORIOS E CODIGO ATUAL
+=====================================================
+   D1 (principal): Relatorios 0.56 a 0.61 descrevem `git status` com arquivos
+      M (tres modelos e oito testes) e ?? (teste novo e relatorios). No inicio
+      da Missao 26 a arvore esta limpa e todos esses arquivos estao no commit
+      VS_07. Nao e divergencia de conteudo: os hashes conferem. E divergencia
+      de estado do Git, causada por acao posterior as missoes relatadas.
+   D2: STATUS_DO_PROJETO.md esta datado de 26/11/2026, lista relatorios ate
+      0.43 e afirma "Ainda sem revisao humana e sem PostgreSQL real neste
+      ambiente", enquanto 0.55, 0.57 e 0.59 registram execucao real em
+      PostgreSQL e existem relatorios ate 0.62. Preexistente, nao corrigida.
+   D3: AGENTS.md secao 7 lista estrategia de autenticacao/sessoes e ORM/
+      migrations como pendentes, enquanto docs/DECISOES.md registra D-01 e
+      D-02 como decididas. Preexistente, sinalizada em relatorios anteriores.
+   D4: Relatorio_0.44.txt nao existe; permanece reservado ao fechamento real
+      da M-044, que depende de revisao humana do Product Owner.
+   D5: O item 6 do AGENTS.md e o item 7.3 do processo pedem atualizacao de
+      STATUS_DO_PROJETO.md ao fechar cada missao. A Missao 26 e exclusivamente
+      de levantamento, nomeia apenas Relatorio_0.62.txt como arquivo a criar e
+      proibe alterar documentacao fora desse relatorio. Por isso o status nao
+      foi atualizado nesta missao; a divergencia e registrada aqui para o PO.
+
+Nao foi encontrada divergencia entre o conteudo efetivo dos 12 arquivos e o
+que os Relatorios 0.56 e 0.58 descreveram, incluindo numeros de linha e volume
+de diff.
+
+=====================================================
+10. PONTOS QUE PRECISAM DE AUDITORIA NAS MISSOES 27, 28 E 29
+=====================================================
+   A1. Confirmar com o Product Owner a autoria, a intencao e a mensagem do
+       commit VS_07, e se agrupar 21 arquivos em um unico commit e aceitavel
+       frente ao processo (o item 7.3 do processo sugere commit final por
+       missao). Nao desfazer nem reescrever o commit sem autorizacao.
+   A2. Decidir como o historico documental deve referir-se ao estado limpo:
+       os relatorios antigos nao podem ser reescritos (item 8.1 do processo),
+       entao o inventario deve ser o ponto de transicao entre "arquivos M/??"
+       e "arquivos versionados no VS_07".
+   A3. Revisar, uma a uma, as oito fixtures quanto a durabilidade do cleanup.
+       Em test_checkout.py:63-77 o teardown apaga as tabelas em ordem segura e
+       chama drop_all; conferir se as outras sete tem cobertura equivalente
+       caso o segundo commit falhe.
+   A4. Confirmar que a coexistencia de `default=True` (Python) e
+       `server_default=true()` (banco) e intencional e compativel com as
+       migrations que usam sa.true(), sem divergencia de schema entre
+       create_all e Alembic.
+   A5. Avaliar, como decisao de arquitetura, se a ausencia de relationship
+       ORM entre Inventory e ProductVariant deve permanecer. A correcao atual
+       e local nas fixtures; novos seeds podem repetir o erro se copiarem o
+       padrao de add_all unico.
+   A6. Confirmar que o teste unitario novo e suficiente como guarda de DDL,
+       lembrando que ele compila em memoria e nao prova comportamento do
+       PostgreSQL real. A evidencia real esta no 0.57 (134 -> 12 erros) e no
+       0.59 (149 passed).
+   A7. Verificar se o aviso StarletteDeprecationWarning continua fora do
+       escopo ou se merece missao propria.
+   A8. Atualizar STATUS_DO_PROJETO.md e o historico de relatorios em missao
+       propria, com autorizacao explicita, para refletir 0.44 a 0.62, a
+       execucao real em PostgreSQL e o estado da M-044.
+   A9. Confirmar que a M-044 so deve ser fechada apos revisao humana das
+       Missoes 20, 22, 23, 24, 25 e 26, com Relatorio_0.44.txt criado somente
+       nesse fechamento.
+
+=====================================================
+11. LIMITACOES DA INSPECAO
+=====================================================
+   - Nenhum pytest foi executado nesta missao, por proibicao expressa. As
+     contagens de passed/failed/errors foram lidas dos relatorios, nao
+     reproduzidas.
+   - Nenhuma conexao com PostgreSQL foi aberta e nenhum comando Alembic foi
+     executado. Nao ha evidencia nova de banco nesta missao.
+   - Nao foi possivel entrevistar o autor do commit VS_07; a autoria e a
+     intencao foram inferidas apenas dos metadados do Git e da composicao do
+     commit.
+   - Nao existe diff de working tree para inspecionar, porque a arvore esta
+     limpa. A comparacao usa HEAD^..HEAD. Se algo tiver sido omitido no ato
+     do commit, so nao seria detectavel consultando fontes externas ao
+     repositorio; todos os arquivos previamente conhecidos estao presentes.
+   - Nao foram examinados branches locais ou remotos diferentes de
+     m-044-postgres e origin/m-044-postgres.
+   - Nao foi emitido veredito tecnico: "o testes passaram" nao foi tratado
+     como prova de correcao automatica, conforme exigencia da missao.
+   - Relatorios 0.53 a 0.61 passaram a fazer parte do HEAD e nao foram
+     alterados nesta missao, em conformidade com a regra de nao reescrever
+     relatorios entregues.
+
+=====================================================
+12. CONFIRMACAO DE AUSENCIA DE ALTERACOES
+=====================================================
+   [x] Nenhum codigo de producao foi alterado nesta missao.
+   [x] Nenhum teste foi alterado ou executado nesta missao.
+   [x] Nenhuma migration, configuracao ou documento oficial foi alterado.
+   [x] Nenhum relatorio anterior (0.53 a 0.61) foi alterado.
+   [x] Nenhum banco foi acessado; nenhum dado foi lido ou escrito em PostgreSQL.
+   [x] Nenhum comando Alembic, pytest, SQL manual ou SQLite foi executado.
+   [x] Nenhum commit, push, stash, checkout, reset, clean ou git add foi
+       executado.
+   [x] Unico arquivo criado: App/Relatorio_0.62.txt.
+   Estado Git final: o mesmo do inicio, acrescido de ?? Relatorio_0.62.txt.
+
+=====================================================
+13. CRITERIOS DE ACEITACAO
+=====================================================
+   [x] Objetivo e escopo registrados.
+   [x] Estado inicial do Git e branch registrados.
+   [x] Composicao do commit VS_07 identificada e explicada como divergencia
+       de estado, nao de conteudo.
+   [x] Lista dos 12 arquivos modificados/novos registrada.
+   [x] Resumo individual de cada alteracao registrado.
+   [x] Relacao de cada alteracao com os problemas A e B registrada.
+   [x] Comportamento anterior e atual descritos.
+   [x] Evidencias dos relatorios e do Git registradas.
+   [x] Conteudo original recuperado e validado por hashes.
+   [x] Alteracoes sem justificativa clara sinalizadas.
+   [x] Divergencias entre relatorios e codigo/estado atual registradas.
+   [x] Pontos de auditoria para as Missoes 27, 28 e 29 listados.
+   [x] Limitacoes da inspecao registradas.
+   [x] Confirmado que nenhum codigo, teste ou banco foi alterado.
+   [ ] Aprovacao ou reprovacao das correcoes: NAO pretendida nesta missao.
+   [ ] M-044 encerrada: NAO; depende de revisao humana do Product Owner.
+
+=====================================================
+14. CONCLUSAO TECNICA
+=====================================================
+O inventario foi concluido. As 12 alteracoes de codigo/teste foram
+identificadas, lidas na integra, comparadas com o conteudo original em HEAD^
+e ligadas a dois problemas distintos e documentados:
+   - Problema A: DDL `DEFAULT true()` invalido, 134 erros de setup, corrigido
+     em tres modelos com guarda unitaria;
+   - Problema B: violacao da FK inventory.variant_id por ordem de INSERT em
+     fixtures, 17 failed + 12 errors, corrigida em oito fixtures com dois
+     commits.
+
+A comparacao e confiavel: os hashes do original e do atual coincidem com os
+valores registrados no Relatorio_0.56.txt, o volume do diff coincide com o
+Relatorio_0.58.txt e os numeros de linha conferem.
+
+O ponto que exige atencao imediata na auditoria nao e o codigo, mas o estado
+do Git: o commit VS_07, feito apos a Missao 25 e fora do fluxo relatado,
+moveu todas as alteracoes da area de trabalho para o historico. Isso nao
+altera o conteudo inventariado, mas precisa de explicacao do Product Owner.
+
+Este relatorio NAO aprova nem reprova as correcoes. Destina-se exclusivamente
+a orientar as Missoes 27, 28 e 29 e a revisao humana. A M-044 continua aberta e
+Relatorio_0.44.txt continua reservado ao fechamento autorizado.
+
+FIM DO RELATORIO
