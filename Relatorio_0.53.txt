@@ -1,0 +1,224 @@
+RELATORIO 0.53
+=====================================================
+Missão: M-044 - Retomada da pre-verificacao em PostgreSQL real (Etapa 1, sem execucao)
+Fase: 8 - Homologacao
+Inicio: 2026-11-29
+Conclusao: 2026-11-29 (pre-verificacao concluida; execucao real nao iniciada)
+Executado por: opencode/big-pickle
+Revisado por: pendente (revisao humana ainda nao realizada)
+Status final: NAO CONCLUIDA
+Classificacao: BLOQUEADA na Etapa 1 - aguardando autorizacao do Product Owner
+
+=====================================================
+1. OBJETIVO
+=====================================================
+Registrar, sem qualquer execucao tecnica, a pre-verificacao de seguranca da
+M-044 apos o Product Owner ter configurado e conferido os dois bancos
+exclusivos de teste, mantendo as duas frentes separadas e sem expor segredos.
+
+=====================================================
+2. O QUE FOI ENTREGUE
+=====================================================
+2.1 Variaveis no processo de execucao (apenas presenca, sem valores):
+   - TEST_DATABASE_URL: presente, nao vazia.
+   - DATABASE_URL: presente, nao vazia.
+   - APP_ENV, SECRET_KEY, SESSION_COOKIE_SECURE e PYTEST_ADDOPTS: ausentes
+     no processo verificado.
+   A checagem foi feita no processo usado pelo agente; processos filhos
+   Python/Alembic herdariam os mesmos valores. Se a execucao real ocorrer em
+   outra sessao do PowerShell, a conferencia deve ser repetida nela.
+
+2.2 Esquema e destino das URLs (somente componentes nao secretos):
+   - TEST_DB_SUITE: sintaxe valida, esquema postgresql+psycopg2, host, porta e
+     nome do banco conferidos contra o mapeamento aprovado. Resultado:
+     conferido.
+   - TEST_DB_MIGRATIONS: sintaxe valida, esquema postgresql+psycopg2, host,
+     porta e nome do banco conferidos contra o mapeamento aprovado. Resultado:
+     conferido.
+   - As duas URLs sao distintas. Nenhum valor de URL, host, usuario, senha ou
+     query string e registrado neste relatorio.
+   - O esquema confere com o driver declarado em backend/requirements.txt:7
+     (psycopg2-binary==2.9.12). Conforme o runbook, validade sintatica,
+     compatibilidade tecnica e identidade do destino sao verificacoes
+     independentes; nenhuma prova as outras.
+
+2.3 Arquivos locais com potencial de sobrescrita:
+   - backend/.env, backend/.env.local, backend/.env.test, App/.env e .env na
+     raiz: inexistentes.
+   - Unico arquivo relacionado: App/.env.example, que nao e carregado (config.py
+     le apenas ".env" do diretorio de trabalho).
+   - alembic.ini:5: sqlalchemy.url vazio.
+   - pytest.ini: sem addopts. Ausentes: tox.ini, setup.cfg, pyproject.toml,
+     .envrc, sitecustomize.py, usercustomize.py e plugins extras. Sem
+     pytest-xdist em requirements.txt. PYTEST_ADDOPTS ausente.
+   - conftest.py:9 redireciona DATABASE_URL para TEST_DATABASE_URL;
+     comportamento esperado da frente 1, nao uma sobrescrita indevida.
+   - Existe backend/test_backend.db (residuo SQLite), mas o fallback nao sera
+     usado porque TEST_DATABASE_URL esta definida e nao vazia.
+
+2.4 Condicoes do runbook:
+   - Mapeamento frente -> variavel -> alias coerente: suíte pytest ->
+     TEST_DATABASE_URL -> TEST_DB_SUITE; Alembic -> DATABASE_URL ->
+     TEST_DB_MIGRATIONS.
+   - APP_ENV=test e definido por conftest.py:4 apenas no pytest; nao esta
+     explicitamente definido no processo.
+   - SECRET_KEY nao esta definida no processo. E obrigatoria em config.py:19;
+     conftest.py:3 fornece valor de teste somente ao pytest, e env.py nao
+     carrega conftest.
+   - SESSION_COOKIE_SECURE nao foi elevado pela sessao; conftest.py:5 define
+     false no pytest. No Alembic o default do Settings e True, mas nenhum
+     cookie e emitido nesse processo.
+   - Sem paralelismo externo: pytest.ini sem addopts, PYTEST_ADDOPTS ausente,
+     sem xdist. O teste interno usa ThreadPoolExecutor(max_workers=2) em
+     tests/integration/test_checkout_concurrency.py:79-80, conforme previsto.
+   - get_settings() usa lru_cache: as variaveis ja estao no ambiente antes da
+     inicializacao do processo.
+
+2.5 Caminhos e comandos x backend real:
+   - "cd backend" corresponde a C:\Loja_estatica\App\backend, com app/, tests/,
+     pytest.ini, alembic.ini e requirements.txt.
+   - python, pytest e alembic: disponiveis (somente resolucao de comando, sem
+     execucao).
+   - script_location = app/db/migrations existe, com as 10 revisoes 0001 a
+     0010. Referencias de codigo conferidas: config.py:19-20, conftest.py:3-9,
+     env.py:20,30, requirements.txt:7 e o teste de concorrencia.
+
+=====================================================
+3. O QUE FICOU DE FORA
+=====================================================
+- Execucao de pytest, Alembic, SQL, conexao com banco, DDL, DML ou SELECT:
+  nao executados. Motivo: a missao exige autorizacao explicita do Product Owner
+  para validacao real e esta etapa foi solicitada somente como pre-verificacao.
+- Injeção de APP_ENV ou SECRET_KEY: nao realizada, para nao alterar
+  configuracoes.
+- Atualizacao de STATUS_DO_PROJETO.md: nao realizada; o runbook exige que
+  ocorra somente no fechamento da missao.
+- Relatorio_0.44.txt: nao criado; permanece reservado ao fechamento final da
+  M-044 apos execucao autorizada.
+- Nenhum arquivo de codigo, teste, migration, configuracao ou decisao alterado.
+
+=====================================================
+4. ARQUIVOS CRIADOS OU ALTERADOS
+=====================================================
+- App/Relatorio_0.53.txt: criado nesta sessao, seguindo a numeracao sequencial
+  dos relatorios da pasta App (0.52 -> 0.53). Nenhum outro arquivo criado,
+  alterado ou removido.
+
+=====================================================
+5. DECISOES
+=====================================================
+Tomadas: nenhuma. D-01, D-02 e D-12 permanecem conforme docs/DECISOES.md.
+Surgidas (pendentes): nenhuma. Nenhuma decisao pendente foi resolvida ou
+ampliada nesta pre-verificacao.
+
+=====================================================
+6. TESTES
+=====================================================
+Comando executado: nenhum comando de teste, Alembic ou banco.
+Resultado: sem evidencia de execucao real; nenhum teste passou, falhou ou foi
+coletado nesta sessao.
+Nao executado:
+  - Frente 1 (python -m pytest -q em TEST_DB_SUITE): nao executada; sem
+    autorizacao do Product Owner para validacao real.
+  - Frente 2 (alembic upgrade head / current / check / downgrade base em
+    TEST_DB_MIGRATIONS): nao executada; sem autorizacao e com SECRET_KEY
+    ausente no processo.
+  - Verificacoes realizadas: somente leitura de arquivos e checagem booleana
+    da presenca de variaveis de ambiente, sem imprimir valores.
+
+=====================================================
+7. CRITÉRIOS DE ACEITAÇÃO
+=====================================================
+  [x] Os dois databases foram identificados por alias e finalidade antes de
+      qualquer execucao.
+  [x] O mapeamento frente -> variavel -> alias foi declarado e conferido.
+  [x] O Product Owner informou que os bancos sao exclusivos de teste e nao
+      contem dados reais; a conferencia local dos componentes nao secretos
+      resultou "conferido" para ambos.
+  [x] Ausencia de guard automatico (R-01) registrada como risco conhecido,
+      nao como garantia.
+  [x] TEST_DATABASE_URL definida, nao vazia, sintaticamente valida, com
+      esquema compativel com psycopg2, apontando ao alias autorizado; fallback
+      SQLite e substituicao por DATABASE_URL nao serao usados na frente 1.
+  [x] DATABASE_URL definida, nao vazia, distinta da outra e associada ao alias
+      TEST_DB_MIGRATIONS; TEST_DATABASE_URL nao foi confundida com a variavel
+      usada por env.py.
+  [x] Nenhuma URL, host, usuario ou senha registrado neste relatorio.
+  [x] Sem paralelismo externo configurado; teste de concorrencia interno
+      localizado conforme o runbook.
+  [x] Nenhum arquivo de codigo, migration, configuracao ou decisao alterado.
+  [ ] Frente 1 executada em TEST_DB_SUITE: NAO executada; sem autorizacao.
+  [ ] Frente 2 executada em TEST_DB_MIGRATIONS: NAO executada; sem autorizacao
+      e com SECRET_KEY ausente.
+  [ ] Revisao 0010 (head) confirmada por evidencia real: NAO; nenhum Alembic
+      executado.
+  [x] Relatorio_0.53.txt criado respeitando a sequencia dos relatorios da
+      pasta App; Relatorio_0.44.txt segue reservado ao fechamento da M-044.
+
+=====================================================
+8. PROBLEMAS, RISCOS E DIVIDAS TECNICAS
+=====================================================
+- BLOQUEIO para a frente 2: SECRET_KEY ausente no processo. config.py:19 a
+  exige; conftest.py:3 cobre apenas o pytest e env.py nao carrega conftest.
+  A validacao Alembic falharia na chamada a get_settings() se iniciada agora.
+- PENDENCIA formal do runbook: APP_ENV nao esta explicitamente definido como
+  test no processo (o pytest o obtem por setdefault).
+- R-01: nao existe protecao automatica contra banco incorreto; a aparencia da
+  URL nao prova identidade nem seguranca do destino. A confirmacao depende do
+  Product Owner e deve ser local, fora da conversa.
+- A checagem das variaveis ocorreu no processo do agente. Se a execucao for em
+  outra sessao do PowerShell, repetir a conferencia nela antes de prosseguir.
+- Nenhuma evidencia real de PostgreSQL foi obtida; a M-044 continua aberta.
+- Divergencia preexistente: STATUS_DO_PROJETO.md registra relatorios ate 0.43,
+  enquanto a pasta App contem relatorios ate 0.52. Nao foi corrigida.
+
+=====================================================
+9. DIVERGENCIAS ENTRE DOCUMENTACAO E CODIGO
+=====================================================
+- STATUS_DO_PROJETO.md desatualizado quanto a sequencia de relatorios (0.43 vs
+  0.52). Codigo e arquivos vencem; registrado, nao alterado.
+- AGENTS.md secao 7 ainda lista D-01 e D-02 como pendentes, embora
+  docs/DECISOES.md as registre como decididas. Divergencia preexistente,
+  registrada na ficha M-044 e nao corrigida nesta missao.
+- Ficha e runbook registram o estado de 2026-11-27 sem URLs configuradas;
+  agora as duas variaveis estao presentes, mas SECRET_KEY e APP_ENV continuam
+  ausentes explicitamente no processo.
+
+=====================================================
+10. COMO VERIFICAR
+=====================================================
+- Conferir a listagem de Relatorio_*.txt na raiz de App e o modelo em
+  docs/00_PROCESSO_E_MISSOES.md, secao 8.2.
+- Conferir, na sessao que executara a frente, apenas a presenca das variaveis
+  por checagem booleana, sem imprimir valores.
+- Conferir a ausencia de .env com Test-Path e os trechos de codigo:
+  config.py:19-20, conftest.py:3-9, alembic.ini:5, pytest.ini:1-3 e
+  env.py:20,30.
+- Nao ha comando de execucao autorizado neste momento; nao executar pytest,
+  Alembic, SQL, conexao, DDL ou DML.
+
+=====================================================
+11. DOCUMENTOS ATUALIZADOS
+=====================================================
+- App/Relatorio_0.53.txt: unico documento alterado nesta sessao.
+- STATUS_DO_PROJETO.md, docs/DECISOES.md, ficha e runbook M-044: nao
+  alterados.
+
+=====================================================
+12. GIT
+=====================================================
+Nao verificado nesta pre-verificacao: nenhum comando Git foi executado. Nenhum
+commit, push, stash, checkout ou alteracao de indice foi realizado por esta
+sessao.
+
+=====================================================
+13. PRÓXIMA MISSÃO SUGERIDA
+=====================================================
+M-044 - execucao autorizada das duas frentes em PostgreSQL real. O Product
+Owner deve, na mesma sessao que executara os comandos e sem imprimir ou gravar
+valores, injetar APP_ENV=test e uma SECRET_KEY de teste, reafirmar localmente
+(fora da conversa) o mapeamento alias -> destino e autorizar explicitamente a
+execucao. A frente 1 vira primeiro; a frente 2 somente apos a confirmacao da
+SECRET_KEY. Ate la, nenhuma validacao real deve ser iniciada.
+
+FIM DO RELATORIO

@@ -51,13 +51,16 @@ def seed_last_unit(clean_db) -> uuid.UUID:
                 category,
                 product,
                 variant,
-                Inventory(
-                    id=uuid.uuid4(),
-                    variant_id=variant_id,
-                    quantity=1,
-                    low_stock_threshold=0,
-                ),
             ]
+        )
+        db.commit()
+        db.add(
+            Inventory(
+                id=uuid.uuid4(),
+                variant_id=variant_id,
+                quantity=1,
+                low_stock_threshold=0,
+            )
         )
         db.commit()
     return variant_id

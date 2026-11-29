@@ -276,6 +276,11 @@ def seed_low_stock_scenario() -> None:
                     price_cents=1000,
                     is_active=False,
                 ),
+            ]
+        )
+        db.commit()
+        db.add_all(
+            [
                 Inventory(
                     id=uuid.uuid4(),
                     variant_id=low_variant_id,

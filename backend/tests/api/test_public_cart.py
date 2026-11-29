@@ -57,6 +57,11 @@ def cart_data():
                     sku="ARQUIVADA",
                     price_cents=500,
                 ),
+            ]
+        )
+        db.commit()
+        db.add_all(
+            [
                 Inventory(
                     id=uuid.uuid4(),
                     variant_id=active_variant_id,

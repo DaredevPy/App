@@ -1,0 +1,287 @@
+RELATORIO 0.61
+=====================================================
+Missao: Missao 25 - Teste de reversao das migrations no PostgreSQL real
+Fase: 8 - Homologacao
+Inicio: 2026-11-29
+Conclusao: 2026-11-29
+Executado por: opencode/big-pickle
+Revisado por: pendente (revisao humana ainda nao realizada)
+Status final: CONCLUIDA COM RESSALVAS
+Classificacao: DOWNGRADE BASE EXECUTADO COM SUCESSO EM loja_test_migrations;
+               M-044 NAO ENCERRADA; REVISAO HUMANA DO PO PENDENTE
+
+=====================================================
+1. OBJETIVO E ESCOPO
+=====================================================
+Executar o teste de reversao das migrations com Alembic, exclusivamente no
+banco PostgreSQL loja_test_migrations, utilizando:
+   python -m alembic downgrade base
+
+A autorizacao do Product Owner foi condicionada as pre-verificacoes e a
+confirmacao de que o banco pode ser totalmente descartado. Foi expressamente
+proibido: acessar PostgreSQL 15 na porta 5432, acessar outros bancos, executar
+pytest, alterar codigo/modelos/migrations/configuracoes, criar/editar/excluir
+migrations, executar stamp/revision/merge ou outros comandos Alembic fora do
+escopo, e executar downgrade antes de concluir as verificacoes.
+
+Escopo respeitado. Nenhuma acao foi ampliada silentemente.
+
+=====================================================
+2. PRE-VERIFICACOES (ETAPA 1)
+=====================================================
+Realizadas no diretorio C:\Loja_estatica\App\backend, localmente, sem exibir
+valores secretos ou URLs completas.
+
+   [x] APP_ENV presente e nao vazio: OK (valor "test").
+   [x] SECRET_KEY presente e nao vazia: OK.
+   [x] DATABASE_URL presente, nao vazia e sem espacos: OK.
+   [x] Driver: postgresql+psycopg2: OK.
+   [x] Host: 127.0.0.1: OK.
+   [x] Porta: 5433: OK.
+   [x] Banco: loja_test_migrations: OK.
+   [x] Nao SQLite e nao loja_test_suite/BD_AULA_3/MUSEU/postgres/ecommerce: OK.
+   [x] URL sem parametros de query que redirecionem host/porta/banco: OK
+       (chaves de query: nenhuma).
+   [x] app/db/migrations/env.py usa get_settings().database_url: OK.
+   [x] env.py nao menciona TEST_DATABASE_URL: OK.
+   [x] alembic.ini sem sqlalchemy.url fixo e com script_location =
+       app/db/migrations: OK.
+   [x] Destino efetivo de get_settings().database_url reconferido no processo
+       e igual a DATABASE_URL autorizado: OK.
+
+Resultado: PASS. A etapa de inspecao somente de leitura foi iniciada somente
+apos esse resultado.
+
+=====================================================
+3. BANCO EFETIVAMENTE UTILIZADO
+=====================================================
+Destino autorizado e confirmado, sem credenciais:
+   driver: postgresql+psycopg2
+   host: 127.0.0.1
+   porta: 5433
+   banco: loja_test_migrations
+
+A identidade tambem foi confirmada no servidor por consulta somente de leitura:
+   current_database() = loja_test_migrations
+   inet_server_addr() = 127.0.0.1/32
+   inet_server_port() = 5433
+
+Nenhuma URL completa, senha, token ou SECRET_KEY foi registrada neste
+relatorio.
+
+=====================================================
+4. INSPECAO SOMENTE DE LEITURA (ETAPA 2)
+=====================================================
+Conexao aberta somente contra loja_test_migrations, com sessao configurada
+como READ ONLY e finalizada com rollback. Nao foram executados INSERT,
+UPDATE, DELETE, DROP, TRUNCATE ou qualquer operacao de escrita nesta etapa.
+
+Tabelas encontradas antes do downgrade (15):
+   alembic_version, audit_events, categories, coupons, inventory,
+   inventory_movements, login_attempts, order_items, orders,
+   product_variants, products, roles, stores, user_sessions, users
+
+Comparacao com o metadata da aplicacao importado de app.models:
+   - tabelas esperadas ausentes: nenhuma;
+   - tabelas extras desconhecidas: nenhuma;
+   - views: nenhuma;
+   - sequences: nenhuma.
+
+Contagem de linhas por tabela:
+   alembic_version      = 1
+   audit_events         = 0
+   categories           = 0
+   coupons              = 0
+   inventory            = 0
+   inventory_movements  = 0
+   login_attempts       = 0
+   order_items          = 0
+   orders               = 0
+   product_variants     = 0
+   products             = 0
+   roles                = 0
+   stores               = 0
+   user_sessions        = 0
+   users                = 0
+
+Revisao em alembic_version antes do downgrade: 0010.
+
+Conclusao da inspecao: nao havia dados de aplicacao, tabelas desconhecidas,
+views, sequences ou qualquer estrutura inesperada. A unica linha presente era
+a revisao Alembic esperada apos a Missao 24. Nao houve duvida que exigisse
+interromper e consultar o Product Owner.
+
+Observacao tecnica: a primeira tentativa de abrir a conexao direta falhou por
+incompatibilidade de formato entre a URL SQLAlchemy e o DSN aceito por
+psycopg2. Nenhuma consulta foi executada nessa tentativa e nenhum valor foi
+copiado para arquivo do projeto. A conexao foi refeita passando host, porta,
+banco, usuario e senha como parametros separados lidos da variavel de
+ambiente, sem exibicao de credenciais.
+
+=====================================================
+5. REVERSAO EXECUTADA (ETAPA 3)
+=====================================================
+Comando: python -m alembic downgrade base
+Diretorio: C:\Loja_estatica\App\backend
+Inicio: 2026-11-29T16:08:04.8972116-03:00
+Fim:    2026-11-29T16:08:08.1107846-03:00
+Duracao medida no processo: 3,21 s
+Codigo de saida: 0
+Saida completa: nenhuma (o logger esta em nivel WARN e nao emitiu mensagens).
+Erros: nenhum.
+Avisos: nenhum.
+
+Nao houve tentativa de corrigir falhas, porque nao houve falha.
+
+=====================================================
+6. VERIFICACOES POSTERIORES (ETAPA 4)
+=====================================================
+6.1 python -m alembic current
+   Inicio: 2026-11-29T16:08:13.2298265-03:00
+   Fim:    2026-11-29T16:08:15.9283949-03:00
+   Duracao medida no processo: 2,70 s
+   Codigo de saida: 0
+   Saida completa: nenhuma.
+   Interpretacao: nenhuma revisao ativa, coerente com base.
+
+6.2 Consulta somente de leitura pos-downgrade:
+   current_database() = loja_test_migrations
+   server_addr/porta  = 127.0.0.1/32 : 5433
+   Tabelas restantes  = alembic_version
+   Views              = nenhuma
+   Sequences          = nenhuma
+   Linhas em alembic_version = 0
+
+6.3 Confirmacoes:
+   [x] A tabela de controle alembic_version permanece, mas sem revisao.
+   [x] Todas as tabelas gerenciadas pelas migrations foram removidas.
+   [x] Nao ha tabelas de aplicacao residuais.
+   [x] O banco continua existindo e acessivel em loja_test_migrations.
+   [x] Nenhum novo upgrade foi executado.
+   [x] Nenhuma outra operacao Alembic foi executada apos o current.
+
+Resultado das verificacoes posteriores: PASS. Nao houve divergencia a registrar.
+
+=====================================================
+7. ARQUIVOS ALTERADOS OU NAO ALTERADOS
+=====================================================
+Criado nesta missao:
+   - App/Relatorio_0.61.txt
+
+Nao alterados nesta missao:
+   - codigo, modelos, migrations, configuracoes, testes, documentacao oficial,
+     relatorios anteriores, alembic.ini, env.py e script.py.mako;
+   - backend/test_backend.db;
+   - ficha e runbook da M-044;
+   - STATUS_DO_PROJETO.md, docs/DECISOES.md e AGENTS.md.
+
+A unica mudanca de estado no banco foi a esperada reversao do schema em
+loja_test_migrations, autorizada nesta missao.
+
+=====================================================
+8. SITUACAO DO GIT ANTES E DEPOIS
+=====================================================
+Antes e depois da execucao, git status --short --branch apresentou o mesmo
+estado:
+   Branch: m-044-postgres, com upstream origin/m-044-postgres.
+   M backend/app/models/category.py
+   M backend/app/models/product_variant.py
+   M backend/app/models/user.py
+   M backend/tests/api/test_admin_coupons.py
+   M backend/tests/api/test_admin_inventory.py
+   M backend/tests/api/test_admin_orders.py
+   M backend/tests/api/test_admin_sales_report.py
+   M backend/tests/api/test_checkout.py
+   M backend/tests/api/test_public_cart.py
+   M backend/tests/integration/test_checkout_concurrency.py
+   M backend/tests/integration/test_order_service.py
+   ?? Relatorio_0.53.txt
+   ?? Relatorio_0.54.txt
+   ?? Relatorio_0.55.txt
+   ?? Relatorio_0.56.txt
+   ?? Relatorio_0.57.txt
+   ?? Relatorio_0.58.txt
+   ?? Relatorio_0.59.txt
+   ?? Relatorio_0.60.txt
+   ?? backend/tests/unit/test_boolean_defaults.py
+
+Apos este relatorio, a unica adicao e ?? Relatorio_0.61.txt.
+
+Hashes SHA-256 conferidos antes e depois, todos inalterados:
+   B1F795DEEF564F44E45A51716C90EEF62ACBCEC192072A18614903D02F4CC1E4
+     backend/alembic.ini
+   C26F88945CF06B93FC4D6982F1DFEE7AFA1691EA2E640DA792A45DC4B7F8D621
+     backend/app/db/migrations/env.py
+   114D2C8DAF1106848CE42D0C5F13A4D0056EC4205DFC568999D988C131BB8C54
+     backend/app/db/migrations/script.py.mako
+   DF9F0945D218ADF30B2ED60D34FF5E18A79950174D37A7116E87E9D74E3E6C96
+     versions/0001_initial_schema.py
+   C8A2315155391228236E067465FFDC0361CF3B191CFED434EEA687BECD5473CC
+     versions/0002_security_tables.py
+   FEDAA44DF607CB1E82CC91FA6CCFBCA9CA18C050145C2E827B6F176BB3931DA1
+     versions/0003_login_attempts.py
+   1CC2ED92C06C0AED98C509EC896810D0C68606F2777A82C53C3C026D1683DF61
+     versions/0004_audit_events.py
+   68A5AA4CA9A0A8CBC9304CA9E9EA49A83D90AAE452F4D60C2D0A2E5985745429
+     versions/0005_categories.py
+   CC7AC18DCEF8FE497E9D2CEF913025331B5307D30EFFFDF4119BA76FB3E7B2E8
+     versions/0006_products.py
+   56C70BF06715C61A6E23C8B53DE3AD0073472D4245FFE71F25470F9718A1259F
+     versions/0007_product_variants.py
+   D51FDB7B3DF6534595977AE63F869792861696BDB24DBC39F13846E813AA23E4
+     versions/0008_inventory_tables.py
+   6CED77204D98B27BCE412062A872FF0CABE65E9AC50217C98C1FEE5A95EE54B6
+     versions/0009_coupons.py
+   23C9399E24E3EB85A113AB240607EC6362187D57AD6E937D0F0B37E6F99E4C3B
+     versions/0010_order_tables.py
+   BF7AEB048CE6816D2BC512E3B408B0CFB83DB506A1225543A5373DF79ACBA663
+     backend/app/models/category.py
+   B431928A8C0483563FF3815B39C42070914657504D2085B19A636955E5A46058
+     backend/app/models/product_variant.py
+   3CA2D808B1474D854A6B59E09561D5340C163E83991F7301B0AB82BC94425024
+     backend/app/models/user.py
+   F5B623F791D0F6507AEABA46BAD2AC229A186C36C2AFE8DBE51369CEAFDD55E5
+     backend/test_backend.db
+
+Nenhum commit, push, stash, checkout, merge, rebase, clean, git add ou git
+reset foi executado. Nenhuma alteracao de indice ocorreu.
+
+=====================================================
+9. LIMITACOES E PROBLEMAS ENCONTRADOS
+=====================================================
+- Houve uma tentativa inicial de conexao direta com formato de DSN incompativel,
+  sem execucao de consulta e sem registro do valor em arquivo. A conexao foi
+  refeita com parametros separados e a inspecao prosseguiu normalmente.
+- A confirmacao de que o banco pode ser descartado tambem se apoiou na
+  autorizacao explicita do Product Owner e na inspecao somente de leitura
+  realizada nesta missao; nao foi presumida apenas pelo nome do banco.
+- Nao foi executado pytest, SQL de escrita, SQLite, acesso a porta 5432 ou a
+  qualquer outro banco.
+- R-01: nao existe guard automatico contra destino incorreto; a protecao
+  continuou procedural, baseada em pre-verificacao local e leitura do env.py.
+- Divergencia preexistente: STATUS_DO_PROJETO.md registra relatorios ate
+  0.43, enquanto a pasta App contem relatorios ate 0.61. Nao corrigida.
+- Divergencia preexistente: AGENTS.md secao 7 lista D-01 e D-02 como
+  pendentes, embora docs/DECISOES.md as registre como decididas.
+- Relatorio_0.44.txt nao foi criado, conforme o limite da missao.
+
+=====================================================
+10. CONCLUSAO TECNICA
+=====================================================
+O teste de reversao foi concluido com sucesso tecnico:
+   - pre-verificacoes: PASS;
+   - inspecao somente de leitura: PASS, sem dados ou estruturas inesperadas;
+   - downgrade base: codigo de saida 0, sem erro e sem aviso;
+   - alembic current apos o downgrade: codigo 0, sem revisao ativa;
+   - tabela alembic_version preservada e vazia;
+   - tabelas gerenciadas pelas migrations removidas;
+   - banco loja_test_migrations preservado.
+
+Com as Missoes 24 e 25, as operacoes autorizadas da Frente 2 (upgrade head,
+current, check e downgrade base, com verificacoes posteriores) foram executadas
+em PostgreSQL real e registradas. Contudo, a M-044 NAO e encerrada nesta
+missao. A conclusao final depende de revisao humana do Product Owner,
+conforme determinado no escopo, e o Relatorio_0.44.txt permanece reservado
+ao fechamento autorizado.
+
+FIM DO RELATORIO

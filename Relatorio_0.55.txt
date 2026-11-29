@@ -1,0 +1,270 @@
+RELATORIO 0.55
+=====================================================
+Missao: M-044 - Execucao da Frente 1 (suite pytest em PostgreSQL real)
+Fase: 8 - Homologacao
+Inicio: 2026-11-29
+Conclusao: 2026-11-29 (Frente 1 executada; Frente 2 nao executada)
+Executado por: opencode/big-pickle
+Revisado por: pendente (revisao humana ainda nao realizada)
+Status final: NAO CONCLUIDA
+Classificacao: FRENTE 1 EXECUTADA COM FALHA; M-044 PERMANECE ABERTA
+
+=====================================================
+1. OBJETIVO
+=====================================================
+Executar exclusivamente a Frente 1 da M-044: validar a suite pytest contra
+PostgreSQL real no banco autorizado pelo Product Owner, registrando o resultado
+real, os erros e as evidencias de uso efetivo do PostgreSQL, sem executar
+Alembic, SQL manual, downgrade, paralelismo externo ou operacoes em outros
+bancos.
+
+=====================================================
+2. O QUE FOI ENTREGUE
+=====================================================
+2.1 Autorizacao e escopo:
+   - O Product Owner autorizou a execucao exclusivamente no banco
+     TEST_DB_SUITE, incluindo create_all e drop_all realizados pelas fixtures.
+   - A Frente 2 (TEST_DB_MIGRATIONS / Alembic) NAO foi autorizada nesta
+     missao e NAO foi executada.
+   - A autorizacao nao foi estendida a correcao de codigo, variaveis,
+     configuracao, migrations, outros bancos ou operacoes Git.
+
+2.2 Pre-verificacao executada antes do pytest (sem exposicao de valores):
+   - APP_ENV: presente, nao vazia e igual a "test": CONFERIDO.
+   - SECRET_KEY: presente e nao vazia: CONFERIDO.
+   - TEST_DATABASE_URL: presente, nao vazia, sem espacos apenas: CONFERIDO.
+   - Esquema postgresql+psycopg2: CONFERIDO.
+   - Host, porta e nome do banco comparados localmente aos valores informados
+     pelo Product Owner: CONFERIDO. Os valores nao sao repetidos neste
+     relatorio; apenas o alias TEST_DB_SUITE e o resultado sao registrados.
+   - Destino diferente de TEST_DB_MIGRATIONS, BD_AULA_3 e MUSEU: CONFERIDO.
+   - Nenhum nome de banco com indicio de producao: CONFERIDO.
+   - PYTEST_ADDOPTS ausente e pytest.ini sem addopts: CONFERIDO.
+   - backend/test_backend.db antes da execucao: presente, 262144 bytes,
+     SHA-256 F5B623F791D0F6507AEABA46BAD2AC229A186C36C2AFE8DBE51369CEAFDD55E5.
+   Resultado da pre-verificacao: PASS. O pytest foi iniciado somente apos esse
+   resultado. Nenhuma variavel, arquivo de configuracao ou codigo foi alterado
+   para contornar falhas.
+
+2.3 Comando executado:
+   - Diretorio: C:\Loja_estatica\App\backend
+   - Comando: python -m pytest -q
+   - Sem -n, sem xdist, sem PYTEST_ADDOPTS, sem Alembic, sem SQL manual, sem
+     downgrade e sem operacao em qualquer outro banco.
+   - A saida foi redirecionada para arquivo temporario fora do repositorio,
+     redigida para remover URLs e valores sensiveis e exibida de forma
+     filtrada. O arquivo bruto foi removido apos a leitura.
+
+2.4 Resultado real da execucao:
+   - Codigo de saida: 1.
+   - Inicio: 2026-11-29T13:53:42.9276348-03:00.
+   - Fim: 2026-11-29T13:56:08.5147283-03:00.
+   - Duracao medida no processo: 145,59 s. Duracao informada pelo pytest:
+     134,55 s (0:02:14).
+   - Resumo do pytest: 12 passed, 1 warning, 134 errors em 134.55s.
+   - Aprovados: 12. Reprovados (failed): 0. Erros de setup: 134. Ignorados:
+     0 (nenhuma contagem de skipped na saida). Total coletado: 146.
+   - Os 134 erros ocorreram na fase de setup das fixtures, antes da execucao
+     da logica dos testes afetados. Nao sao classificados como falhas de
+     assertion e nao produzem resultado de negocio aprovado.
+
+2.5 Causa raiz observada nos erros:
+   - Durante Base.metadata.create_all(), o PostgreSQL rejeitou o DDL:
+     "ERRO: erro de sintaxe em ou proximo a \"(\"" apontando para
+     "is_active BOOLEAN DEFAULT true() NOT NULL".
+   - Trecho do SQL enviado, registrado na saida do pytest:
+     CREATE TABLE categories (id UUID NOT NULL, name VARCHAR(120) NOT NULL,
+     slug VARCHAR(120) NOT NULL, description VARCHAR(500),
+     is_active BOOLEAN DEFAULT true() NOT NULL, ...).
+   - Localizacao no codigo (somente leitura, nada alterado):
+     app/models/category.py:25, app/models/product_variant.py:42 e
+     app/models/user.py:55 usam server_default=func.true(), que gera true()
+     no DDL do PostgreSQL.
+   - Nas migrations, o mesmo conceito aparece como sa.true()
+     (0002_security_tables.py:40, 0005_categories.py:17,
+     0007_product_variants.py:23), que compila para true sem parenteses.
+   - Nenhuma correcao foi aplicada. A causa foi registrada como defeito
+     confirmado por evidencia de execucao, nao como suspeita.
+
+2.6 Evidencias de uso efetivo do PostgreSQL:
+   - A pre-verificacao confirmou TEST_DATABASE_URL com esquema
+     postgresql+psycopg2 e destino conferido contra o alias TEST_DB_SUITE.
+   - Os tracebacks mostram
+     sqlalchemy.dialects.postgresql.psycopg2.PGDialect_psycopg2 e
+     psycopg2.errors.SyntaxError proveniente do servidor PostgreSQL, com o
+     SQL CREATE TABLE enviado ao banco.
+   - O fallback SQLite nao foi usado: o hash de backend/test_backend.db
+     apos a execucao e identico ao registrado antes
+     (F5B623F791D0F6507AEABA46BAD2AC229A186C36C2AFE8DBE51369CEAFDD55E5).
+   - Nao foi executada nenhuma consulta SQL manual de confirmacao; a
+     identificacao do destino continua dependendo da conferencia local do
+     Product Owner feita antes da execucao.
+
+2.7 Aviso registrado pelo pytest:
+   - StarletteDeprecationWarning em fastapi/testclient.py:1: usar httpx com
+     starlette.testclient esta depreciado; instalar httpx2. Nao corrigido.
+
+2.8 Estado do Git apos a execucao:
+   - Branch m-044-postgres, com upstream origin/m-044-postgres.
+   - Antes da execucao: ?? Relatorio_0.53.txt e ?? Relatorio_0.54.txt.
+   - Apos a execucao e antes deste relatorio: os mesmos dois arquivos; a
+     suite nao alterou arquivos versionados.
+   - Nenhum commit, push, stash, checkout, merge, rebase, git add ou git reset.
+
+=====================================================
+3. O QUE FICOU DE FORA
+=====================================================
+- Frente 2 (TEST_DB_MIGRATIONS): nao executada; depende de autorizacao
+  independente do Product Owner.
+- Alembic upgrade head / current / check / downgrade base: nao executados.
+- SQL manual, inclusive SELECT current_database(): nao executado.
+- create_all/drop_all manuais: nao executados diretamente; ocorreram apenas
+  dentro das fixtures da suite, conforme autorizado.
+- Operacoes em TEST_DB_MIGRATIONS, BD_AULA_3, MUSEU, banco de producao ou
+  qualquer outro destino: nao realizadas.
+- SQLite como evidencia: nao utilizado; arquivo residual preservado.
+- Paralelismo externo: nao utilizado.
+- Correcao de codigo, migrations, configuracao, variaveis ou documentacao
+  para contornar os erros: nao realizada.
+- Atualizacao de STATUS_DO_PROJETO.md: nao realizada; o status da M-044 e
+  registrado apenas neste relatorio, conforme solicitado.
+- Relatorio_0.44.txt: nao criado; permanece reservado ao fechamento final da
+  M-044 apos a Frente 2.
+- Revisao humana, commit, push e operacoes Git de escrita: nao realizados.
+
+=====================================================
+4. ARQUIVOS CRIADOS OU ALTERADOS
+=====================================================
+- App/Relatorio_0.55.txt: criado nesta sessao, respeitando a sequencia dos
+  relatorios da pasta App (0.54 -> 0.55).
+- Nenhum arquivo de codigo, teste, migration, configuracao, decisao ou status
+  foi criado, alterado ou removido pela execucao ou por esta sessao.
+
+=====================================================
+5. DECISOES
+=====================================================
+Tomadas: nenhuma. D-01, D-02 e D-12 permanecem conforme docs/DECISOES.md.
+Surgidas (pendentes): nenhuma decidida. A necessidade de corrigir
+server_default=func.true() nos modelos e uma recomendacao tecnica deste
+relatorio, nao uma decisao autorizada; depende do Product Owner.
+
+=====================================================
+6. TESTES
+=====================================================
+Comando executado: python -m pytest -q (em C:\Loja_estatica\App\backend).
+Resultado: codigo de saida 1; 12 passed, 0 failed, 134 errors, 0 skipped,
+1 warning; 146 testes coletados; 134,55 s informados pelo pytest.
+Nao executado:
+  - Frente 2 / Alembic: sem autorizacao independente.
+  - SQL manual, downgrade, operacoes em outros bancos: proibidos nesta frente.
+  - SQLite: nao usado como substituto.
+Erros registrados:
+  - 134 erros de setup por sqlalchemy.exc.ProgrammingError / psycopg2.errors.
+    SyntaxError ao executar CREATE TABLE com "DEFAULT true()".
+  - Primeiro erro observado em tests/integration/test_api_categories.py::
+    test_list_without_session_is_denied; o mesmo padrao se repetiu nos testes
+    de integracao seguintes.
+  - Nenhum erro de conexao, autenticacao ou TCP foi observado; o erro e de
+    sintaxe DDL no servidor PostgreSQL apos conexao estabelecida.
+Evidencias: dialecto PGDialect_psycopg2 nos tracebacks, erro psycopg2 com SQL
+CREATE TABLE, pre-verificacao de destino e hash inalterado do arquivo SQLite.
+
+=====================================================
+7. CRITERIOS DE ACEITACAO
+=====================================================
+  [x] Destino validado por alias, com host/porta/banco/driver conferidos
+      contra os valores informados pelo Product Owner, sem expor credenciais.
+  [x] APP_ENV=test, SECRET_KEY e TEST_DATABASE_URL presentes no processo.
+  [x] TEST_DATABASE_URL nao aponta para TEST_DB_MIGRATIONS, BD_AULA_3, MUSEU
+      ou banco com indicio de producao.
+  [x] Fallback SQLite nao utilizado; arquivo test_backend.db preservado.
+  [x] Sem paralelismo externo e sem PYTEST_ADDOPTS.
+  [x] Alembic, downgrade, SQL manual e outros bancos nao executados.
+  [x] Comando executado, resultado e contagens registrados.
+  [x] Erros, aviso e evidencias de PostgreSQL registrados.
+  [x] Nenhuma correcao automatica aplicada.
+  [x] Relatorio_0.55.txt criado na sequencia correta; 0.44 continua reservado.
+  [x] Nenhum arquivo de codigo, migration, configuracao ou decisao alterado.
+  [ ] Frente 1 concluida com sucesso: NAO; 12 aprovados e 134 erros.
+  [ ] Frente 2 executada: NAO; depende de autorizacao independente.
+  [ ] Revisao 0010 (head) confirmada por evidencia real: NAO.
+  [ ] M-044 concluida: NAO.
+
+=====================================================
+8. PROBLEMAS, RISCOS E DIVIDAS TECNICAS
+=====================================================
+- Defeito confirmado: server_default=func.true() em tres modelos gera
+  "DEFAULT true()" no DDL do PostgreSQL, sintaticamente invalido. Isso impede
+  Base.metadata.create_all() nas fixtures e derruba 134 testes no setup.
+  Modelos: app/models/category.py:25, product_variant.py:42, user.py:55.
+- Divergencia entre modelos e migrations: as migrations usam sa.true(),
+  compativel com PostgreSQL; os modelos usam func.true(). A frente 1 exercita
+  apenas o DDL dos modelos, por create_all, e nao as migrations.
+- 134 testes nao produziram resultado de negocio; nao devem ser contados como
+  aprovados nem como reprovados por assertion.
+- R-01: nao existe guard automatico contra banco incorreto; a protecao foi
+  procedural e dependeu da conferencia local do Product Owner.
+- Aviso de depreciacao do Starlette/TestClient registrado, sem correcao.
+- A Frente 2 continua dependente de autorizacao independente; a presenca de
+  SECRET_KEY no processo nao autoriza Alembic nem downgrade.
+- Divergencia preexistente: STATUS_DO_PROJETO.md registra relatorios ate
+  0.43, enquanto a pasta App contem relatorios ate 0.55. Nao foi corrigida.
+- Divergencia preexistente: AGENTS.md secao 7 lista D-01 e D-02 como
+  pendentes, embora docs/DECISOES.md as registre como decididas.
+
+=====================================================
+9. DIVERGENCIAS ENTRE DOCUMENTACAO E CODIGO
+=====================================================
+- A documentacao da M-044 esperava que a suite executasse em PostgreSQL real.
+  A execucao mostrou que o DDL gerado pelos modelos e incompativel com o
+  PostgreSQL neste ponto (incompatibilidade entre create_all e o banco alvo).
+  Registrado como divergencia confirmada por erro real, sem correcao.
+- Codigo dos modelos (func.true()) diverge das migrations (sa.true()) para o
+  mesmo default booleano. Registrado, nao alterado.
+- STATUS_DO_PROJETO.md desatualizado quanto a sequencia de relatorios
+  (0.43 vs 0.55). Codigo e arquivos vencem; registrado, nao alterado.
+- AGENTS.md secao 7 sobre D-01/D-02 permanece divergente de docs/DECISOES.md.
+
+=====================================================
+10. COMO VERIFICAR
+=====================================================
+- Listar Relatorio_*.txt na raiz de App e conferir o modelo em
+  docs/00_PROCESSO_E_MISSOES.md, secao 8.2.
+- Conferir a saida resumida do pytest registrada no item 2.4 e os trechos de
+  DDL e erro dos itens 2.5 e 6.
+- Conferir os locais app/models/category.py:25, product_variant.py:42 e
+  user.py:55, e comparar com as migrations 0002:40, 0005:17 e 0007:23.
+- Conferir o hash de backend/test_backend.db contra o valor do item 2.2.
+- Conferir git status --short --branch em C:\Loja_estatica\App (somente leitura).
+- Nao ha autorizacao para reexecutar a suite nem para executar Alembic neste
+  relatorio; qualquer nova acao depende de missao e autorizacao do PO.
+
+=====================================================
+11. DOCUMENTOS ATUALIZADOS
+=====================================================
+- App/Relatorio_0.55.txt: unico arquivo criado nesta sessao.
+- STATUS_DO_PROJETO.md, docs/DECISOES.md, ficha e runbook M-044: nao
+  alterados. O status da M-044 fica registrado neste relatorio.
+
+=====================================================
+12. GIT
+=====================================================
+Branch: m-044-postgres, com upstream origin/m-044-postgres.
+Antes da execucao: ?? Relatorio_0.53.txt e ?? Relatorio_0.54.txt.
+Depois deste relatorio: ?? Relatorio_0.53.txt, ?? Relatorio_0.54.txt e
+?? Relatorio_0.55.txt.
+Nenhum commit, push, stash, checkout, merge, rebase, git add, git reset ou
+alteracao de indice foi executado.
+
+=====================================================
+13. PROXIMA MISSAO SUGERIDA
+=====================================================
+Propor ao Product Owner uma missao separada para corrigir os server_default
+de func.true() nos tres modelos, com testes e validacao em PostgreSQL real,
+sem alterar este relatorio nem autorizar a Frente 2 implicitamente. Em
+paralelo, a Frente 2 da M-044 (Alembic em TEST_DB_MIGRATIONS) continua
+pendente e exige autorizacao independente e explicita do Product Owner.
+A M-044 NAO deve ser marcada como concluida ate que a Frente 2 seja executada
+e o Relatorio_0.44.txt seja gerado no fechamento autorizado.
+
+FIM DO RELATORIO

@@ -1,0 +1,345 @@
+RELATORIO 0.60
+=====================================================
+Missao: Missao 24 - Validacao real das migrations com Alembic
+Fase: 8 - Homologacao
+Inicio: 2026-11-29
+Conclusao: 2026-11-29 (etapa autorizada encerrada; sem downgrade)
+Executado por: opencode/big-pickle
+Revisado por: pendente (revisao humana ainda nao realizada)
+Status final: CONCLUIDA PARCIALMENTE
+Classificacao: UPGRADE/CURRENT/CHECK OK EM loja_test_migrations; DOWNGRADE NAO
+               AUTORIZADO E NAO EXECUTADO; M-044 PERMANECE ABERTA
+
+=====================================================
+1. IDENTIFICACAO DA MISSAO E AUTORIZACAO
+=====================================================
+Missao 24 autorizada expressamente pelo Product Owner para, em PostgreSQL
+real e exclusivamente no banco loja_test_migrations:
+   - python -m alembic upgrade head;
+   - python -m alembic current;
+   - python -m alembic check;
+   - analise dos resultados dessas tres operacoes.
+
+A autorizacao atual NAO permite alembic downgrade base. O texto da missao
+reserva o downgrade para uma pausa e uma nova confirmacao explicita do
+Product Owner, solicitada separadamente apos a analise destes resultados.
+Nenhuma autorizacao implicita foi presumida.
+
+Fora do escopo e nao executado: pytest, SQL manual, SQLite, stamp, revision,
+merge, outros comandos Alembic, alteracao de codigo/modelos/migrations/
+configuracao/documentacao oficial e operacoes Git de escrita.
+
+=====================================================
+2. PRE-VERIFICACOES OBRIGATORIAS
+=====================================================
+Todas as conferencias abaixo foram feitas localmente, sem imprimir ou
+registrar URLs completas, senhas, tokens ou SECRET_KEY.
+
+   [x] APP_ENV presente, nao vazio e exatamente igual a "test": OK.
+   [x] SECRET_KEY presente e nao vazia: OK.
+   [x] DATABASE_URL presente, nao vazia e sem espacos: OK.
+   [x] Driver da URL: postgresql+psycopg2: OK.
+   [x] Host: 127.0.0.1: OK.
+   [x] Porta: 5433: OK.
+   [x] Banco: loja_test_migrations: OK.
+   [x] Nao aponta para SQLite: OK.
+   [x] Nao aponta para loja_test_suite, BD_AULA_3, MUSEU, postgres ou
+       ecommerce: OK.
+   [x] URL sem parametros de query que redirecionem host/porta/banco: OK
+       (chaves de query: nenhuma).
+   [x] alembic/env.py usa get_settings().database_url nas funcoes offline e
+       online (linhas 20 e 30): OK.
+   [x] alembic/env.py nao menciona TEST_DATABASE_URL: OK.
+   [x] alembic.ini tem sqlalchemy.url vazio e script_location =
+       app/db/migrations: OK.
+   [x] Destino efetivo de get_settings().database_url reconferido no processo
+       e igual a DATABASE_URL autorizado: OK.
+   [x] TEST_DATABASE_URL nao e o destino da frente 2: OK (presente no
+       processo, mas aponta para outro banco e nao e referenciada pelo env.py).
+   [x] Exclusividade do banco: confirmada pela autorizacao explicita do PO e
+       pela documentacao oficial da M-044:
+       docs/missoes/M-044_verificacao_postgres_real.md:61 define
+       TEST_DB_MIGRATIONS como banco exclusivo de teste, inicialmente sem
+       tabelas da aplicacao e sem dados reais;
+       docs/missoes/M-044_runbook_postgres_real.md:144-146 exige confirmar que
+       TEST_DB_MIGRATIONS esta vazio ou sem tabelas da aplicacao e nao e
+       reutilizado da Frente 1. A identificacao da URL e a nao utilizacao de
+       TEST_DATABASE_URL foram conferidas localmente. Nao foi executada
+       consulta SQL de listagem de tabelas, porque SQL manual esta fora do
+       escopo desta missao. Nao ha duvida documental que exija interromper
+       e consultar o PO: OK.
+
+Resultado da pre-verificacao: PASS. Os comandos Alembic foram executados
+somente apos esse resultado. Nenhuma variavel, arquivo de configuracao,
+codigo ou migration foi alterado para obtê-lo.
+
+Destino efetivo confirmado, sem credenciais:
+   postgresql+psycopg2 em 127.0.0.1:5433/loja_test_migrations.
+
+=====================================================
+3. COMANDOS EXECUTADOS, DIRETORIO, DURACAO E SAIDA
+=====================================================
+Diretorio para os tres comandos: C:\Loja_estatica\App\backend
+Ordem executada: upgrade head -> current -> check.
+Nenhum comando Alembic adicional foi executado.
+
+3.1 python -m alembic upgrade head
+   Inicio: 2026-11-29T15:53:55.5288556-03:00
+   Fim:    2026-11-29T15:54:01.7948628-03:00
+   Duracao medida no processo: 6,27 s
+   Codigo de saida: 0
+   Saida: nenhuma (o logger esta em nivel WARN e nao emitiu mensagens).
+   Resultado: upgrade concluido sem erro.
+
+3.2 python -m alembic current
+   Inicio: 2026-11-29T15:54:08.0676667-03:00
+   Fim:    2026-11-29T15:54:10.6833174-03:00
+   Duracao medida no processo: 2,62 s
+   Codigo de saida: 0
+   Saida literal:
+      0010 (head)
+   Resultado: revisao atual comprovada por execucao real.
+
+3.3 python -m alembic check
+   Inicio: 2026-11-29T15:54:21.3898212-03:00
+   Fim:    2026-11-29T15:54:24.2905698-03:00
+   Duracao medida no processo: 2,90 s
+   Codigo de saida: 0
+   Saida literal:
+      No new upgrade operations detected.
+   Resultado: nenhuma divergencia detectada entre modelos e migrations.
+
+Duracao total entre o inicio do primeiro comando e o fim do ultimo:
+28,76 s (inclui as pausas entre os comandos).
+
+As saidas brutas foram capturadas em arquivos temporarios fora do
+repositorio e lidas de forma filtrada. Nenhuma URL completa ou credencial
+foi exibida.
+
+=====================================================
+4. REVISAO ALCANCADA E REVISAO ESPERADA
+=====================================================
+Revisao esperada: 0010 (head), conforme documentacao da M-044:
+   - docs/missoes/M-044_runbook_postgres_real.md:269 registra que o esperado
+     e 0010 (head), mas so pode ser confirmado por evidencia real;
+   - docs/missoes/M-044_verificacao_postgres_real.md:178 registra o mesmo
+     criterio de aceitacao.
+
+Revisao alcancada: 0010 (head), evidenciada pela saida literal de
+python -m alembic current nesta missao.
+
+Conclusao tecnica limitada: a revisao esperada foi alcancada e confirmada
+por evidencia real em loja_test_migrations. Esta constatacao nao encerra a
+Frente 2, porque o downgrade base permanece sem autorizacao, sem execucao e
+sem revisao separada.
+
+=====================================================
+5. DIVERGENCIAS OU FALHAS ENCONTRADAS
+=====================================================
+Nenhuma falha foi encontrada nas tres operacoes autorizadas:
+   - upgrade head: codigo 0, sem erro;
+   - current: codigo 0, revisao 0010 (head);
+   - check: codigo 0, "No new upgrade operations detected."
+
+Nao houve erro de conexao, autenticacao, sintaxe, conflito de revisao,
+divergencia de metadata ou mensagem de warning nos comandos Alembic.
+
+Nenhuma correcao automatica foi aplicada. Nenhuma migration, modelo ou
+configuracao foi editado. Nao houve tentativa de resolver divergencias,
+porque nenhuma foi detectada.
+
+=====================================================
+6. CONFIRMACAO DE ISOLAMENTO DO BANCO
+=====================================================
+   [x] Unico banco acessado: loja_test_migrations, via DATABASE_URL.
+   [x] Nenhum acesso a loja_test_suite nesta missao.
+   [x] Nenhum acesso a BD_AULA_3, MUSEU, postgres, ecommerce ou outro banco.
+   [x] TEST_DATABASE_URL nao foi manipulada nem usada pelo env.py.
+   [x] Nenhum pytest foi executado.
+   [x] Nenhum SQL manual foi executado.
+   [x] SQLite nao foi usado como fallback; backend/test_backend.db permaneceu
+       com SHA-256
+       F5B623F791D0F6507AEABA46BAD2AC229A186C36C2AFE8DBE51369CEAFDD55E5.
+   [x] Nao foram executados stamp, revision, merge, downgrade ou qualquer
+       outro comando Alembic alem dos tres autorizados.
+
+A confirmacao do destino e documental/procedimental: URL lida localmente,
+identidade conferida sem credenciais e codigo de configuracao inspecionado.
+Nao foi executada consulta SQL manual de confirmacao.
+
+=====================================================
+7. CONFIRMACAO DE QUE DOWNGRADE BASE NAO FOI EXECUTADO
+=====================================================
+Confirmado explicitamente: alembic downgrade base NAO foi executado.
+
+Motivo: a autorizacao atual cobre somente upgrade head, current e check.
+A missao exige pausa e nova confirmacao explicita do Product Owner antes de
+qualquer downgrade. Essa confirmacao ainda nao foi dada nesta sessao.
+
+Nao houve tentativa de antecipar, simular ou presumir essa autorizacao.
+
+=====================================================
+8. ESTADO GIT INICIAL E FINAL
+=====================================================
+Antes e depois dos comandos, git status --short --branch apresentou o mesmo
+estado:
+   Branch: m-044-postgres, com upstream origin/m-044-postgres.
+   M backend/app/models/category.py
+   M backend/app/models/product_variant.py
+   M backend/app/models/user.py
+   M backend/tests/api/test_admin_coupons.py
+   M backend/tests/api/test_admin_inventory.py
+   M backend/tests/api/test_admin_orders.py
+   M backend/tests/api/test_admin_sales_report.py
+   M backend/tests/api/test_checkout.py
+   M backend/tests/api/test_public_cart.py
+   M backend/tests/integration/test_checkout_concurrency.py
+   M backend/tests/integration/test_order_service.py
+   ?? Relatorio_0.53.txt
+   ?? Relatorio_0.54.txt
+   ?? Relatorio_0.55.txt
+   ?? Relatorio_0.56.txt
+   ?? Relatorio_0.57.txt
+   ?? Relatorio_0.58.txt
+   ?? Relatorio_0.59.txt
+   ?? backend/tests/unit/test_boolean_defaults.py
+
+Apos este relatorio, a unica adicao e ?? Relatorio_0.60.txt.
+
+Hashes SHA-256 conferidos antes e depois, todos inalterados:
+   B1F795DEEF564F44E45A51716C90EEF62ACBCEC192072A18614903D02F4CC1E4
+     backend/alembic.ini
+   C26F88945CF06B93FC4D6982F1DFEE7AFA1691EA2E640DA792A45DC4B7F8D621
+     backend/app/db/migrations/env.py
+   114D2C8DAF1106848CE42D0C5F13A4D0056EC4205DFC568999D988C131BB8C54
+     backend/app/db/migrations/script.py.mako
+   DF9F0945D218ADF30B2ED60D34FF5E18A79950174D37A7116E87E9D74E3E6C96
+     versions/0001_initial_schema.py
+   C8A2315155391228236E067465FFDC0361CF3B191CFED434EEA687BECD5473CC
+     versions/0002_security_tables.py
+   FEDAA44DF607CB1E82CC91FA6CCFBCA9CA18C050145C2E827B6F176BB3931DA1
+     versions/0003_login_attempts.py
+   1CC2ED92C06C0AED98C509EC896810D0C68606F2777A82C53C3C026D1683DF61
+     versions/0004_audit_events.py
+   68A5AA4CA9A0A8CBC9304CA9E9EA49A83D90AAE452F4D60C2D0A2E5985745429
+     versions/0005_categories.py
+   CC7AC18DCEF8FE497E9D2CEF913025331B5307D30EFFFDF4119BA76FB3E7B2E8
+     versions/0006_products.py
+   56C70BF06715C61A6E23C8B53DE3AD0073472D4245FFE71F25470F9718A1259F
+     versions/0007_product_variants.py
+   D51FDB7B3DF6534595977AE63F869792861696BDB24DBC39F13846E813AA23E4
+     versions/0008_inventory_tables.py
+   6CED77204D98B27BCE412062A872FF0CABE65E9AC50217C98C1FEE5A95EE54B6
+     versions/0009_coupons.py
+   23C9399E24E3EB85A113AB240607EC6362187D57AD6E937D0F0B37E6F99E4C3B
+     versions/0010_order_tables.py
+   BF7AEB048CE6816D2BC512E3B408B0CFB83DB506A1225543A5373DF79ACBA663
+     backend/app/models/category.py
+   B431928A8C0483563FF3815B39C42070914657504D2085B19A636955E5A46058
+     backend/app/models/product_variant.py
+   3CA2D808B1474D854A6B59E09561D5340C163E83991F7301B0AB82BC94425024
+     backend/app/models/user.py
+   F5B623F791D0F6507AEABA46BAD2AC229A186C36C2AFE8DBE51369CEAFDD55E5
+     backend/test_backend.db
+
+Nenhum commit, push, stash, checkout, merge, rebase, clean, git add ou
+git reset foi executado. Nenhuma alteracao de indice ocorreu.
+
+=====================================================
+9. CRITERIOS DE ACEITACAO
+=====================================================
+   [x] Missao e autorizacao identificadas.
+   [x] Resultado de todas as pre-verificacoes registrado sem credenciais.
+   [x] Destino efetivo confirmado: postgresql+psycopg2 em
+       127.0.0.1:5433/loja_test_migrations.
+   [x] Confirmado que TEST_DATABASE_URL nao sera utilizada nesta frente.
+   [x] Confirmado que env.py usa a configuracao esperada.
+   [x] Estado Git inicial e final registrados; hashes inalterados.
+   [x] Comandos, diretorio, duracao e codigos de saida registrados.
+   [x] upgrade head executado com sucesso (codigo 0).
+   [x] current executado com sucesso (codigo 0; 0010 (head)).
+   [x] check executado com sucesso (codigo 0; sem novas operacoes).
+   [x] Revisao alcancada e esperada registradas com evidencia real.
+   [x] Divergencias/falhas registradas: nenhuma.
+   [x] Confirmado que nenhum outro banco foi acessado.
+   [x] Confirmado explicitamente que downgrade base NAO foi executado.
+   [x] Relatorio_0.60.txt criado na raiz App.
+   [ ] Downgrade base autorizado: NAO; depende de nova confirmacao explicita
+       do Product Owner.
+   [ ] Downgrade base executado e revisado: NAO.
+   [ ] Frente 2 concluida: NAO.
+   [ ] M-044 concluida: NAO.
+
+=====================================================
+10. PROBLEMAS, RISCOS E DIVIDAS TECNICAS
+=====================================================
+- A etapa autorizada de upgrade/current/check foi concluida sem falhas.
+- A Frente 2 nao pode ser declarada concluida: falta a autorizacao
+  independente, a execucao e a revisao separadas do downgrade base.
+- R-01: nao existe guard automatico contra destino incorreto; a protecao
+  continuou procedural, baseada na pre-verificacao local e na leitura do
+  env.py/config.
+- A confirmacao de que o banco nao continha dados a preservar e documental
+  (alias exclusivo de teste definido pelo PO e pela M-044), nao uma consulta
+  SQL, porque SQL manual esta fora do escopo.
+- Nenhuma alteracao de codigo foi revisada por humano nesta etapa.
+- Divergencia preexistente: STATUS_DO_PROJETO.md registra relatorios ate
+  0.43, enquanto a pasta App contem relatorios ate 0.60. Nao corrigida.
+- Divergencia preexistente: AGENTS.md secao 7 lista D-01 e D-02 como
+  pendentes, embora docs/DECISOES.md as registre como decididas.
+- Relatorio_0.44.txt nao foi criado, conforme o limite da missao.
+
+=====================================================
+11. DIVERGENCIAS ENTRE DOCUMENTACAO E CODIGO
+=====================================================
+- Nenhuma divergencia nova foi introduzida nesta missao.
+- O resultado real confirmou a documentacao da M-044 quanto a revisao
+  esperada 0010 (head) e a ausencia de novas operacoes de upgrade.
+- STATUS_DO_PROJETO.md desatualizado quanto a sequencia de relatorios
+  (0.43 vs 0.60). Codigo e arquivos vencem; registrado, nao alterado.
+- AGENTS.md secao 7 sobre D-01/D-02 permanece divergente de docs/DECISOES.md.
+
+=====================================================
+12. COMO VERIFICAR
+=====================================================
+- Conferir as tres saidas registradas no item 3: sem saida no upgrade,
+  "0010 (head)" no current e "No new upgrade operations detected." no check.
+- Conferir os codigos de saida 0 e os horarios/duracoes do item 3.
+- Conferir app/db/migrations/env.py:20,30 e alembic.ini:1-5 para confirmar
+  que o destino vem de get_settings().database_url.
+- Conferir docs/missoes/M-044_verificacao_postgres_real.md:61,178 e
+  docs/missoes/M-044_runbook_postgres_real.md:269 para a revisao esperada.
+- Conferir git status --short --branch em C:\Loja_estatica\App (somente
+  leitura) e os hashes do item 8 antes e depois.
+- Nao executar downgrade, SQL manual, pytest ou outros bancos com base neste
+  relatorio; qualquer acao depende de missao e autorizacao do PO.
+
+=====================================================
+13. DOCUMENTOS ATUALIZADOS
+=====================================================
+- App/Relatorio_0.60.txt: unico arquivo criado nesta sessao.
+- Codigo, migrations, configuracao, STATUS_DO_PROJETO.md, docs/DECISOES.md,
+  AGENTS.md, ficha, runbook M-044 e relatorios anteriores: nao alterados.
+- Relatorio_0.44.txt: nao criado; permanece reservado ao fechamento real da
+  M-044.
+
+=====================================================
+14. PONTO OBRIGATORIO DE CONTROLE E PROXIMA MISSAO
+=====================================================
+A missao foi interrompida apos as tres operacoes autorizadas, conforme o
+ponto de controle obrigatorio. Resultados apresentados ao Product Owner:
+   - upgrade head: OK;
+   - current: 0010 (head);
+   - check: sem novas operacoes;
+   - nenhum outro banco acessado;
+   - nenhuma alteracao de codigo;
+   - downgrade base NAO executado.
+
+Solicitar ao Product Owner autorizacao independente e explicita para a
+etapa de downgrade base em loja_test_migrations, incluindo a definicao de
+como a execucao e a revisao serao registradas. A Frente 2 NAO deve ser
+declarada concluida ate que o downgrade seja autorizado, executado e
+revisado separadamente. A M-044 permanece aberta e Relatorio_0.44.txt
+continua reservado ao fechamento final autorizado.
+
+FIM DO RELATORIO

@@ -1,0 +1,257 @@
+RELATORIO 0.56
+=====================================================
+Missao: Missao 20 - Correcao de server_default nos modelos
+Fase: 8 - Homologacao
+Inicio: 2026-11-29
+Conclusao: 2026-11-29
+Executado por: opencode/big-pickle
+Revisado por: pendente (revisao humana ainda nao realizada)
+Status final: CONCLUIDA COM RESSALVAS
+Classificacao: MISSAO 20 CONCLUIDA; M-044 PERMANECE ABERTA
+
+=====================================================
+1. OBJETIVO
+=====================================================
+Corrigir a incompatibilidade confirmada no Relatorio_0.55.txt, em que
+server_default=func.true() gerava DEFAULT true() no DDL do PostgreSQL e
+impedia Base.metadata.create_all() nas fixtures da suite pytest.
+
+=====================================================
+2. O QUE FOI ENTREGUE
+=====================================================
+2.1 Arquivos examinados antes da alteracao (somente leitura):
+   - backend/app/models/category.py
+   - backend/app/models/product_variant.py
+   - backend/app/models/user.py
+   - backend/app/db/migrations/versions/0002_security_tables.py
+   - backend/app/db/migrations/versions/0005_categories.py
+   - backend/app/db/migrations/versions/0007_product_variants.py
+   - backend/tests/conftest.py e backend/tests/unit/ (padrao de testes)
+   - backend/requirements.txt (SQLAlchemy 2.0.44)
+
+   Verificacoes feitas antes da edicao:
+   - func.true() aparecia exatamente tres vezes nos modelos
+     (category.py:25, product_variant.py:42, user.py:55) e em nenhum outro
+     arquivo de backend/app/models/.
+   - os tres arquivos importam func porque func.now() continua sendo usado
+     em created_at, updated_at e, em user.py, last_seen_at.
+   - as migrations correspondentes ja usam sa.true()
+     (0002:40, 0005:17, 0007:23), que compila para true sem parenteses.
+   - hashes SHA-256 antes da alteracao:
+     category.py        407136E60B0203E2EA053E7049C9F5B2A506B0B8CE5CA6DE339A1CA160B72B20
+     product_variant.py 40B788523BEFDD8C67C3302092BEFD3293696F93F49402461D89A32D66991
+     user.py            57C09CB584860B731FC8BEE0E2E791EB6A7E7A20D98727F2A9BEAE0F83BF39A9
+
+2.2 Arquivos alterados:
+   - backend/app/models/category.py: import de true adicionado;
+     server_default=func.true() -> server_default=true().
+   - backend/app/models/product_variant.py: import de true adicionado;
+     server_default=func.true() -> server_default=true().
+   - backend/app/models/user.py: import de true adicionado;
+     server_default=func.true() -> server_default=true().
+   - backend/tests/unit/test_boolean_defaults.py: criado com tres casos
+     parametrizados que compilam o DDL PostgreSQL das tres tabelas.
+   Hashes SHA-256 depois da alteracao:
+     category.py        BF7AEB048CE6816D2BC512E3B408B0CFB83DB506A1225543A5373DF79ACBA663
+     product_variant.py B431928A8C0483563FF3815B39C42070914657504D2085B19A636955E5A46058
+     user.py            3CA2D808B1474D854A6B59E09561D5340C163E83991F7301B0AB82BC94425024
+
+2.3 Justificativa tecnica:
+   - sqlalchemy.func.true() e uma chamada de funcao SQL e gera "true()",
+     sintaticamente invalida no DDL PostgreSQL.
+   - sqlalchemy.true() e a construcao SQLAlchemy equivalente a sa.true()
+     usada nas migrations e gera o literal booleano "true".
+   - O default Python-side default=True nao foi alterado; apenas a
+     expressao do server_default enviada ao banco. O valor continua sendo
+     booleano verdadeiro, semanticamente equivalente ao das migrations.
+   - func.now() permanece inalterado; nenhuma migration foi modificada.
+
+2.4 Testes direcionados criados:
+   - backend/tests/unit/test_boolean_defaults.py usa
+     sqlalchemy.schema.CreateTable com sqlalchemy.dialects.postgresql.dialect()
+     e verifica, para categories, product_variants e users:
+       "is_active BOOLEAN DEFAULT true NOT NULL" presente no DDL;
+       "true()" ausente do DDL.
+   - Os testes apenas compilam DDL em memoria. Nao criam engine, nao abrem
+     conexao e nao chamam create_all/drop_all.
+
+2.5 Evidencias da compilacao PostgreSQL:
+   - Comando de compilacao direta (sem banco): python -c com CreateTable e
+     postgresql.dialect(), imprimindo somente as linhas is_active.
+   - Resultado observado:
+       categories       ['is_active BOOLEAN DEFAULT true NOT NULL,']
+       product_variants ['is_active BOOLEAN DEFAULT true NOT NULL,']
+       users            ['is_active BOOLEAN DEFAULT true NOT NULL,']
+   - Comando executado: python -m pytest -q tests/unit/test_boolean_defaults.py
+   - Resultado: 3 passed, 1 warning in 0.73s; codigo de saida 0.
+   - O aviso e o StarletteDeprecationWarning de fastapi/testclient.py:1,
+     preexistente e fora do escopo desta missao; nao foi corrigido.
+
+2.6 Verificacao de escopo apos a alteracao:
+   - Busca por func.true() em backend/app/models/: nenhum resultado.
+   - Busca por server_default=true(): tres resultados, um em cada modelo
+     autorizado (category.py:25, product_variant.py:43, user.py:56).
+   - Nenhuma migration, configuracao, variavel de ambiente, outro modelo ou
+     servico foi alterado.
+   - Nenhum comando Alembic, upgrade, downgrade, SQL manual, create_all ou
+     drop_all foi executado nesta missao.
+   - backend/test_backend.db manteve o hash
+     F5B623F791D0F6507AEABA46BAD2AC229A186C36C2AFE8DBE51369CEAFDD55E5.
+   - Nenhum commit, push, stash, checkout ou outra operacao Git de escrita.
+
+2.7 Estado do Git:
+   - Antes: branch m-044-postgres; apenas ?? Relatorio_0.53.txt,
+     ?? Relatorio_0.54.txt e ?? Relatorio_0.55.txt.
+   - Depois: branch m-044-postgres; M backend/app/models/category.py,
+     M backend/app/models/product_variant.py, M backend/app/models/user.py,
+     ?? backend/tests/unit/test_boolean_defaults.py e os tres relatorios
+     nao rastreados. Apos este relatorio tambem ?? Relatorio_0.56.txt.
+   - O diff dos tres modelos mostra somente a adicao do import de true e a
+     troca de func.true() por true(), permitindo revisao antes/depois.
+
+=====================================================
+3. O QUE FICOU DE FORA
+=====================================================
+- Suite pytest completa: nao executada; fora do escopo da Missao 20.
+- Nova execucao da Frente 1 da M-044: nao realizada; depende de autorizacao
+  explicita e de missao propria.
+- Alembic, upgrade head, current, check, downgrade base: nao executados.
+- SQL manual, conexoes com banco, create_all/drop_all: nao executados.
+- Alteracao de migrations, configuracoes, variaveis de ambiente, outros
+  modelos, servicos, AGENTS.md, DECISOES.md ou STATUS_DO_PROJETO.md: nao
+  realizada.
+- Correcao do aviso de depreciacao do Starlette/TestClient: nao realizada,
+  conforme escopo.
+- Operacoes Git de escrita e revisao humana: nao realizadas.
+- Declaracao de conclusao da M-044: nao feita.
+
+=====================================================
+4. ARQUIVOS CRIADOS OU ALTERADOS
+=====================================================
+Alterados:
+  - backend/app/models/category.py
+  - backend/app/models/product_variant.py
+  - backend/app/models/user.py
+Criados:
+  - backend/tests/unit/test_boolean_defaults.py
+  - App/Relatorio_0.56.txt
+Nao alterados:
+  - migrations, configuracoes, variaveis, STATUS_DO_PROJETO.md,
+    docs/DECISOES.md, AGENTS.md e relatorios anteriores.
+
+=====================================================
+5. DECISOES
+=====================================================
+Tomadas: nenhuma. D-01, D-02 e D-12 permanecem conforme docs/DECISOES.md.
+Surgidas (pendentes): nenhuma decidida. A correcao aplicada segue o padrao
+ja presente nas migrations e nao introduz nova decisao de modelagem.
+
+=====================================================
+6. TESTES
+=====================================================
+Comando executado: python -m pytest -q tests/unit/test_boolean_defaults.py
+Diretorio: C:\Loja_estatica\App\backend
+Resultado: codigo de saida 0; 3 passed, 1 warning in 0.73s.
+Testes executados:
+  - categories: DDL PostgreSQL compilado com DEFAULT true e sem true().
+  - product_variants: mesmo resultado.
+  - users: mesmo resultado.
+Nao executados:
+  - Suite completa (146 testes do Relatorio_0.55.txt): fora do escopo.
+  - Testes de integracao, API, concorrencia e checkout: nao executados;
+    poderiam acionar create_all/drop_all e exigem autorizacao especifica.
+  - Alembic e qualquer teste de migration: nao executados.
+Evidencia de ausencia de acesso a banco: testes apenas compilam DDL; hash de
+backend/test_backend.db inalterado antes e depois da execucao.
+
+=====================================================
+7. CRITÉRIOS DE ACEITACAO
+=====================================================
+  [x] Os tres modelos nao geram mais DEFAULT true() no DDL PostgreSQL.
+  [x] Os defaults permanecem booleanamente verdadeiros (default=True e
+      server_default=true()).
+  [x] A compilacao do DDL PostgreSQL foi validada por comando direto e por
+      testes parametrizados.
+  [x] Os testes direcionados foram executados sem atingir banco nao
+      autorizado e sem create_all/drop_all.
+  [x] Nenhuma migration foi modificada.
+  [x] Nenhuma alteracao fora do escopo ocorreu.
+  [x] A revisao e possivel por git diff e pelos hashes antes/depois.
+  [x] Relatorio_0.56.txt criado na sequencia disponivel.
+  [ ] M-044 concluida: NAO; Frente 1 precisa de nova execucao autorizada e
+      Frente 2 depende de autorizacao independente.
+
+=====================================================
+8. PROBLEMAS, RISCOS E DIVIDAS TECNICAS
+=====================================================
+- A correcao foi validada apenas por compilacao de DDL e testes unitarios.
+  Ainda nao ha evidencia de que a suite completa passa em PostgreSQL real
+  apos a correcao; isso exige nova execucao da Frente 1 autorizada.
+- A Frente 2 (Alembic em TEST_DB_MIGRATIONS) continua sem execucao e sem
+  autorizacao independente; a revisao 0010 nao foi confirmada por evidencia
+  real nesta missao.
+- R-01: nao existe guard automatico contra banco incorreto; a protecao da
+  M-044 continua procedural e depende da confirmacao local do PO.
+- StarletteDeprecationWarning permanece; nao corrigido por estar fora do
+  escopo.
+- Divergencia preexistente: STATUS_DO_PROJETO.md registra relatorios ate
+  0.43, enquanto a pasta App contem relatorios ate 0.56. Nao corrigida.
+- Divergencia preexistente: AGENTS.md secao 7 lista D-01 e D-02 como
+  pendentes, embora docs/DECISOES.md as registre como decididas.
+- Nenhuma alteracao de codigo foi revisada por humano nesta missao.
+
+=====================================================
+9. DIVERGENCIAS ENTRE DOCUMENTACAO E CODIGO
+=====================================================
+- Relatorio_0.55.txt registrou a incompatibilidade entre os modelos
+  (func.true()) e as migrations (sa.true()). Esta missao removeu a
+  divergencia nos tres modelos autorizados, sem tocar nas migrations.
+- STATUS_DO_PROJETO.md desatualizado quanto a sequencia de relatorios
+  (0.43 vs 0.56). Codigo e arquivos vencem; registrado, nao alterado.
+- AGENTS.md secao 7 sobre D-01/D-02 permanece divergente de docs/DECISOES.md.
+
+=====================================================
+10. COMO VERIFICAR
+=====================================================
+- Conferir git diff -- backend/app/models/category.py
+  backend/app/models/product_variant.py backend/app/models/user.py.
+- Conferir os hashes antes e depois listados no item 2.1 e 2.2.
+- Conferir backend/tests/unit/test_boolean_defaults.py e executar somente
+  esse arquivo, se autorizado, com python -m pytest -q
+  tests/unit/test_boolean_defaults.py em backend/.
+- Conferir a ausencia de func.true() em backend/app/models/.
+- Conferir git status --short --branch em C:\Loja_estatica\App (somente leitura).
+- Nao executar suite completa, Alembic, SQL ou conexoes com base neste
+  relatorio; qualquer execucao depende de autorizacao especifica.
+
+=====================================================
+11. DOCUMENTOS ATUALIZADOS
+=====================================================
+- App/Relatorio_0.56.txt: criado nesta sessao.
+- Codigo: tres modelos alterados e um arquivo de teste unitario criado.
+- STATUS_DO_PROJETO.md, docs/DECISOES.md, AGENTS.md, ficha e runbook M-044:
+  nao alterados.
+
+=====================================================
+12. GIT
+=====================================================
+Branch: m-044-postgres, com upstream origin/m-044-postgres.
+Antes: ?? Relatorio_0.53.txt, ?? Relatorio_0.54.txt, ?? Relatorio_0.55.txt.
+Depois: M backend/app/models/category.py, M backend/app/models/product_variant.py,
+M backend/app/models/user.py, ?? backend/tests/unit/test_boolean_defaults.py,
+?? Relatorio_0.53.txt, ?? Relatorio_0.54.txt, ?? Relatorio_0.55.txt e
+?? Relatorio_0.56.txt.
+Nenhum commit, push, stash, checkout, merge, rebase, git add, git reset ou
+alteracao de indice foi executado.
+
+=====================================================
+13. PROXIMA MISSAO SUGERIDA
+=====================================================
+Solicitar ao Product Owner autorizacao para nova execucao da Frente 1 da
+M-044 (TEST_DB_SUITE), a fim de verificar se a correcao remove os 134 erros
+de setup e permite que a suite complete em PostgreSQL real. A Frente 2
+(Alembic em TEST_DB_MIGRATIONS) continua pendente e exige autorizacao
+independente. A M-044 NAO deve ser marcada como concluida ate a Frente 2 ser
+executada e o Relatorio_0.44.txt ser gerado no fechamento autorizado.
+
+FIM DO RELATORIO

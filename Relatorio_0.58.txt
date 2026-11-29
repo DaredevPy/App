@@ -1,0 +1,333 @@
+RELATORIO 0.58
+=====================================================
+Missao: Missao 22 - Investigacao e correcao da ForeignKeyViolation de inventory
+Fase: 8 - Homologacao
+Inicio: 2026-11-29
+Conclusao: 2026-11-29
+Executado por: opencode/big-pickle
+Revisado por: pendente (revisao humana ainda nao realizada)
+Status final: CONCLUIDA COM RESSALVAS
+Classificacao: CORRECAO NAS FIXTURES APLICADA; SEM VALIDACAO EM POSTGRESQL REAL;
+               M-044 PERMANECE ABERTA
+
+=====================================================
+1. OBJETIVO
+=====================================================
+Investigar a violacao de chave estrangeira entre inventory.variant_id e
+product_variants.id revelada pela reexecucao da Frente 1 da M-044
+(Relatorio_0.57.txt), identificar a causa raiz e aplicar a correcao minima
+possivel, preferencialmente nas fixtures, sem alterar modelos de producao,
+migrations, configuracoes ou documentacao oficial sem autorizacao.
+
+=====================================================
+2. O QUE FOI ENTREGUE
+=====================================================
+2.1 Arquivos examinados (somente leitura, antes da edicao):
+   - backend/app/models/inventory.py
+   - backend/app/models/product_variant.py
+   - backend/app/models/product.py
+   - backend/app/models/category.py
+   - backend/app/models/user.py (referencia de relationship existente)
+   - backend/app/db/base.py e backend/app/db/session.py
+   - backend/app/db/migrations/versions/0008_inventory_tables.py
+   - backend/app/db/migrations/versions/0010_order_tables.py
+   - backend/tests/conftest.py
+   - backend/tests/integration/test_inventory_model.py
+   - backend/tests/unit/test_boolean_defaults.py
+   - backend/tests/api/test_checkout.py
+   - backend/tests/api/test_public_cart.py
+   - backend/tests/api/test_admin_sales_report.py
+   - backend/tests/api/test_admin_orders.py
+   - backend/tests/api/test_admin_inventory.py
+   - backend/tests/api/test_admin_coupons.py
+   - backend/tests/integration/test_order_service.py
+   - backend/tests/integration/test_checkout_concurrency.py
+   - AGENTS.md, STATUS_DO_PROJETO.md e docs/DECISOES.md (consulta; nenhum
+     desses arquivos foi alterado nesta missao)
+
+2.2 Achados da investigacao:
+   - app/models/inventory.py:17-19 declara variant_id como
+     ForeignKey("product_variants.id", ondelete="RESTRICT"), sem relationship
+     ORM.
+   - app/models/product_variant.py:21-50 e o modelo de destino; tambem nao
+     declara relationship para Inventory.
+   - app/db/migrations/versions/0008_inventory_tables.py:31-33 confirma a FK
+     RESTRICT no schema real esperado.
+   - Busca por relationship() em app/models/ encontrou apenas quatro usos,
+     todos em user.py (Role.users, User.role, User.sessions,
+     UserSession.user). Nao existe dependencia ORM entre Inventory e
+     ProductVariant.
+   - Introspeccao segura (configure_mappers + sqlalchemy.inspect) mostrou
+     Inventory e ProductVariant com 0 dependency processors cada.
+   - Base.metadata.sorted_tables coloca product_variants antes de inventory,
+     mas essa ordem e usada para DDL; o flush do ORM constroi sua propria
+     ordenacao a partir de relationships. Sem relationship, o desempate usa
+     mapper._sort_key ("app.models.inventory.Inventory" antes de
+     "app.models.product_variant.ProductVariant").
+   - Evidencia offline com engine PostgreSQL e DBAPI falso (sem conexao):
+     ANTES (add_all unico):
+       categories -> inventory -> products -> product_variants
+     DEPOIS (dois commits):
+       categories -> products -> product_variants -> inventory
+   - Isso explica exatamente o erro real registrado no Relatorio_0.57.txt:
+     INSERT INTO inventory ... RETURNING ... era enviado antes do INSERT em
+     product_variants e o PostgreSQL rejeitava a FK.
+
+2.3 Causa raiz (confirmada):
+   As fixtures adicionavam Category, Product, ProductVariant, Inventory e
+   Coupon em um unico db.add_all([...]) e confirmavam tudo com um unico
+   commit. Como nao ha relationship ORM entre Inventory e ProductVariant, o
+   unit of work do SQLAlchemy nao infere a dependencia e emite o INSERT de
+   inventory antes do INSERT de product_variants. Em SQLite esse padrao pode
+   ficar mascarado porque a verificacao de FK nao e ativada por padrao; em
+   PostgreSQL real a FK RESTRICT e aplicada e a insercao falha.
+
+2.4 Correcao aplicada (escopo restrito a fixtures):
+   Para cada seed afetado, o catalogo (categoria, produto, variante e cupom,
+   quando existente) continua sendo adicionado e confirmado primeiro; somente
+   apos esse commit os objetos Inventory sao adicionados e confirmados. O
+   padrao adotado ja existia em
+   backend/tests/integration/test_inventory_model.py:16-25 (seed_variant),
+   que persiste os pais antes de criar estoque.
+
+   Arquivos alterados (8):
+   - backend/tests/api/test_checkout.py
+     commit em 52 antes de db.add(Inventory(...)) em 53.
+   - backend/tests/api/test_public_cart.py
+     commit em 62 antes de db.add_all([... Inventory ...]) em 63.
+   - backend/tests/api/test_admin_sales_report.py
+     commit em 85 antes de db.add(Inventory(...)) em 86.
+   - backend/tests/api/test_admin_orders.py
+     commit em 84 antes de db.add(Inventory(...)) em 85.
+   - backend/tests/api/test_admin_inventory.py
+     commit em 281 antes de db.add_all([... Inventory ...]) em 282.
+   - backend/tests/api/test_admin_coupons.py
+     commit em 101 antes de db.add(Inventory(...)) em 102.
+   - backend/tests/integration/test_order_service.py
+     commit em 45 antes de db_session.add(Inventory(...)) em 46.
+   - backend/tests/integration/test_checkout_concurrency.py
+     commit em 56 antes de db.add(Inventory(...)) em 57.
+
+   Diff agregado: 8 arquivos, 64 insercoes e 36 remocoes. Nenhuma logica de
+   servico, repositorio, schema, migration ou modelo de producao foi alterada
+   nesta missao.
+
+2.5 Justificativa da solucao:
+   - A correcao e minima e localizada nas fixtures que apresentaram a falha.
+   - Nao foi necessario adicionar relationship ORM, alterar modelos de
+     producao, criar migration ou modificar configuracao; portanto nao houve
+     necessidade de autorizacao adicional do Product Owner para mudanca
+     arquitetural.
+   - A separacao em dois commits garante que product_variants exista no banco
+     antes de inventory, respeitando a FK RESTRICT declarada na migration.
+   - O custo e um commit extra por fixture de teste, sem efeito em codigo de
+     producao. Cada seed continua dentro do fluxo de cleanup da propria
+     fixture.
+
+=====================================================
+3. O QUE FICOU DE FORA
+=====================================================
+- Suite pytest completa: NAO executada nesta missao.
+- Nova execucao da Frente 1 em PostgreSQL real: NAO executada; exige missao e
+  autorizacao explicita do Product Owner.
+- Frente 2 da M-044 (Alembic em TEST_DB_MIGRATIONS): NAO executada; continua
+  dependendo de autorizacao independente.
+- Alembic upgrade/current/check/downgrade: nao executados.
+- SQL manual, DDL, DML, create_all ou drop_all em banco real: nao executados.
+- SQLite como evidencia: nao utilizado; arquivo residual preservado.
+- Alteracao de modelos de producao, migrations, configuracao, variaveis de
+  ambiente, STATUS_DO_PROJETO.md, docs/DECISOES.md ou AGENTS.md: nao
+  realizada.
+- Correcao do StarletteDeprecationWarning: nao realizada, fora do escopo.
+- Operacoes Git de escrita e revisao humana: nao realizadas.
+- Declaracao de conclusao da M-044: nao feita.
+
+=====================================================
+4. ARQUIVOS CRIADOS OU ALTERADOS
+=====================================================
+Alterados nesta missao:
+   - backend/tests/api/test_admin_coupons.py
+   - backend/tests/api/test_admin_inventory.py
+   - backend/tests/api/test_admin_orders.py
+   - backend/tests/api/test_admin_sales_report.py
+   - backend/tests/api/test_checkout.py
+   - backend/tests/api/test_public_cart.py
+   - backend/tests/integration/test_checkout_concurrency.py
+   - backend/tests/integration/test_order_service.py
+Criado nesta missao:
+   - App/Relatorio_0.58.txt
+Nao alterados nesta missao:
+   - modelos de producao, migrations, servicos, repositorios, conftest.py,
+     tests/unit/test_boolean_defaults.py, documentacao oficial e relatorios
+     anteriores.
+
+=====================================================
+5. DECISOES
+=====================================================
+Tomadas: nenhuma. D-01, D-02 e D-12 permanecem conforme docs/DECISOES.md.
+Surgidas (pendentes): nenhuma decidida. A ordem de persistencia nas fixtures
+foi ajustada como correcao de teste, sem introduzir nova decisao de modelagem.
+A eventual declaracao de relationship ORM entre Inventory e ProductVariant
+continua sendo apenas recomendacao arquitetural, nao aprovada nem aplicada.
+
+=====================================================
+6. TESTES E VALIDACOES SEGURAS
+=====================================================
+Executados (todos sem conexao com banco e sem create_all/drop_all reais):
+
+6.1 Compilacao sintatica dos 8 arquivos editados:
+   Comando: python -m py_compile seguido dos 8 caminhos de teste
+   (em C:\Loja_estatica\App\backend).
+   Resultado: codigo de saida 0.
+
+6.2 Verificacao de ordem por AST (somente leitura dos arquivos):
+   Cada funcao de seed com Inventory foi analisada. Para as 8 funcoes
+   corrigidas, ha um commit entre o ultimo add/add_all que contem
+   ProductVariant e o add/add_all que contem Inventory. Nenhum caso restante
+   mistura Inventory e ProductVariant no mesmo add/add_all.
+   Resultado: 8 OK, 0 falhas.
+
+6.3 Captura offline de SQL com dialeto PostgreSQL e DBAPI falso:
+   Nenhuma conexao foi aberta; o engine apenas registrou os INSERT emitidos.
+   ANTES: categories -> inventory -> products -> product_variants
+   DEPOIS: categories -> products -> product_variants -> inventory
+   Alem disso, a fixture checkout_data foi executada com create_all/drop_all
+   substituidos por no-op e SessionLocal apontando para o engine falso. Ordem
+   observada apos a edicao:
+     categories -> coupons -> products -> product_variants -> inventory
+
+6.4 git diff --check -- backend/tests:
+   Sem avisos de whitespace; codigo de saida 0.
+
+6.5 Integridade de artefatos:
+   backend/test_backend.db preservado com SHA-256
+   F5B623F791D0F6507AEABA46BAD2AC229A186C36C2AFE8DBE51369CEAFDD55E5.
+   Modelos alterados na Missao 20 permanecem com os mesmos hashes:
+   category.py        BF7AEB048CE6816D2BC512E3B408B0CFB83DB506A1225543A5373DF79ACBA663
+   product_variant.py B431928A8C0483563FF3815B39C42070914657504D2085B19A636955E5A46058
+   user.py            3CA2D808B1474D854A6B59E09561D5340C163E83991F7301B0AB82BC94425024
+
+Nao executados:
+   - pytest completo ou qualquer teste que use create_all/drop_all em banco.
+   - test_boolean_defaults.py nesta missao (ja executado na Missao 20).
+   - Alembic, SQL manual, conexoes PostgreSQL, SQLite como substituto.
+
+Limitacao: as validacoes acima provam a sintaxe e a ordem logica de emissao
+de INSERT, mas NAO substituem a execucao real em PostgreSQL. A confirmacao de
+que os 17 failed + 12 errors desapareceram permanece pendente de autorizacao.
+
+=====================================================
+7. CRITERIOS DE ACEITACAO
+=====================================================
+   [x] Causa raiz identificada com evidencia de codigo, introspeccao e
+       captura offline de SQL.
+   [x] Correcao aplicada somente nas fixtures afetadas.
+   [x] Nenhum modelo de producao, migration, configuracao ou documento oficial
+       alterado nesta missao.
+   [x] Padrao de seed alinhado ao exemplo ja existente em test_inventory_model.
+   [x] Sintaxe dos 8 arquivos validada.
+   [x] Ordem de commit verificada por AST nas 8 funcoes corrigidas.
+   [x] Ordem de INSERT validada offline com dialeto PostgreSQL e DBAPI falso.
+   [x] Nenhuma conexao com banco, create_all/drop_all real, Alembic ou SQL
+       manual executado.
+   [x] Relatorio_0.58.txt criado na proxima sequencia disponivel.
+   [ ] Suite completa em PostgreSQL revalidada: NAO; depende de autorizacao.
+   [ ] Frente 2 executada: NAO; depende de autorizacao independente.
+   [ ] M-044 concluida: NAO.
+
+=====================================================
+8. PROBLEMAS, RISCOS E DIVIDAS TECNICAS
+=====================================================
+- Correcao sem evidencia de banco real: a ordem foi provada por captura
+  offline, mas a suite precisa ser reexecutada em loja_test_suite para
+  confirmar que os 29 problemas anteriores foram eliminados.
+- A ausencia de relationship ORM entre Inventory e ProductVariant continua
+  sendo uma divida arquitetural. Nao foi alterada porque exige autorizacao e
+  porque a correcao nas fixtures resolve o defeito observado sem risco de
+  modelagem.
+- Cada fixture corrigida agora faz dois commits de setup. Isso e aceitavel em
+  ambiente de teste, mas deve ser revisado por humano junto com o diff.
+- R-01: continua sem guard automatico contra banco incorreto; qualquer nova
+  execucao depende de pre-verificacao procedural do destino.
+- StarletteDeprecationWarning permanece preexistente e nao corrigido.
+- Divergencia preexistente: STATUS_DO_PROJETO.md registra relatorios ate
+  0.43, enquanto a pasta App contem relatorios ate 0.58. Nao corrigida.
+- Divergencia preexistente: AGENTS.md secao 7 lista D-01 e D-02 como
+  pendentes, embora docs/DECISOES.md as registre como decididas.
+- Nenhuma alteracao foi revisada por humano nesta missao.
+
+=====================================================
+9. DIVERGENCIAS ENTRE DOCUMENTACAO E CODIGO
+=====================================================
+- Relatorio_0.57.txt recomendou ajustar a ordem de insercao nas fixtures ou
+  declarar relationship ORM. Esta missao escolheu a primeira opcao, dentro do
+  escopo permitido; a segunda permanece como recomendacao nao aprovada.
+- As migrations declaram a FK de inventory.variant_id para
+  product_variants.id, enquanto os modelos nao expressam a dependencia via
+  ORM. A divergencia continua registrada; nao foi alterada.
+- STATUS_DO_PROJETO.md desatualizado quanto a sequencia de relatorios
+  (0.43 vs 0.58). Codigo e arquivos vencem; registrado, nao alterado.
+- AGENTS.md secao 7 sobre D-01/D-02 permanece divergente de docs/DECISOES.md.
+
+=====================================================
+10. COMO VERIFICAR
+=====================================================
+- Conferir git diff -- backend/tests/ em C:\Loja_estatica\App (somente
+  leitura): apenas os 8 arquivos de teste listados no item 4.
+- Conferir os numeros de linha do item 2.4: commit antes de cada Inventory.
+- Repetir a analise de ordem por AST descrita no item 6.2, sem banco.
+- Conferir que nao ha relationship() em inventory.py ou product_variant.py e
+  que os hashes dos modelos do item 6.5 permanecem os mesmos.
+- Conferir git status --short --branch (somente leitura).
+- NAO executar suite completa, Alembic, SQL ou conexoes com base neste
+  relatorio; qualquer nova acao depende de missao e autorizacao do PO.
+
+=====================================================
+11. DOCUMENTOS ATUALIZADOS
+=====================================================
+- App/Relatorio_0.58.txt: unico arquivo criado nesta sessao.
+- Oito arquivos de teste alterados conforme o item 4.
+- STATUS_DO_PROJETO.md, docs/DECISOES.md, AGENTS.md, ficha e runbook M-044:
+  nao alterados.
+- Relatorio_0.44.txt: nao criado; permanece reservado ao fechamento real da
+  M-044.
+
+=====================================================
+12. GIT
+=====================================================
+Branch: m-044-postgres, com upstream origin/m-044-postgres.
+Estado apos a correcao e antes deste relatorio:
+   M backend/app/models/category.py
+   M backend/app/models/product_variant.py
+   M backend/app/models/user.py
+   M backend/tests/api/test_admin_coupons.py
+   M backend/tests/api/test_admin_inventory.py
+   M backend/tests/api/test_admin_orders.py
+   M backend/tests/api/test_admin_sales_report.py
+   M backend/tests/api/test_checkout.py
+   M backend/tests/api/test_public_cart.py
+   M backend/tests/integration/test_checkout_concurrency.py
+   M backend/tests/integration/test_order_service.py
+   ?? Relatorio_0.53.txt
+   ?? Relatorio_0.54.txt
+   ?? Relatorio_0.55.txt
+   ?? Relatorio_0.56.txt
+   ?? Relatorio_0.57.txt
+   ?? backend/tests/unit/test_boolean_defaults.py
+Apos este relatorio tambem: ?? Relatorio_0.58.txt.
+As tres alteracoes em modelos sao da Missao 20 e nao foram tocadas nesta
+missao. Nenhum commit, push, stash, checkout, merge, rebase, git add, git
+reset ou alteracao de indice foi executado.
+
+=====================================================
+13. PROXIMA MISSAO SUGERIDA
+=====================================================
+Solicitar ao Product Owner autorizacao para uma nova reexecucao da Frente 1
+da M-044 em PostgreSQL real (loja_test_suite), com pre-verificacao de destino,
+para confirmar que os 17 failed e 12 errors do Relatorio_0.57.txt foram
+eliminados pela correcao das fixtures. A Frente 2 (Alembic em
+TEST_DB_MIGRATIONS) continua pendente e exige autorizacao independente e
+explicita. A M-044 NAO deve ser marcada como concluida ate a Frente 2 ser
+executada e o Relatorio_0.44.txt ser gerado no fechamento autorizado.
+
+FIM DO RELATORIO

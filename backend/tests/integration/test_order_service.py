@@ -32,12 +32,6 @@ def seed(db_session, stock: int = 5) -> uuid.UUID:
             category,
             product,
             variant,
-            Inventory(
-                id=uuid.uuid4(),
-                variant_id=variant_id,
-                quantity=stock,
-                low_stock_threshold=1,
-            ),
             Coupon(
                 id=uuid.uuid4(),
                 code="DEZ",
@@ -47,6 +41,15 @@ def seed(db_session, stock: int = 5) -> uuid.UUID:
                 is_active=True,
             ),
         ]
+    )
+    db_session.commit()
+    db_session.add(
+        Inventory(
+            id=uuid.uuid4(),
+            variant_id=variant_id,
+            quantity=stock,
+            low_stock_threshold=1,
+        )
     )
     db_session.commit()
     return variant_id

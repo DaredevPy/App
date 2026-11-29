@@ -73,12 +73,6 @@ def seed(clean_db) -> str:
                 category,
                 product,
                 variant,
-                Inventory(
-                    id=uuid.uuid4(),
-                    variant_id=variant_id,
-                    quantity=10,
-                    low_stock_threshold=1,
-                ),
                 Coupon(
                     id=uuid.uuid4(),
                     code="DEZ",
@@ -87,6 +81,15 @@ def seed(clean_db) -> str:
                     is_active=True,
                 ),
             ]
+        )
+        db.commit()
+        db.add(
+            Inventory(
+                id=uuid.uuid4(),
+                variant_id=variant_id,
+                quantity=10,
+                low_stock_threshold=1,
+            )
         )
         db.commit()
     return str(variant_id)

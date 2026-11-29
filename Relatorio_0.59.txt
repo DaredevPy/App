@@ -1,0 +1,339 @@
+RELATORIO 0.59
+=====================================================
+Missao: Missao 23 - Reexecucao da suite completa no PostgreSQL real
+Fase: 8 - Homologacao
+Inicio: 2026-11-29
+Conclusao: 2026-11-29
+Executado por: opencode/big-pickle
+Revisado por: pendente (revisao humana ainda nao realizada)
+Status final: CONCLUIDA COM RESSALVAS
+Classificacao: FRENTE 1 REEXECUTADA SEM FALHAS E SEM ERROS; M-044 PERMANECE
+               ABERTA; FRENTE 2 NAO EXECUTADA
+
+=====================================================
+1. IDENTIFICACAO DA MISSAO E AUTORIZACAO
+=====================================================
+Missao 23 autorizada expressamente pelo Product Owner para:
+   - conexao exclusiva ao banco loja_test_suite;
+   - criacao e remocao de tabelas exclusivamente nesse banco, conforme as
+     fixtures existentes (create_all/drop_all);
+   - execucao da suite completa de testes.
+
+A autorizacao NAO cobriu: Alembic, Frente 2, DATABASE_URL,
+loja_test_migrations, BD_AULA_3, MUSEU, postgres, SQL manual, SQLite como
+fallback, alteracao de codigo/testes/configuracao/documentacao ou operacoes
+Git de escrita. Todos esses limites foram respeitados.
+
+Objetivo da missao: reexecutar a Frente 1 da M-044 apos as correcoes
+documentadas em Relatorio_0.56.txt (server_default=true()) e
+Relatorio_0.58.txt (ordem de persistencia das fixtures) e registrar o
+resultado real, sem corrigir falhas automaticamente e sem fechar a M-044.
+
+=====================================================
+2. PRE-VERIFICACOES OBRIGATORIAS
+=====================================================
+Todas as conferencias abaixo foram feitas localmente no processo, sem
+imprimir ou registrar URLs completas, senhas, tokens ou SECRET_KEY.
+
+   [x] APP_ENV presente, nao vazio e exatamente igual a "test": OK.
+   [x] SECRET_KEY presente e nao vazia: OK.
+   [x] TEST_DATABASE_URL presente: OK.
+   [x] TEST_DATABASE_URL nao vazia e sem caracteres de espaco: OK.
+   [x] Driver da URL: postgresql+psycopg2: OK.
+   [x] Host: 127.0.0.1: OK.
+   [x] Porta: 5433: OK.
+   [x] Banco: loja_test_suite: OK.
+   [x] Nao aponta para SQLite: OK.
+   [x] Nao aponta para loja_test_migrations, BD_AULA_3, MUSEU ou postgres: OK.
+   [x] URL sem parametros de query que redirecionem host/porta/banco: OK
+       (chaves de query: nenhuma).
+   [x] Conferencia adicional: tests/conftest.py linha 9 copia
+       TEST_DATABASE_URL para DATABASE_URL. O destino efetivo retornado por
+       app.core.config.get_settings() foi conferido novamente e tambem e
+       postgresql+psycopg2 em 127.0.0.1:5433/loja_test_suite: OK.
+   [x] PYTEST_ADDOPTS ausente no processo: OK.
+   [x] pytest.ini sem addopts (apenas pythonpath e testpaths): OK.
+   [x] Arquivo residual backend/test_backend.db preservado antes da execucao
+       com SHA-256
+       F5B623F791D0F6507AEABA46BAD2AC229A186C36C2AFE8DBE51369CEAFDD55E5: OK.
+
+Resultado da pre-verificacao: PASS. A execucao ocorreu somente apos esse
+resultado. Nenhuma variavel de ambiente, arquivo de configuracao ou codigo
+foi alterado para obter esse resultado.
+
+=====================================================
+3. COMANDO EXECUTADO E DIRETORIO
+=====================================================
+Diretorio: C:\Loja_estatica\App\backend
+Comando unico relativo a testes: python -m pytest -q
+Sem -n, sem xdist, sem PYTEST_ADDOPTS, sem Alembic, sem SQL manual, sem
+downgrade, sem parametros adicionais e sem acesso a qualquer outro banco.
+
+A saida bruta foi redirecionada para arquivo temporario fora do repositorio
+e lida de forma filtrada. Nenhuma URL completa ou credencial foi exibida no
+resultado da execucao.
+
+=====================================================
+4. RESULTADO REAL DA EXECUCAO
+=====================================================
+Inicio medido no processo: 2026-11-29T15:33:29.0629719-03:00
+Fim medido no processo:    2026-11-29T15:36:25.8448394-03:00
+Duracao medida no processo: 176,78 s
+Duracao informada pelo pytest: 171,48 s (0:02:51)
+
+Codigo de saida: 0
+
+Contagens informadas pelo pytest:
+   - Coletados: 149
+   - Aprovados (passed): 149
+   - Reprovados (failed): 0
+   - Erros (errors): 0
+   - Ignorados (skipped): 0
+   - Avisos (warnings): 1
+
+Linha final literal da saida:
+   149 passed, 1 warning in 171.48s (0:02:51)
+
+Progresso registrado:
+   72 pontos [48%], 72 pontos [96%], 5 pontos [100%].
+Nao houve letras F ou E na barra de progresso.
+
+=====================================================
+5. FALHAS E ERROS AGRUPADOS POR CAUSA
+=====================================================
+Nao houve nenhuma falha e nenhum erro nesta execucao. Portanto, nao existe
+agrupamento de falhas atual a registrar.
+
+Para referencia historica, o Relatorio_0.57.txt registrou 29 problemas:
+   - 17 failed e 12 errors;
+   - todos com a mesma causa: psycopg2.errors.ForeignKeyViolation /
+     sqlalchemy.exc.IntegrityError em
+     "fk_inventory_variant_id_product_variants";
+   - SQL observado: INSERT INTO inventory (id, variant_id, quantity,
+     low_stock_threshold) VALUES (...) RETURNING inventory.created_at,
+     inventory.updated_at;
+   - detalhe: "Chave (variant_id)=(...) nao esta presente na tabela
+     product_variants";
+   - arquivos afetados naquela execucao: tests/api/test_checkout.py,
+     tests/api/test_public_cart.py,
+     tests/api/test_admin_sales_report.py, tests/api/test_admin_orders.py,
+     tests/api/test_admin_inventory.py, tests/api/test_admin_coupons.py,
+     tests/integration/test_order_service.py e
+     tests/integration/test_checkout_concurrency.py.
+
+Nenhum desses sintomas reapareceu na Missao 23. Nao houve AssertionError,
+ProgrammingError, SyntaxError, erro de conexao, erro de autenticacao ou erro
+de DDL. Nao houve necessidade de correcao automatica de nenhum codigo.
+
+Aviso unico registrado:
+   - StarletteDeprecationWarning em fastapi/testclient.py:1: usar httpx com
+     starlette.testclient esta depreciado; instalar httpx2.
+   - Preexistente, fora do escopo desta missao, nao corrigido e nao
+     classificado como falha.
+
+=====================================================
+6. CONFIRMACAO DE USO EXCLUSIVO DE loja_test_suite
+=====================================================
+   [x] Unico comando de execucao: python -m pytest -q.
+   [x] A pre-verificacao confirmou TEST_DATABASE_URL com driver
+       postgresql+psycopg2, host 127.0.0.1, porta 5433 e banco
+       loja_test_suite, sem valores sensiveis exibidos.
+   [x] tests/conftest.py:9 copia TEST_DATABASE_URL para DATABASE_URL; o
+       destino efetivo de get_settings() foi reconferido antes da execucao.
+   [x] Nenhum Alembic, upgrade, current, check ou downgrade foi executado.
+   [x] Nenhuma Frente 2 foi executada; DATABASE_URL nao foi manipulado
+       manualmente apos o ajuste padrao do conftest.
+   [x] Nenhuma conexao ou operacao em loja_test_migrations, BD_AULA_3,
+       MUSEU, postgres ou qualquer outro banco foi realizada.
+   [x] Nenhum SQL manual foi executado.
+   [x] SQLite nao foi usado como fallback. O arquivo
+       backend/test_backend.db permaneceu com SHA-256
+       F5B623F791D0F6507AEABA46BAD2AC229A186C36C2AFE8DBE51369CEAFDD55E5
+       apos a execucao.
+   [x] Nenhum paralelismo externo foi introduzido.
+
+Observacao: a confirmacao do destino depende da URL conferida localmente e
+da leitura do codigo de configuracao/conftest; nenhuma consulta SQL manual,
+como SELECT current_database(), foi executada.
+
+=====================================================
+7. CONFIRMACAO DE AUSENCIA DE ALTERACOES ADICIONAIS
+=====================================================
+Antes e depois da execucao, o git status --short --branch apresentou o mesmo
+estado:
+   Branch: m-044-postgres, com upstream origin/m-044-postgres.
+   M backend/app/models/category.py
+   M backend/app/models/product_variant.py
+   M backend/app/models/user.py
+   M backend/tests/api/test_admin_coupons.py
+   M backend/tests/api/test_admin_inventory.py
+   M backend/tests/api/test_admin_orders.py
+   M backend/tests/api/test_admin_sales_report.py
+   M backend/tests/api/test_checkout.py
+   M backend/tests/api/test_public_cart.py
+   M backend/tests/integration/test_checkout_concurrency.py
+   M backend/tests/integration/test_order_service.py
+   ?? Relatorio_0.53.txt
+   ?? Relatorio_0.54.txt
+   ?? Relatorio_0.55.txt
+   ?? Relatorio_0.56.txt
+   ?? Relatorio_0.57.txt
+   ?? Relatorio_0.58.txt
+   ?? backend/tests/unit/test_boolean_defaults.py
+
+Hashes SHA-256 conferidos antes e depois da execucao, todos inalterados:
+   BF7AEB048CE6816D2BC512E3B408B0CFB83DB506A1225543A5373DF79ACBA663
+     backend/app/models/category.py
+   B431928A8C0483563FF3815B39C42070914657504D2085B19A636955E5A46058
+     backend/app/models/product_variant.py
+   3CA2D808B1474D854A6B59E09561D5340C163E83991F7301B0AB82BC94425024
+     backend/app/models/user.py
+   3AA90436DCEFF855FF6B807070D56A0870030F12FA571AC4E58FDF0AA603FC52
+     backend/tests/api/test_admin_coupons.py
+   C42DE94D6E25DE658A8B4242453E371625938F1AFC8D3A0FA1256E0E74D8648B
+     backend/tests/api/test_admin_inventory.py
+   87A4AC24D60E44A770F0995DEE6808DBB5A20069CE5F8BBA598977452A825AD9
+     backend/tests/api/test_admin_orders.py
+   3DB43D76C48BFA049E784C6AD1B10A7FDD0194EC796A2167EE8968156EE3D285
+     backend/tests/api/test_admin_sales_report.py
+   20626660812C9AAA9A97857F8242C420E3A01B7ABAC31E6D8E39AC404AFDB0DC
+     backend/tests/api/test_checkout.py
+   13952C77B1C003B7AAD1D9617ADAEC63BDD94AD1EC03B04E666D0B1EE956B85A
+     backend/tests/api/test_public_cart.py
+   B3DA40AC7F1194C2DCB0C0A7B23C07759E854EA3362453F778B65A4756056017
+     backend/tests/integration/test_checkout_concurrency.py
+   73EBCDB7D4FD51BA6585290C3EBBA3D3C617982999DBFF48FE147E91DED7D9FE
+     backend/tests/integration/test_order_service.py
+   7237EFBD47C54E29F8945D03F38BDAAE2077A730964212C9BF6A474FBAF632F7
+     backend/tests/unit/test_boolean_defaults.py
+   F5B623F791D0F6507AEABA46BAD2AC229A186C36C2AFE8DBE51369CEAFDD55E5
+     backend/test_backend.db
+
+As alteracoes nos tres modelos e nos oito testes ja existiam antes desta
+missao (Missao 20 e Missao 21/22) e nao foram tocadas aqui. Apos este
+relatorio, a unica adicao ao estado Git e ?? Relatorio_0.59.txt.
+
+Nenhum commit, push, stash, checkout, merge, rebase, git add, git reset,
+clean ou alteracao de indice foi executado. Nenhuma operacao de escrita em
+codigo, testes, configuracao, documentacao oficial ou migrations foi feita.
+
+=====================================================
+8. SITUACAO DA M-044 APOS A EXECUCAO
+=====================================================
+Frente 1 da M-044: reexecutada com sucesso tecnico observado. Resultado real:
+149 coletados, 149 aprovados, 0 reprovados, 0 erros, 0 ignorados, codigo de
+saida 0. Nao ha falha ou erro que impeça a aprovacao tecnica da Frente 1;
+a decisao formal de aprovacao pertence ao Product Owner e a revisao humana.
+
+Comparacao com a reexecucao anterior (Relatorio_0.57.txt):
+   Item              | 0.57 (antes) | 0.59 (agora)
+   Coletados         | 149          | 149
+   Aprovados         | 120          | 149 (+29)
+   Reprovados        | 17           | 0 (-17)
+   Erros             | 12           | 0 (-12)
+   Ignorados         | 0            | 0
+   Avisos            | 1            | 1
+   Codigo de saida   | 1            | 0
+
+Os 29 problemas anteriores (17 failed + 12 errors), todos causados pela
+violacao de FK em inventory.variant_id, foram eliminados no resultado real.
+
+Frente 2 da M-044: NAO executada. Continua dependendo de autorizacao
+independente e explicita do Product Owner para Alembic em
+loja_test_migrations / DATABASE_URL. Nenhuma acao desta missao autoriza ou
+antecipa a Frente 2.
+
+M-044: PERMANECE ABERTA. Nao foi declarada concluida. Relatorio_0.44.txt
+continua nao criado e reservado ao fechamento real apos a Frente 2. A
+revisao humana das alteracoes geradas por IA continua pendente, conforme
+AGENTS.md.
+
+=====================================================
+9. CRITERIOS DE ACEITACAO
+=====================================================
+   [x] Missao e autorizacao identificadas.
+   [x] Resultado de cada pre-verificacao registrado sem credenciais.
+   [x] Confirmado driver, host, porta e banco exatos: postgresql+psycopg2,
+       127.0.0.1, 5433, loja_test_suite.
+   [x] Confirmado que TEST_DATABASE_URL nao e vazia e nao aponta para SQLite.
+   [x] Confirmado que o destino efetivo nao foi redirecionado para outro
+       banco, inclusive apos a copia feita pelo conftest.
+   [x] Comando e diretorio registrados.
+   [x] Contagens de coletados, aprovados, falhos, erros e ignorados
+       registradas.
+   [x] Codigo de saida e duracao registrados.
+   [x] Falhas agrupadas por causa: nao houve nenhuma; historico registrado.
+   [x] Confirmado que nenhuma outra frente ou banco foi acessado.
+   [x] Confirmado que nao houve alteracoes adicionais de codigo, testes,
+       configuracao ou documentacao.
+   [x] Situacao da M-044 registrada sem declarar conclusao.
+   [x] Relatorio_0.59.txt criado na proxima sequencia disponivel.
+   [ ] Frente 2 executada: NAO; depende de autorizacao independente.
+   [ ] Revisao 0010 (head) confirmada por evidencia real: NAO.
+   [ ] M-044 concluida: NAO.
+
+=====================================================
+10. PROBLEMAS, RISCOS E DIVIDAS TECNICAS
+=====================================================
+- Unico aviso: StarletteDeprecationWarning preexistente; nao corrigido por
+  estar fora do escopo e por nao ser falha.
+- R-01: continua sem guard automatico contra banco incorreto. A protecao foi
+  procedural: pre-verificacao local e leitura das regras do conftest.
+- A aprovacao formal da Frente 1 e a revisao humana das alteracoes ainda
+  pertencem ao fluxo do Product Owner; este relatorio apenas registra a
+  evidencia de execucao.
+- A Frente 2 permanece bloqueada por autorizacao independente; a presenca de
+  SECRET_KEY no processo nao autoriza Alembic nem downgrade.
+- Divergencia preexistente: STATUS_DO_PROJETO.md registra relatorios ate
+  0.43, enquanto a pasta App contem relatorios ate 0.59. Nao corrigida.
+- Divergencia preexistente: AGENTS.md secao 7 lista D-01 e D-02 como
+  pendentes, embora docs/DECISOES.md as registre como decididas.
+- Relatorio_0.44.txt nao foi criado, conforme limite da missao.
+
+=====================================================
+11. DIVERGENCIAS ENTRE DOCUMENTACAO E CODIGO
+=====================================================
+- Nenhuma divergencia nova foi introduzida nesta missao.
+- Relatorio_0.57.txt e Relatorio_0.58.txt registraram, respectivamente, os
+  29 problemas e a correcao nas fixtures. O resultado 0.59 confirma a
+  correcao em execucao real, sem alterar esses relatorios.
+- STATUS_DO_PROJETO.md desatualizado quanto a sequencia de relatorios
+  (0.43 vs 0.59). Codigo e arquivos vencem; registrado, nao alterado.
+- AGENTS.md secao 7 sobre D-01/D-02 permanece divergente de docs/DECISOES.md.
+
+=====================================================
+12. COMO VERIFICAR
+=====================================================
+- Conferir a linha final da saida: "149 passed, 1 warning in 171.48s
+  (0:02:51)".
+- Conferir o codigo de saida 0 e os horarios de inicio/fim do item 4.
+- Conferir a pre-verificacao no item 2, sem valores sensiveis.
+- Conferir tests/conftest.py:9 e app/core/config.py:20 para entender por que
+  o destino efetivo e TEST_DATABASE_URL e nao DATABASE_URL externo.
+- Conferir git status --short --branch em C:\Loja_estatica\App (somente
+  leitura) e os hashes do item 7 antes e depois da execucao.
+- Conferir que o hash de backend/test_backend.db permanece
+  F5B623F791D0F6507AEABA46BAD2AC229A186C36C2AFE8DBE51369CEAFDD55E5.
+- Nao executar Alembic, Frente 2, SQL manual ou outros bancos com base neste
+  relatorio; qualquer nova acao depende de missao e autorizacao do PO.
+
+=====================================================
+13. DOCUMENTOS ATUALIZADOS
+=====================================================
+- App/Relatorio_0.59.txt: unico arquivo criado nesta sessao.
+- Codigo, testes, migrations, STATUS_DO_PROJETO.md, docs/DECISOES.md,
+  AGENTS.md, ficha, runbook M-044 e relatorios anteriores: nao alterados.
+- Relatorio_0.44.txt: nao criado; permanece reservado ao fechamento real da
+  M-044.
+
+=====================================================
+14. PROXIMA MISSAO SUGERIDA
+=====================================================
+Solicitar ao Product Owner autorizacao independente para a Frente 2 da
+M-044 (Alembic em TEST_DB_MIGRATIONS / DATABASE_URL), com pre-verificacao
+propria e registrada em relatorio separado. A Frente 1 ja nao apresenta
+falhas ou erros na evidencia real desta missao, mas a M-044 NAO deve ser
+marcada como concluida ate a Frente 2 ser executada, revisada e o
+Relatorio_0.44.txt ser gerado no fechamento autorizado.
+
+FIM DO RELATORIO

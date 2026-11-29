@@ -1,0 +1,290 @@
+RELATORIO 0.57
+=====================================================
+Missao: Missao 21 - Reexecucao da Frente 1 da M-044
+Fase: 8 - Homologacao
+Inicio: 2026-11-29
+Conclusao: 2026-11-29 (Frente 1 reexecutada; Frente 2 nao executada)
+Executado por: opencode/big-pickle
+Revisado por: pendente (revisao humana ainda nao realizada)
+Status final: NAO CONCLUIDA
+Classificacao: FRENTE 1 REEXECUTADA COM FALHA; M-044 PERMANECE ABERTA
+
+=====================================================
+1. OBJETIVO
+=====================================================
+Verificar se a correcao de server_default aplicada na Missao 20
+(Relatorio_0.56.txt) eliminou os 134 erros de setup da primeira execucao da
+suite pytest em PostgreSQL real (Relatorio_0.55.txt), registrando o resultado
+real, a comparacao e os novos problemas encontrados, sem corrigi-los.
+
+=====================================================
+2. O QUE FOI ENTREGUE
+=====================================================
+2.1 Pre-verificacao executada antes da reexecucao (somente leitura):
+   - Diff dos tres modelos corrigidos conferido: adicao de true() no import e
+     troca de func.true() por true() em category.py, product_variant.py e
+     user.py; func.now() preservado.
+   - Conteudo de backend/tests/unit/test_boolean_defaults.py conferido: tres
+     casos parametrizados, apenas compilacao de DDL em memoria.
+   - APP_ENV: presente, nao vazia e igual a "test": CONFERIDO.
+   - SECRET_KEY: presente e nao vazia: CONFERIDO.
+   - TEST_DATABASE_URL: presente, nao vazia, sem espacos apenas: CONFERIDO.
+   - Esquema postgresql+psycopg2, host 127.0.0.1, porta 5433 e banco
+     loja_test_suite comparados localmente, sem exibicao de valores:
+     CONFERIDO.
+   - Destino diferente de TEST_DB_MIGRATIONS, BD_AULA_3 e MUSEU e sem nome
+     indicativo de producao: CONFERIDO.
+   - pytest.ini sem addopts e PYTEST_ADDOPTS ausente: CONFERIDO.
+   - backend/test_backend.db presente com SHA-256
+     F5B623F791D0F6507AEABA46BAD2AC229A186C36C2AFE8DBE51369CEAFDD55E5:
+     CONFERIDO.
+   Resultado da pre-verificacao: PASS. A reexecucao ocorreu somente apos esse
+   resultado. Nenhuma variavel, arquivo de configuracao ou codigo foi alterado.
+
+2.2 Comando executado:
+   - Diretorio: C:\Loja_estatica\App\backend
+   - Comando: python -m pytest -q
+   - Sem -n, sem xdist, sem PYTEST_ADDOPTS, sem Alembic, sem SQL manual, sem
+     downgrade e sem operacao em qualquer outro banco.
+   - A saida foi redirecionada para arquivo temporario fora do repositorio,
+     redigida para remover URLs e valores sensiveis e lida de forma filtrada.
+     O arquivo bruto foi removido apos a leitura.
+
+2.3 Resultado real da execucao:
+   - Codigo de saida: 1.
+   - Inicio: 2026-11-29T14:53:15.7818954-03:00.
+   - Fim: 2026-11-29T14:56:12.7641668-03:00.
+   - Duracao medida no processo: 176,98 s. Duracao informada pelo pytest:
+     169,16 s (0:02:49).
+   - Testes coletados: 149.
+   - Aprovados: 120. Reprovados (failed): 17. Erros: 12. Ignorados: 0.
+   - Avisos: 1 (StarletteDeprecationWarning preexistente).
+
+2.4 Comparacao com a primeira execucao (Relatorio_0.55.txt):
+   Item              | 0.55 (antes) | 0.57 (agora)
+   Coletados         | 146          | 149 (+3, do novo teste unitario)
+   Aprovados         | 12           | 120 (+108)
+   Reprovados        | 0            | 17
+   Erros de setup    | 134          | 12 (-122)
+   Ignorados         | 0            | 0
+   Codigo de saida   | 1            | 1
+   Os 134 erros de sintaxe DDL "DEFAULT true()" foram eliminados: confirmado
+   por evidencia real. Nao ha mais nenhum erro de true() na saida.
+
+2.5 Novo problema encontrado (nao corrigido):
+   - Todos os 17 reprovados e os 12 erros tem a mesma causa raiz:
+     psycopg2.errors.ForeignKeyViolation / sqlalchemy.exc.IntegrityError na
+     insercao em inventory, violando
+     "fk_inventory_variant_id_product_variants".
+   - Detalhe repetido: "Chave (variant_id)=(...) nao esta presente na tabela
+     product_variants".
+   - SQL enviado ao banco:
+     INSERT INTO inventory (id, variant_id, quantity, low_stock_threshold)
+     VALUES (...) RETURNING inventory.created_at, inventory.updated_at.
+   - Padrao observado nas fixtures: category, product, variant, Inventory e
+     Coupon sao adicionados juntos em db.add_all([...]) e confirmados com um
+     unico db.commit(). Sem uma relationship ORM entre Inventory e
+     ProductVariant, o unit of work do SQLAlchemy emite o INSERT de inventory
+     antes do INSERT de product_variants, e o PostgreSQL rejeita a chave
+     estrangeira. Exemplo: tests/api/test_checkout.py:58 (db.commit()).
+   - Outros pontos de seed com o mesmo padrao observados nos tracebacks:
+     tests/api/test_public_cart.py:74, test_admin_sales_report.py:91,
+     test_admin_orders.py:90, test_order_service.py:51,
+     test_admin_inventory.py:299, test_admin_coupons.py:107 e
+     test_checkout_concurrency.py:62.
+   - Nao ha AssertionError, ProgrammingError, SyntaxError nem erro de
+     conexao/autenticacao nesta reexecucao. Os 29 problemas sao todos da
+     mesma violacao de chave estrangeira.
+   - Nenhuma correcao foi aplicada; a causa foi registrada como defeito
+     confirmado por evidencia de execucao, nao como suspeita.
+
+2.6 Evidencias de uso efetivo do PostgreSQL:
+   - Pre-verificacao confirmou TEST_DATABASE_URL com esquema
+     postgresql+psycopg2 e destino conferido contra o alias TEST_DB_SUITE.
+   - Tracebacks mostram
+     sqlalchemy.dialects.postgresql.psycopg2.PGDialect_psycopg2,
+     psycopg2.errors.ForeignKeyViolation emitido pelo servidor e SQL com
+     conversoes "::UUID", tipicas do dialeto PostgreSQL.
+   - O fallback SQLite nao foi usado: o hash de backend/test_backend.db
+     apos a execucao e identico ao registrado antes
+     (F5B623F791D0F6507AEABA46BAD2AC229A186C36C2AFE8DBE51369CEAFDD55E5).
+   - Nao foi executada nenhuma consulta SQL manual de confirmacao; a
+     identificacao do destino depende da conferencia local do Product Owner
+     feita antes da execucao.
+
+2.7 Aviso registrado pelo pytest:
+   - StarletteDeprecationWarning em fastapi/testclient.py:1: usar httpx com
+     starlette.testclient esta depreciado; instalar httpx2. Preexistente e
+     fora do escopo; nao corrigido.
+
+2.8 Estado do Git apos a execucao:
+   - Branch m-044-postgres, com upstream origin/m-044-postgres.
+   - Antes e depois da reexecucao (antes deste relatorio), o mesmo estado:
+     M nos tres modelos, ?? para test_boolean_defaults.py e os relatorios
+     0.53 a 0.56 nao rastreados. A suite nao alterou arquivos versionados.
+   - Nenhum commit, push, stash, checkout, merge, rebase, git add ou git reset.
+
+=====================================================
+3. O QUE FICOU DE FORA
+=====================================================
+- Alembic upgrade head / current / check / downgrade base: nao executados.
+- SQL manual, inclusive SELECT current_database(): nao executado.
+- Operacoes em TEST_DB_MIGRATIONS, BD_AULA_3, MUSEU, banco de producao ou
+  qualquer outro destino: nao realizadas.
+- SQLite como evidencia: nao utilizado; arquivo residual preservado.
+- Paralelismo externo: nao utilizado.
+- Correcao da nova violacao de chave estrangeira, do aviso de depreciacao ou
+  de qualquer outro codigo: nao realizada.
+- Alteracao de migrations, configuracoes, variaveis, STATUS_DO_PROJETO.md,
+  docs/DECISOES.md ou AGENTS.md: nao realizada.
+- Relatorio_0.44.txt: nao criado; permanece reservado ao fechamento final da
+  M-044 apos a Frente 2.
+- Declaracao de conclusao da M-044: nao feita.
+- Revisao humana e operacoes Git de escrita: nao realizadas.
+
+=====================================================
+4. ARQUIVOS CRIADOS OU ALTERADOS
+=====================================================
+- App/Relatorio_0.57.txt: criado nesta sessao, respeitando a sequencia dos
+  relatorios da pasta App (0.56 -> 0.57).
+- Nenhum arquivo de codigo, teste, migration, configuracao, decisao ou status
+  foi criado, alterado ou removido pela reexecucao ou por esta sessao.
+
+=====================================================
+5. DECISOES
+=====================================================
+Tomadas: nenhuma. D-01, D-02 e D-12 permanecem conforme docs/DECISOES.md.
+Surgidas (pendentes): nenhuma decidida. A necessidade de ajustar a ordem de
+insercao nas fixtures e uma recomendacao tecnica deste relatorio; depende de
+missao e autorizacao do Product Owner.
+
+=====================================================
+6. TESTES
+=====================================================
+Comando executado: python -m pytest -q (em C:\Loja_estatica\App\backend).
+Resultado: codigo de saida 1; 120 passed, 17 failed, 12 errors, 0 skipped,
+1 warning; 149 testes coletados; 169,16 s informados pelo pytest.
+Nao executados:
+  - Frente 2 / Alembic: sem autorizacao independente.
+  - SQL manual, downgrade e operacoes em outros bancos: proibidos nesta frente.
+  - SQLite: nao usado como substituto.
+Erros registrados:
+  - 12 erros de setup, em tests/api/test_checkout.py (6),
+    tests/api/test_public_cart.py (6), todos por ForeignKeyViolation em
+    inventory.variant_id.
+  - 17 reprovados, em tests/api/test_admin_coupons.py (2),
+    test_admin_inventory.py (2), test_admin_orders.py (4),
+    test_admin_sales_report.py (6), test_checkout_concurrency.py (1) e
+    test_order_service.py (2), todos pela mesma ForeignKeyViolation.
+  - Nenhum erro de conexao, autenticacao, sintaxe DDL ou assertion.
+Evidencias: dialecto PGDialect_psycopg2 nos tracebacks, erro psycopg2 com SQL
+INSERT e conversoes ::UUID, pre-verificacao de destino e hash inalterado do
+arquivo SQLite.
+
+=====================================================
+7. CRITERIOS DE ACEITACAO
+=====================================================
+  [x] Diff dos tres modelos e do novo teste unitario conferido antes da
+      execucao.
+  [x] APP_ENV=test, SECRET_KEY e TEST_DATABASE_URL presentes no processo.
+  [x] Destino validado por alias, com host/porta/banco/driver conferidos
+      contra os valores informados, sem expor credenciais.
+  [x] Destino diferente de TEST_DB_MIGRATIONS, BD_AULA_3, MUSEU e de banco
+      com indicio de producao.
+  [x] Fallback SQLite nao utilizado; arquivo test_backend.db preservado.
+  [x] Sem paralelismo externo e sem PYTEST_ADDOPTS.
+  [x] Alembic, downgrade, SQL manual e outros bancos nao executados.
+  [x] Comando, contagens, duracao e codigo de saida registrados.
+  [x] Evidencias de uso efetivo do PostgreSQL registradas.
+  [x] Comparacao com os 134 erros anteriores registrada: eliminados.
+  [x] Novos problemas registrados sem correcao automatica.
+  [x] Nenhuma alteracao fora do escopo; relatorio 0.57 na sequencia correta.
+  [ ] Frente 1 concluida com sucesso: NAO; 120 aprovados, 17 reprovados e
+      12 erros.
+  [ ] Frente 2 executada: NAO; depende de autorizacao independente.
+  [ ] Revisao 0010 (head) confirmada por evidencia real: NAO.
+  [ ] M-044 concluida: NAO.
+
+=====================================================
+8. PROBLEMAS, RISCOS E DIVIDAS TECNICAS
+=====================================================
+- Correcao da Missao 20 confirmada: os 134 erros de "DEFAULT true()" nao
+  reapareceram. O DDL PostgreSQL agora e aceito pelo servidor.
+- Novo bloqueio: ordem de flush nas fixtures. Inventory e inserido antes de
+  ProductVariant porque nao existe relationship ORM declarada entre eles; o
+  banco rejeita a FK. Isso afeta 17 reprovados e 12 erros (29 no total),
+  todos com a mesma causa.
+- O problema provavelmente estava mascarado no SQLite, onde a verificacao de
+  chave estrangeira nao e ativada por padrao. Registrado como hipotese de
+  explicacao, nao como causa confirmada alem do erro observado em PostgreSQL.
+- R-01: nao existe guard automatico contra banco incorreto; a protecao foi
+  procedural e dependeu da conferencia local do Product Owner.
+- A Frente 2 continua dependente de autorizacao independente; a presenca de
+  SECRET_KEY no processo nao autoriza Alembic nem downgrade.
+- StarletteDeprecationWarning permanece; nao corrigido por estar fora do
+  escopo.
+- Divergencia preexistente: STATUS_DO_PROJETO.md registra relatorios ate
+  0.43, enquanto a pasta App contem relatorios ate 0.57. Nao corrigida.
+- Divergencia preexistente: AGENTS.md secao 7 lista D-01 e D-02 como
+  pendentes, embora docs/DECISOES.md as registre como decididas.
+- Nenhuma alteracao de codigo foi revisada por humano nesta missao.
+
+=====================================================
+9. DIVERGENCIAS ENTRE DOCUMENTACAO E CODIGO
+=====================================================
+- Relatorio_0.55.txt atribuia os 134 erros ao DDL func.true(); apos a
+  correcao, esse sintoma desapareceu e revelou uma segunda incompatibilidade
+  (ordem de insercao nas fixtures), agora registrada com evidencia real.
+- As migrations declaram a FK de inventory.variant_id para
+  product_variants.id; os modelos e fixtures nao expressam a dependencia via
+  relationship, o que permite a ordem de flush invalida em PostgreSQL.
+  Registrado, nao alterado.
+- STATUS_DO_PROJETO.md desatualizado quanto a sequencia de relatorios
+  (0.43 vs 0.57). Codigo e arquivos vencem; registrado, nao alterado.
+- AGENTS.md secao 7 sobre D-01/D-02 permanece divergente de docs/DECISOES.md.
+
+=====================================================
+10. COMO VERIFICAR
+=====================================================
+- Listar Relatorio_*.txt na raiz de App e conferir o modelo em
+  docs/00_PROCESSO_E_MISSOES.md, secao 8.2.
+- Conferir o resumo da execucao no item 2.3 e a comparacao no item 2.4.
+- Conferir os tracebacks com ForeignKeyViolation e o SQL INSERT em inventory
+  nos itens 2.5 e 6.
+- Conferir os pontos de seed listados no item 2.5 nos arquivos de teste.
+- Conferir o hash de backend/test_backend.db contra o valor do item 2.1.
+- Conferir git status --short --branch em C:\Loja_estatica\App (somente leitura).
+- Nao executar suite completa, Alembic, SQL ou conexoes com base neste
+  relatorio; qualquer nova acao depende de missao e autorizacao do PO.
+
+=====================================================
+11. DOCUMENTOS ATUALIZADOS
+=====================================================
+- App/Relatorio_0.57.txt: unico arquivo criado nesta sessao.
+- Codigo, testes, migrations, STATUS_DO_PROJETO.md, docs/DECISOES.md,
+  AGENTS.md, ficha e runbook M-044: nao alterados nesta sessao.
+
+=====================================================
+12. GIT
+=====================================================
+Branch: m-044-postgres, com upstream origin/m-044-postgres.
+Antes e depois da reexecucao: M backend/app/models/category.py,
+M backend/app/models/product_variant.py, M backend/app/models/user.py,
+?? backend/tests/unit/test_boolean_defaults.py,
+?? Relatorio_0.53.txt, ?? Relatorio_0.54.txt, ?? Relatorio_0.55.txt e
+?? Relatorio_0.56.txt. Apos este relatorio tambem ?? Relatorio_0.57.txt.
+Nenhum commit, push, stash, checkout, merge, rebase, git add, git reset ou
+alteracao de indice foi executado.
+
+=====================================================
+13. PROXIMA MISSAO SUGERIDA
+=====================================================
+Propor ao Product Owner uma missao separada para ajustar a ordem de insercao
+nas fixtures de teste (ou declarar a relationship ORM entre Inventory e
+ProductVariant), com validacao em PostgreSQL real, sem alterar este relatorio
+e sem autorizar a Frente 2 implicitamente. A Frente 2 da M-044 (Alembic em
+TEST_DB_MIGRATIONS) continua pendente e exige autorizacao independente e
+explicita. A M-044 NAO deve ser marcada como concluida ate que a Frente 2 seja
+executada e o Relatorio_0.44.txt seja gerado no fechamento autorizado.
+
+FIM DO RELATORIO
