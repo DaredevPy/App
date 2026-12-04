@@ -1,0 +1,926 @@
+RELATORIO 0.70
+=====================================================
+Missao: MISSAO A - AUDITORIA TECNICA DO CODIGO-FONTE
+Fase: Transversal (auditoria das fases 1 a 8)
+Inicio: 2026-12-02
+Conclusao: 2026-12-02
+Executado por: opencode/big-pickle
+Revisado por: pendente (revisao humana ainda nao realizada)
+Status final: CONCLUIDA COM RESSALVAS
+Classificacao: AUDITORIA SOMENTE LEITURA. NENHUM TESTE, SQL, MIGRATION,
+              ALEMBIC, SERVIDOR OU CONEXAO COM POSTGRESQL FOI EXECUTADO.
+              NENHUMA CORRECAO FOI FEITA. NENHUMA SEGUNDA MISSAO FOI ABERTA.
+
+=====================================================
+1. IDENTIFICACAO E ESCOPO DA MISSAO
+=====================================================
+Objetivo: auditar estaticamente o codigo-fonte real do projeto Loja Estatica,
+identificando o que esta implementado, testado, parcial, ausente e quais riscos
+existem, com evidencia concreta em arquivos, classes, funcoes, rotas e linhas.
+
+Esta missao e de leitura. O unico arquivo criado por ela e este
+Relatorio_0.70.txt. Nenhum arquivo preexistente foi alterado. Nenhuma decisao
+de produto foi tomada. Nenhuma dependencia foi instalada ou removida. Nenhum
+commit, push ou checkout foi realizado.
+
+=====================================================
+2. ESTADO INICIAL DO REPOSITORIO
+=====================================================
+Raiz do workspace: C:\Loja_estatica
+Raiz real do repositorio Git: C:\Loja_estatica\App
+(a raiz C:\Loja_estatica nao e repositorio Git)
+
+Branch inicial: m-044-postgres
+HEAD inicial: cae6261b15775dfb7e312c96d3e0ff4a69b60be3
+Commit do HEAD: VS_08 (2026-11-29)
+git status --porcelain inicial:
+  ?? Relatorio_0.69.txt
+
+O banco local backend/test_backend.db existia antes da auditoria, com data de
+modificacao 2026-11-26 19:57:26. Ele nao foi aberto, alterado ou removido.
+Nao foi encontrado arquivo .env na raiz; apenas .env.example. O .gitignore
+ignora .env, .env.* (exceto .env.example) e arquivos *.db/*.sqlite3.
+
+=====================================================
+3. METODOLOGIA E LIMITES
+=====================================================
+Metodo: leitura estatica de codigo, migrations, testes e documentacao; comparacao
+entre o que os documentos declaram e o que o codigo realmente faz; inspecao de
+rotas, modelos, servicos, repositorios, schemas e testes; contagem de arquivos,
+rotas e funcoes de teste. O codigo foi tratado como fonte primaria; a documentacao
+foi tratada como fonte auxiliar, conforme AGENTS.md e docs/00_PROCESSO_E_MISSOES.md.
+
+Nao foi executado:
+- pytest, Flutter Test ou flutter analyze;
+- alembic upgrade/current/check/downgrade;
+- SQL, DDL, DML ou conexao com PostgreSQL;
+- servidor FastAPI ou aplicacao Flutter;
+- instalacao/remocao de dependencias;
+- commit, push, stash, checkout ou alteracao de configuracao.
+
+Limite importante: conclusoes sobre comportamento em tempo de execucao,
+concorrencia real em PostgreSQL, layout visual e integracao de navegador sao
+estaticas. Onde nao foi possivel confirmar, o relatorio usa a classificacao
+NAO FOI POSSIVEL CONFIRMAR.
+
+=====================================================
+4. ESTRUTURA REAL ENCONTRADA
+=====================================================
+Contagens obtidas por leitura do repositorio:
+
+- Backend: 83 arquivos .py em backend/app, aproximadamente 4.303 linhas.
+- Testes backend: 31 arquivos .py em backend/tests, aproximadamente 3.218 linhas.
+- Frontend: 18 arquivos .dart em frontend/lib, aproximadamente 1.121 linhas.
+- Documentacao: 14 arquivos .md em docs, aproximadamente 1.362 linhas.
+- Migrations Alembic: 10 arquivos (0001 a 0010).
+- Handlers de rota decorados: 42 (contagem de decoradores @router.get/post/
+  patch/delete/put nos endpoints).
+
+Estrutura relevante:
+  App/
+    AGENTS.md, README.md, STATUS_DO_PROJETO.md, .env.example, .gitignore,
+    .gitattributes, Relatorio_0.69.txt, CHECKPOINT_RETOMADA_M044_2026-11-29.txt
+    backend/
+      alembic.ini, pytest.ini, requirements.txt, test_backend.db
+      app/
+        main.py
+        api/deps.py
+        api/v1/router.py
+        api/v1/endpoints/ (14 modulos de endpoints)
+        core/ (config, security, exceptions, logging)
+        db/ (session, base, migrations/versions/0001..0010)
+        models/ (14 classes de entidade)
+        repositories/ (10 repositorios)
+        schemas/ (10 modulos de schema)
+        services/ (10 servicos)
+        integrations/ (mercado_pago, notifications, shipping, storage: apenas
+                      .gitkeep, sem codigo)
+      tests/ (api, integration, unit)
+    frontend/
+      pubspec.yaml
+      lib/
+        main.dart
+        app/ (app.dart, router.dart, theme/.gitkeep)
+        core/ (apenas core/network/api_client.dart e .gitkeep)
+        features/
+          storefront/ (pagina real)
+          products/ (modelos, repositorio e paginas reais)
+          cart/ (modelos, store e pagina reais)
+          checkout/ (modelo e pagina de confirmacao reais)
+          authentication/ (pagina placeholder)
+          dashboard/ (pagina placeholder)
+          coupons/, inventory/, orders/, payments/, reports/, shipping/
+            (somente .gitkeep)
+        shared/ (somente .gitkeep)
+      test/widget_test.dart (9 testes de widget)
+
+=====================================================
+5. BACKEND
+=====================================================
+5.1. Aplicacao e montagem
+
+- app/main.py:11-26 define create_app(): FastAPI, configure_logging, middleware
+  CorrelationIdMiddleware, handler de ApiError, inclusao do router /api/v1 e
+  rota GET /health. A mesma funcao read_health tambem e registrada em
+  /api/v1/health pelo endpoints/health.py.
+- app/api/v1/router.py:20-34 inclui todos os routers. Os routers administrativos
+  de admin, admin_orders, categories, products, product_variants, coupons,
+  inventory e reports recebem a dependencia audit_admin_read. Auth, catalog,
+  cart, checkout e health nao recebem essa dependencia.
+- app/db/session.py:8-15 cria engine a partir de settings.database_url e uma
+  SessionLocal com autoflush=False, expire_on_commit=False.
+- app/core/exceptions.py:7-32 define ApiError e o formato de erro
+  {"error": {"code", "message", "details"}}.
+- app/core/logging.py:21-51 implementa X-Correlation-ID, valida o valor recebido,
+  gera UUID quando ausente, devolve no header e registra metodo, path, status,
+  duracao e correlation_id sem query string.
+
+5.2. Endpoints reais
+
+Publicos:
+  GET  /health
+  GET  /api/v1/health
+  GET  /api/v1/ready
+  GET  /api/v1/store/categories
+  GET  /api/v1/store/products
+  GET  /api/v1/store/products/{product_id}
+  POST /api/v1/store/cart/validate
+  POST /api/v1/store/checkout
+  GET  /api/v1/store/orders/{order_id}   (header X-Order-Token obrigatorio)
+
+Administrativos (sessao + papel admin/manager; escrita exige CSRF):
+  POST   /api/v1/admin/auth/login
+  GET    /api/v1/admin/auth/me
+  POST   /api/v1/admin/auth/logout
+  GET    /api/v1/admin/ping
+  POST   /api/v1/admin/ping
+  GET    /api/v1/admin/categories
+  GET    /api/v1/admin/categories/{category_id}
+  POST   /api/v1/admin/categories
+  PATCH  /api/v1/admin/categories/{category_id}
+  DELETE /api/v1/admin/categories/{category_id}
+  GET    /api/v1/admin/products
+  GET    /api/v1/admin/products/{product_id}
+  POST   /api/v1/admin/products
+  PATCH  /api/v1/admin/products/{product_id}
+  DELETE /api/v1/admin/products/{product_id}
+  GET    /api/v1/admin/products/{product_id}/variants
+  POST   /api/v1/admin/products/{product_id}/variants
+  GET    /api/v1/admin/variants/{variant_id}
+  PATCH  /api/v1/admin/variants/{variant_id}
+  DELETE /api/v1/admin/variants/{variant_id}
+  GET    /api/v1/admin/orders
+  GET    /api/v1/admin/orders/{order_id}
+  GET    /api/v1/admin/coupons
+  POST   /api/v1/admin/coupons
+  GET    /api/v1/admin/coupons/usage
+  GET    /api/v1/admin/coupons/usage.csv
+  PATCH  /api/v1/admin/coupons/{coupon_id}
+  GET    /api/v1/admin/inventory
+  POST   /api/v1/admin/inventory
+  GET    /api/v1/admin/inventory/alerts/low-stock
+  GET    /api/v1/admin/inventory/{inventory_id}/movements
+  POST   /api/v1/admin/inventory/{inventory_id}/movements
+  GET    /api/v1/admin/reports/sales
+  GET    /api/v1/admin/reports/sales.csv
+
+5.3. Camadas e responsabilidades confirmadas
+
+- Endpoints recebem HTTP e delegam; exemplos: checkout.py:13-17,
+  catalog.py:29-65, inventory.py:30-116, reports.py:18-59.
+- Services concentram regra de negocio: auth.py, cart.py, catalog.py,
+  categories.py, coupon.py, inventory.py, order.py, products.py,
+  product_variants.py, report.py.
+- Repositories isolam consultas: audit, categories, coupon, inventory,
+  login_attempts, order, products, product_variants, sessions, users.
+- Models usam SQLAlchemy 2.x com Mapped/mapped_column.
+- Schemas usam Pydantic; OrderResponse expoe customer_email, valores em centavos,
+  coupon_code e itens com snapshot (schemas/order.py:9-52).
+- Integracoes externas nao existem: as quatro pastas contem apenas .gitkeep.
+
+5.4. Configuracao
+
+- app/core/config.py:7-41 usa pydantic-settings, le .env, exige secret_key com no
+  minimo 16 caracteres e define database_url, cookies de sessao, TTL, timeout de
+  inatividade, tentativas de login e campos vazios de Mercado Pago, storage e
+  SMTP.
+- Observacao confirmada: secret_key, backend_url e frontend_url sao definidos,
+  mas nao sao referenciados por nenhum outro modulo da aplicacao. O gateway,
+  storage e SMTP tambem sao apenas configuracao vazia, sem implementacao.
+
+=====================================================
+6. BANCO DE DADOS E MIGRATIONS
+=====================================================
+6.1. Tabelas criadas pelas 10 migrations
+
+0001_initial_schema.py:      stores
+0002_security_tables.py:     roles, users, user_sessions
+0003_login_attempts.py:       login_attempts
+0004_audit_events.py:         audit_events
+0005_categories.py:           categories
+0006_products.py:             products
+0007_product_variants.py:     product_variants
+0008_inventory_tables.py:     inventory, inventory_movements
+0009_coupons.py:              coupons
+0010_order_tables.py:         orders, order_items
+
+Total: 14 tabelas reais.
+
+6.2. Integridade e modelagem confirmadas
+
+- UUID como chave primaria; dinheiro em Integer de centavos (D-12).
+- inventory.variant_id tem UniqueConstraint uq_inventory_variant_id
+  (0008_inventory_tables.py:35).
+- coupons.code tem UniqueConstraint uq_coupons_code e CheckConstraints para
+  discount_type, percent_basis_points, discount_cents e min_subtotal_cents
+  (0009_coupons.py:39-50).
+- orders.access_token_hash tem UniqueConstraint uq_orders_access_token_hash e
+  indice (0010_order_tables.py:34-37).
+- order_items tem FKs para orders (CASCADE), products (RESTRICT) e
+  product_variants (RESTRICT), com indices (0010_order_tables.py:58-65).
+- order_items guarda snapshot de product_name, variant_sku, color, size,
+  unit_price_cents, quantity e line_total_cents (0010_order_tables.py:44-51).
+- products.status e uma String sem CheckConstraint no banco; a validacao de
+  status fica no service (products.py:11 e 112-120).
+- inventory_movements.movement_type e String sem CheckConstraint; a validacao
+  fica no service (inventory.py:116-121).
+
+6.3. Entidades documentadas mas ausentes no banco
+
+docs/05_MODELO_DE_DADOS.md:16-26 lista, alem das existentes:
+  product_images
+  stock_reservations
+  customers
+  customer_addresses
+  order_status_history
+  payments
+  payment_events
+  coupon_redemptions
+  shipping_methods
+  shipping_quotes
+  shipments
+  store_settings
+
+Nenhuma dessas 12 entidades existe em models/ nem em migrations. Tambem nao ha
+store_id nas tabelas comerciais (a pendencia D-12 remanescente continua aberta
+em docs/DECISOES.md:51-54).
+
+6.4. Observacoes de banco
+
+- orders nao tem campo de status, pagamento, entrega, store_id nem chave de
+  idempotencia (models/order.py:18-40 e 0010_order_tables.py:10-37).
+- coupons tem used_count, mas nao tem coupon_redemptions nem limite por
+  consumidor. Nao ha customer cadastrado.
+- Nao ha reserva/expiracao de estoque; a baixa ocorre no checkout.
+- Nao foi executado alembic. A cadeia lida e 0001 -> 0002 -> ... -> 0010.
+
+=====================================================
+7. FRONTEND FLUTTER
+=====================================================
+7.1. Estado real
+
+- main.dart:5 chama runApp(LojaApp()).
+- app/app.dart:27-43 define as rotas: storefront, cart, orderConfirmation,
+  adminLogin e admin. As paginas de loja, carrinho e confirmacao recebem
+  CatalogRepository e CartStore reais. adminLogin e admin recebem paginas
+  placeholder.
+- app/router.dart:1-7 define os cinco caminhos.
+- core/network/api_client.dart:20-30 usa API_BASE_URL com default
+  http://localhost:8000/api/v1. Implementa fetchCategories, fetchProducts,
+  fetchProduct, validateCart, fetchOrder e checkout (linhas 44-145).
+- features/storefront/presentation/pages/storefront_page.dart:25-183 exibe
+  busca, filtro por categoria, lista de produtos e navegacao para detalhe;
+  adiciona a primeira variacao ao carrinho pelo icone.
+- features/products/presentation/pages/product_detail_page.dart:24-100 carrega
+  detalhe, lista variacoes e adiciona ao carrinho.
+- features/cart/domain/cart_store.dart:12-61 mantem carrinho em memoria, com
+  incremento, decremento, limpeza e payload.
+- features/cart/presentation/pages/cart_page.dart:30-87 chama
+  /store/cart/validate e /store/checkout, limpa o carrinho e navega para a
+  confirmacao com orderId e accessToken. A tela tem campos de nome, e-mail e
+  cupom.
+- features/checkout/presentation/pages/order_confirmation_page.dart:30-101
+  consulta o pedido pelo token e exibe itens, valores e o aviso de que o
+  pagamento ainda nao foi confirmado.
+- features/authentication/presentation/pages/admin_login_page.dart:3-13 e
+  features/dashboard/presentation/pages/admin_page.dart:3-13 sao placeholders
+  com textos "Autenticacao em breve." e "Painel em breve.".
+
+7.2. O que o frontend nao faz
+
+- Nao autentica administrador, nao envia cookies, nao envia X-CSRF-Token e nao
+  chama endpoints /admin.
+- Nao gerencia produtos, categorias, variacoes, cupons, estoque, pedidos,
+  relatorios ou configuracoes.
+- Nao exibe imagens, galeria, endereco, frete, prazo, pagamento ou status.
+- Nao tem tratamento de sessao, expiracao, erro 401/403 ou redirecionamento
+  protegido.
+- Nao tem persistencia de carrinho no navegador; o carrinho vive apenas na
+  memoria da sessao Flutter.
+- Nao tem integracao de pagamento.
+
+7.3. Testes de frontend
+
+frontend/test/widget_test.dart contem 9 testWidgets: rota inicial, detalhe do
+produto, busca, navegacao para login administrativo, carrinho com validacao,
+cupom, checkout, confirmacao por token e rota do painel. Eles usam MockClient e
+nao exercitam backend real, PostgreSQL, cookies ou CORS.
+
+=====================================================
+8. SEGURANCA
+=====================================================
+8.1. Controles implementados e evidenciados
+
+- Hash de senha Argon2id com parametros de producao time_cost=3,
+  memory_cost=65536, parallelism=4, hash_len=32, salt_len=16
+  (core/security.py:8-14). Em teste, TEST_ARGON2_FAST reduz os parametros
+  (security.py:16-28).
+- Token de sessao gerado com secrets.token_urlsafe(32); banco guarda apenas
+  SHA-256 (security.py:45-50).
+- Cookie de sessao HttpOnly, Secure configuravel, SameSite configuravel, com
+  max_age igual ao TTL (endpoints/auth.py:45-53).
+- Sessao server-side com revogacao, expiracao absoluta e timeout de inatividade
+  (repositories/sessions.py:27-54 e api/deps.py:65-87).
+- CSRF double-submit: cookie csrf_token nao HttpOnly + header X-CSRF-Token,
+  comparados com secrets.compare_digest em metodos POST/PUT/PATCH/DELETE
+  (api/deps.py:17-19 e 105-126).
+- Autorizacao por papel com allowlist {admin, manager} (api/deps.py:20 e 89-103).
+- Bloqueio de login apos N falhas em janela configuravel, com auditoria de
+  LOGIN_BLOCKED; falha de login gera LOGIN_FAILED sem senha
+  (services/auth.py:31-70).
+- Auditoria de login, logout, falha, bloqueio, expiracao, negacao de acesso,
+  rejeicao de CSRF, leituras administrativas e operacoes de catalogo, estoque,
+  cupom e pedido (repositories/audit.py e chamadas nos services/deps).
+- Logs com correlation ID sem query string (core/logging.py:43-50).
+- .gitignore exclui .env, .env.* (exceto example) e bancos locais; .env.example
+  contem apenas placeholders, sem credenciais reais.
+
+8.2. Lacunas e riscos de seguranca
+
+- Nao ha middleware CORS em main.py; o frontend roda por padrao em
+  localhost:8080 e a API em localhost:8000. Sem CORS, o navegador tende a
+  bloquear as chamadas cross-origin. Nao foi possivel confirmar em runtime.
+- Nao ha TrustedHostMiddleware, redirecionamento HTTPS, HSTS, X-Frame-Options,
+  X-Content-Type-Options, Content-Security-Policy ou limites gerais de requisicao.
+- Nao ha rate limiting em endpoints publicos (catalogo, carrinho, checkout) nem
+  limite por IP no login; o limite e por e-mail.
+- Nao ha criacao/bootstrap do primeiro administrador, recuperacao de senha,
+  troca de senha ou politica de senha.
+- A sessao nao rotaciona token; o cookie tem max_age igual ao TTL, e o timeout
+  de inatividade e verificado no backend.
+- O frontend administrativo nao implementa o fluxo de cookie/CSRF; portanto o
+  painel nao esta operacional de ponta a ponta.
+- O checkout publico nao tem idempotencia, assinatura, captcha ou limite de
+  tentativas.
+- secret_key e exigido na configuracao, mas nao e usado por nenhum mecanismo
+  criptografico do codigo atual.
+
+=====================================================
+9. TESTES
+=====================================================
+9.1. Inventario estatico
+
+- 31 arquivos de teste (incluindo conftest.py).
+- 147 funcoes def test_ encontradas.
+- Distribuicao: 17 arquivos em tests/api, 10 em tests/integration, 3 em
+  tests/unit, 1 conftest.py.
+- O STATUS_DO_PROJETO.md registra 146 testes backend e 9 testes frontend
+  passando em 26/11/2026. A contagem estatica de 147 definicoes nao foi
+  reconciliada com a execucao porque a missao proibe rodar pytest; a diferenca
+  pode vir de parametrizacao/versao/coleta.
+- frontend/test/widget_test.dart tem 9 testWidgets.
+
+9.2. Cobertura real por area
+
+Coberto por testes de API:
+- health, ready, correlation ID;
+- login, falha, bloqueio, logout, /me, expiracao e CSRF;
+- protecao administrativa e negacao por papel;
+- auditoria de login, logout, acesso negado, CSRF e leitura;
+- categorias, produtos, variacoes, cupons e estoque administrativos;
+- catalogo publico, busca, filtros, paginacao e detalhe;
+- carrinho publico, recalculo de preco, estoque insuficiente e cupom;
+- checkout publico, token do pedido, consulta do pedido, erro de cliente,
+  cupom desconhecido e estoque insuficiente;
+- pedidos administrativos e relatorio de vendas/CSV;
+- estoque baixo.
+
+Coberto por testes de integracao:
+- models e constraints de categoria, produto, variacao, usuario, pedido,
+  inventario, cupom e store;
+- servico de pedido com snapshot e rollback;
+- debito atomico e concorrencia simulada de ultima unidade;
+- servico de cupom.
+
+Coberto por testes unitarios:
+- configuracao;
+- Argon2id e hash de token;
+- default booleano compilado para PostgreSQL.
+
+9.3. Lacunas de teste
+
+- Nao ha teste de pagamento, webhook, assinatura invalida, evento repetido ou
+  idempotencia de checkout.
+- Nao ha teste de expiracao/liberacao de reserva de estoque.
+- Nao ha teste de concorrencia de usage_limit de cupom.
+- Nao ha teste de concorrencia de pedido duplicado com a mesma chave de
+  idempotencia.
+- Nao ha teste de frete, imagens, notificacoes ou subdominio.
+- O teste de concorrencia test_checkout_concurrency.py:79-99 depende da
+  configuracao padrao de conftest.py:9, que usa
+  sqlite:///./test_backend.db e StaticPool quando TEST_DATABASE_URL nao esta
+  definida (conftest.py:23-31). Portanto, por padrao, ele nao prova concorrencia
+  em PostgreSQL real.
+- Nao ha teste ponta a ponta Flutter + backend real; os testes usam MockClient.
+- Nao ha teste do painel administrativo Flutter, pois ele e placeholder.
+
+=====================================================
+10. FLUXOS CRITICOS (ANALISE DOS 8 FLUXOS)
+=====================================================
+Fluxo 1 - Produto -> catalogo -> detalhe -> variacoes
+Classificacao: IMPLEMENTADA E TESTADA (sem imagens)
+Evidencia:
+- backend: catalog.py:29-65; services/catalog.py; tests/api/test_public_catalog.py
+  (6 testes).
+- frontend: storefront_page.dart:25-183; product_detail_page.dart:24-100;
+  widget_test.dart:101-120.
+- Nao ha product_images nem galeria; RF-L02 e apenas parcialmente atendido.
+
+Fluxo 2 - Carrinho -> cupom
+Classificacao: IMPLEMENTADA E TESTADA, com RISCO IDENTIFICADO
+Evidencia:
+- cart_page.dart:30-53 envia itens e cupom; cart.py:11-15 chama o servico;
+  services/cart.py:24-90 recalcula preco/estoque e aplica cupom;
+  services/coupon.py:167-216 valida e calcula desconto.
+- tests/api/test_public_cart.py:6 testes; test_coupon_service.py:4 testes;
+  widget_test.dart:170-192.
+Riscos:
+- usage_limit e verificado em coupon.py:194-199 e incrementado depois em
+  order.py:87-90 com coupon.used_count += 1, sem UPDATE condicional ou
+  constraint. Duas compras concorrentes podem ultrapassar o limite.
+- Nao ha limite por consumidor nem tabela coupon_redemptions (RN-053/RN-055).
+- Nao existe endpoint dedicado POST /store/coupons/validate, apesar de
+  docs/07_API.md:33 sugerir.
+
+Fluxo 3 - Carrinho -> checkout -> pedido
+Classificacao: PARCIAL
+Evidencia:
+- checkout.py:13-17; services/order.py:33-111; schemas/order.py:43-52.
+- O backend recalcula itens via CartService, cria Order, cria OrderItem com
+  snapshot, debita estoque e retorna access_token.
+- tests/api/test_checkout.py:6 testes; test_order_service.py:3 testes;
+  widget_test.dart:194-254.
+Parcial porque:
+- nao ha endereco, modalidade de entrega, frete ou dados de pagamento;
+- nao ha Idempotency-Key nem prevencao de pedido duplicado;
+- nao ha status inicial de pedido nem historico;
+- nao ha pagamento.
+
+Fluxo 4 - Checkout -> movimentacao de estoque
+Classificacao: IMPLEMENTADA E TESTADA (com ressalva de PostgreSQL)
+Evidencia:
+- services/inventory.py:165-214 faz UPDATE condicional
+  Inventory.quantity >= quantity e verifica rowcount; grava InventoryMovement
+  do tipo "saida" e audita INVENTORY_DEBITED.
+- services/order.py:70-85 debita cada item com commit=False e so confirma no
+  final; rollback em excecao (order.py:105-107).
+- tests/integration/test_inventory_model.py:7 testes;
+  test_checkout_concurrency.py:1 teste.
+Ressalvas:
+- Nao existe reserva com prazo/expiracao; a baixa e imediata no checkout.
+- O teste de concorrencia roda por padrao em SQLite (conftest.py:9), nao em
+  PostgreSQL real.
+- Nao ha liberacao de estoque para pedido abandonado, expirado ou cancelado.
+
+Fluxo 5 - Pedido -> pagamento
+Classificacao: AUSENTE
+Evidencia:
+- Nao ha model Payment, tabela payments, endpoint de pagamento, SDK ou cliente
+  Mercado Pago.
+- config.py:30-31 tem apenas campos vazios mercado_pago_access_token e
+  mercado_pago_webhook_secret.
+- integrations/mercado_pago contem apenas .gitkeep.
+- order_confirmation_page.dart:72-74 informa que o pagamento sera tratado em
+  etapa futura.
+
+Fluxo 6 - Pagamento -> confirmacao do pedido
+Classificacao: AUSENTE
+Evidencia:
+- Nao ha webhook (/api/v1/webhooks/mercado-pago), nem payment_events, nem
+  verificacao de assinatura, nem consulta ao provedor, nem transicao de status.
+- Order nao tem status; report.py:30-36 trata todo pedido como faturamento.
+- docs/07_API.md:53-57 e docs/09_INTEGRACOES.md:14-48 descrevem o fluxo, mas
+  ele nao existe no codigo.
+
+Fluxo 7 - Falha e prevencao de duplicidade
+Classificacao: PARCIAL / RISCO IDENTIFICADO
+Evidencia:
+- Ha transacao unica no checkout e rollback em excecao (order.py:47-107).
+- Ha UniqueConstraint em orders.access_token_hash (0010_order_tables.py:34).
+- Nao ha Idempotency-Key, nem tabela de chaves, nem unique constraint por
+  tentativa de compra. Repetir a requisicao cria outro pedido.
+- Nao ha idempotencia de webhook (porque nao ha webhook).
+- O incremento de cupom nao e atomico (order.py:87-90).
+
+Fluxo 8 - Admin -> auth -> gestao da loja
+Classificacao: PARCIAL
+Evidencia:
+- Backend: auth.py:30-123 (login/logout/me), deps.py:35-148 (sessao, papel,
+  CSRF), CRUD de categorias/produtos/variacoes/cupons, estoque, pedidos
+  (somente leitura), relatorios e CSV. Testes de API cobrem esses fluxos.
+- Frontend: admin_login_page.dart e admin_page.dart sao placeholders; nao ha
+  chamada a /admin, nem envio de cookie/CSRF, nem dashboard, configuracoes,
+  imagens, atualizacao de pedido ou relatorios.
+Parcial porque o backend administrativo e funcional, mas a interface
+administrativa nao esta implementada.
+
+=====================================================
+11. FUNCIONALIDADES IMPLEMENTADAS
+=====================================================
+Classificacao IMPLEMENTADA ou IMPLEMENTADA E TESTADA:
+
+1. Fundacao e configuracao: FastAPI, SQLAlchemy, Alembic, settings, health e
+   readiness. IMPLEMENTADA E TESTADA (test_health.py).
+2. Autenticacao administrativa: login, logout, /me, Argon2id, sessao em cookie,
+   bloqueio por tentativas. IMPLEMENTADA E TESTADA (test_auth.py,
+   test_session_management.py, test_audit.py).
+3. Protecao administrativa: sessao, papel e CSRF. IMPLEMENTADA E TESTADA
+   (test_admin_protection.py).
+4. Categorias: CRUD, slug, ativacao/inativacao e auditoria. IMPLEMENTADA E
+   TESTADA (test_admin_categories.py, test_category_model.py).
+5. Produtos: CRUD, status ativo/inativo/arquivado, filtros e auditoria.
+   IMPLEMENTADA E TESTADA (test_admin_products.py, test_product_model.py).
+6. Variacoes: CRUD, SKU unico, preco em centavos e desativacao. IMPLEMENTADA E
+   TESTADA (test_admin_variants.py, test_product_variant_model.py).
+7. Catalogo publico: categorias ativas, produtos disponiveis, busca, filtro e
+   paginacao. IMPLEMENTADA E TESTADA (test_public_catalog.py).
+8. Carrinho: validacao no backend, agregacao de itens repetidos, recalculo de
+   preco, disponibilidade e estoque. IMPLEMENTADA E TESTADA (test_public_cart.py).
+9. Cupons: CRUD, percentual/valor fixo, validade, ativacao, subtotal minimo,
+   teto de desconto e relatorio de uso/CSV. IMPLEMENTADA E TESTADA
+   (test_admin_coupons.py, test_coupon_service.py).
+10. Checkout de visitante: pedido com snapshot, debito atomico, token de acesso
+    e consulta publica. IMPLEMENTADA E TESTADA (test_checkout.py,
+    test_order_service.py, test_order_model.py).
+11. Estoque: saldo por variacao, entrada inicial, movimentos manuais, debito
+    atomico e alerta de estoque baixo. IMPLEMENTADA E TESTADA
+    (test_admin_inventory.py, test_inventory_model.py).
+12. Pedidos administrativos: listagem, filtro por e-mail/data, paginacao e
+    detalhe. IMPLEMENTADA E TESTADA (test_admin_orders.py).
+13. Relatorios: vendas por dia, totais, descontos, itens vendidos, media e CSV.
+    IMPLEMENTADA E TESTADA (test_admin_sales_report.py).
+14. Auditoria e correlation ID. IMPLEMENTADA E TESTADA (test_audit.py,
+    test_correlation_id.py, test_admin_read_audit.py).
+15. Frontend da loja: catalogo, busca, filtro, detalhe, carrinho, cupom,
+    checkout e confirmacao. IMPLEMENTADA E TESTADA por widget tests.
+16. Consulta de pedido pelo token. IMPLEMENTADA E TESTADA (widget test e API).
+
+=====================================================
+12. FUNCIONALIDADES PARCIAIS
+=====================================================
+1. Checkout: falta endereco, entrega, frete, idempotencia, status e pagamento.
+2. Estoque: falta reserva, expiracao, liberacao e baixa apos pagamento; a baixa
+   ocorre no checkout.
+3. Cupons: falta limite por consumidor, coupon_redemptions, incremento atomico
+   e endpoint dedicado de validacao.
+4. Pedidos: falta status, historico e endpoint de atualizacao; o admin so le.
+5. Relatorios: "faturamento" soma todos os pedidos, sem filtrar pagamento
+   aprovado; nao ha produtos mais vendidos; o calculo e em memoria.
+6. Seguranca: falta CORS, HTTPS/redirecionamento, headers de seguranca,
+   rate limiting geral, bootstrap de admin, recuperacao/troca de senha.
+7. Frontend: painel administrativo e apenas placeholder; nao ha autenticacao,
+   CRUD, dashboard ou relatorios.
+8. Imagens: modelo e upload ausentes; docs e README mencionam galeria.
+9. Subdominio/loja: existe apenas Store e subdomain unico; nao ha resolucao de
+   subdominio para loja nem uso de store_id nas tabelas comerciais.
+10. Integracoes: pastas existem, mas sem codigo de Mercado Pago, frete,
+    armazenamento ou notificacoes.
+11. Testes: cobertura boa no backend principal, mas sem PostgreSQL real por
+    padrao, sem e2e e sem testes de pagamento/webhook/idempotencia.
+
+=====================================================
+13. FUNCIONALIDADES AUSENTES
+=====================================================
+1. Pagamento (Mercado Pago), entidade Payment, tabela payments e payment_events.
+2. Webhook de pagamento com validacao de assinatura, idempotencia e consulta ao
+   provedor.
+3. Status do pedido, transicoes e order_status_history (D-11 pendente).
+4. Idempotency-Key e prevencao de pedido duplicado.
+5. Reserva de estoque com prazo e expiracao (D-05 pendente).
+6. Cancelamento, reembolso e liberacao de estoque (D-06 pendente).
+7. Frete, modalidades de entrega, cotacao e shipping_quotes (D-04 pendente).
+8. Clientes e enderecos (customers, customer_addresses).
+9. Imagens de produto, upload e armazenamento externo (D-03 pendente).
+10. Dashboard, configuracoes da loja (store_settings) e atualizacao de pedidos
+    pelo admin.
+11. Notificacoes por e-mail (D-08 pendente).
+12. Resolucao de subdominio para loja.
+13. Painel administrativo Flutter funcional.
+14. Rate limiting, CORS, HTTPS/headers de seguranca, TrustedHost.
+15. Criacao do primeiro administrador, recuperacao e troca de senha.
+16. CI, backups, monitoramento, deploy e checklist de homologacao.
+17. Testes de concorrencia em PostgreSQL real, testes de webhook/idempotencia
+    e testes ponta a ponta.
+
+=====================================================
+14. PROBLEMAS E RISCOS IDENTIFICADOS
+=====================================================
+Severidade P0 (bloqueia o MVP):
+P0-1. Nao existe pagamento nem confirmacao de pagamento. O fluxo de compra
+      termina na criacao do pedido. Evidencia: ausencia de payments,
+      payment_events, webhook e SDK; config.py:30-31 apenas placeholders.
+P0-2. Nao existe idempotencia no checkout. Repetir a requisicao pode criar
+      pedidos duplicados e debitar estoque duas vezes. Evidencia:
+      services/order.py:33-111; docs/07_API.md:63 exige Idempotency-Key.
+P0-3. Relatorio de vendas conta pedidos nao pagos como faturamento. Evidencia:
+      services/report.py:30-36; nao ha status/pagamento para filtrar.
+
+Severidade P1 (alto impacto):
+P1-1. Incremento de usage_limit de cupom nao e atomico. Evidencia:
+      services/coupon.py:194-199 e services/order.py:87-90.
+P1-2. Sem CORS, o frontend em localhost:8080 nao consegue chamar a API em
+      localhost:8000 pelo navegador. Evidencia: main.py:11-26 nao adiciona
+      CORSMiddleware; api_client.dart:20-30 usa base URL distinta.
+P1-3. O teste de concorrencia padrao usa SQLite, nao PostgreSQL real.
+      Evidencia: conftest.py:9 e 23-31.
+P1-4. A baixa de estoque ocorre no checkout, antes de qualquer pagamento, sem
+      reserva/expiracao. Pedido abandonado reduz saldo. Evidencia:
+      services/order.py:70-85; ausencia de stock_reservations.
+P1-5. O painel administrativo Flutter nao existe funcionalmente; login e painel
+      sao placeholders. Evidencia: admin_login_page.dart:3-13 e
+      admin_page.dart:3-13.
+P1-6. Nao ha protecao de producao: CORS, HTTPS/redirect, HSTS, headers,
+      TrustedHost e rate limiting geral. Evidencia: main.py e config.py.
+
+Severidade P2 (medio impacto):
+P2-1. products.status e inventory_movements.movement_type sao strings sem
+      CheckConstraint no banco; inserts fora do service podem gravar valores
+      invalidos.
+P2-2. O checkout valida a variacao no CartService, mas na confirmacao apenas
+      verifica existencia da variacao (order.py:63-69), sem revalidar
+      is_active/status/preco naquele instante.
+P2-3. O token de consulta do pedido nao expira e nao pode ser rotacionado;
+      quem o obtiver consulta os dados do pedido indefinidamente.
+P2-4. Nao ha limite de tentativas no checkout publico nem no carrinho; abuso de
+      CPU/banco e possivel.
+P2-5. A consulta de relatorios e cupons carrega todos os pedidos/itens em
+      memoria e faz consultas por pedido; nao escala.
+P2-6. secret_key e obrigatorio na inicializacao, mas nao e usado. Isso cria
+      falsa sensacao de seguranca e exige configuracao sem efeito tecnico.
+P2-7. O frontend nao persiste o carrinho e nao trata 401/403/sessao; a
+      experiencia administrativa nao esta pronta.
+P2-8. Nao ha `store_id` nas tabelas comerciais; a pendencia D-12 continua
+      aberta e impede isolamento por loja no futuro.
+
+Severidade P3 (baixo impacto):
+P3-1. Validacao de e-mail do checkout e simplista ("@" e "."), embora o schema
+      limite tamanho.
+P3-2. Nao ha paginacao na listagem de cupons/uso; volume alto pode degradar.
+P3-3. Nao ha teste do comportamento de cookie Secure/SameSite em navegador.
+P3-4. Nao ha teste de `flutter analyze` nesta auditoria; o STATUS afirma que
+      passou em 26/11/2026, mas nao foi reexecutado.
+P3-5. O README ainda descreve status antigo da Fase 1 em andamento, enquanto o
+      STATUS esta na Fase 8.
+
+=====================================================
+15. EVIDENCIAS CONSOLIDADAS
+=====================================================
+Backend:
+- app/main.py:11-26 (app factory, middleware, excecao, router, /health).
+- app/api/deps.py:17-20, 35-148 (sessao, papel, CSRF, auditoria de leitura).
+- app/core/security.py:8-50 (Argon2id e hash SHA-256).
+- app/services/auth.py:20-91 (login, bloqueio, sessao, auditoria).
+- app/services/cart.py:24-90 (recalculo e cupom).
+- app/services/order.py:33-111 (checkout, snapshot, estoque, cupom).
+- app/services/inventory.py:165-214 (debito atomico e movimento).
+- app/services/coupon.py:167-216 (validacao e calculo de desconto).
+- app/services/report.py:14-55 (relatorio de vendas).
+- app/api/v1/endpoints/reports.py:18-59 (relatorio e CSV).
+- app/models/order.py:18-40 (ausencia de status/pagamento).
+- app/db/migrations/versions/0010_order_tables.py:10-65 (tabelas orders e
+  order_items).
+- app/core/config.py:30-41 (placeholders de integracoes).
+- app/integrations/*/.gitkeep (ausencia de codigo de integracao).
+
+Frontend:
+- lib/app/app.dart:27-43 (rotas e paginas).
+- lib/core/network/api_client.dart:20-30, 44-145 (base URL e chamadas).
+- lib/features/storefront/presentation/pages/storefront_page.dart:25-183.
+- lib/features/products/presentation/pages/product_detail_page.dart:24-100.
+- lib/features/cart/presentation/pages/cart_page.dart:30-87.
+- lib/features/checkout/presentation/pages/order_confirmation_page.dart:30-101.
+- lib/features/authentication/presentation/pages/admin_login_page.dart:3-13.
+- lib/features/dashboard/presentation/pages/admin_page.dart:3-13.
+- test/widget_test.dart:101-288 (9 testes).
+
+Banco e testes:
+- migrations 0001 a 0010 (14 tabelas).
+- docs/05_MODELO_DE_DADOS.md:16-26 (12 entidades documentadas e ausentes).
+- tests/conftest.py:9, 23-31 (SQLite por padrao).
+- tests/integration/test_checkout_concurrency.py:79-99 (teste de concorrencia).
+- 147 definicoes de teste backend e 9 testWidgets frontend.
+
+=====================================================
+16. LIMITACOES DA AUDITORIA
+=====================================================
+1. Nao houve execucao de testes; os resultados do STATUS sao historicos e nao
+   foram reproduzidos.
+2. Nao houve conexao com PostgreSQL; comportamento real de locks, isolamento,
+   concorrencia e migrations nao foi verificado.
+3. Nao houve execucao de Alembic; a cadeia de migrations foi lida, nao aplicada.
+4. Nao houve execucao de servidor nem de Flutter Web; CORS, cookies e
+   comportamento de navegador sao inferidos do codigo.
+5. Nao houve medicao de cobertura; a cobertura foi inferida pela leitura dos
+   testes.
+6. Nao foram inspecionados dados reais, logs de producao ou ambiente de
+   homologacao.
+7. Nao foram avaliados aspectos visuais, acessibilidade ou desempenho real.
+8. A contagem de 147 definicoes de teste nao foi reconciliada com a afirmacao
+   de 146 testes passando no STATUS.
+
+=====================================================
+17. DIVERGENCIAS ENTRE DOCUMENTACAO E CODIGO
+=====================================================
+D-01. docs/07_API.md:34 e 63 descrevem POST /api/v1/store/orders e
+      Idempotency-Key obrigatorio. O codigo expoe POST /api/v1/store/checkout
+      sem chave de idempotencia (checkout.py:13-17).
+
+D-02. docs/07_API.md:33 descreve POST /api/v1/store/coupons/validate. O codigo
+      so aplica cupom dentro de POST /store/cart/validate
+      (services/cart.py:81-83). Nao ha endpoint dedicado.
+
+D-03. docs/07_API.md:32 descreve POST /api/v1/store/shipping/quote. Nao ha
+      endpoint nem servico de frete.
+
+D-04. docs/07_API.md:46 descreve POST /admin/products/{id}/images. Nao ha
+      product_images, upload ou storage.
+
+D-05. docs/07_API.md:48 descreve GET/PATCH /admin/orders. O codigo so tem GET
+      (admin_orders.py:16-55); nao ha atualizacao de pedido.
+
+D-06. docs/07_API.md:50 descreve GET/PUT /admin/settings. Nao ha store_settings
+      nem endpoint de configuracoes.
+
+D-07. docs/07_API.md:53-57 descreve webhook /api/v1/webhooks/mercado-pago.
+      Nao existe rota de webhook, payment ou payment_events.
+
+D-08. docs/02_ESCOPO_DO_MVP.md:27 lista RF-A08 relatorios de vendas e estoque.
+      Ha relatorio de vendas; nao ha relatorio de estoque alem do alerta de
+      estoque baixo.
+
+D-09. docs/02_ESCOPO_DO_MVP.md:26 e docs/07_API.md:48 preveem atualizacao de
+      pedidos. O codigo nao tem status de pedido nem endpoint de atualizacao.
+
+D-10. docs/02_ESCOPO_DO_MVP.md:41-45 e docs/05_MODELO_DE_DADOS.md:22-23
+      preveem payments, payment_events, order_status_history e status. Nada
+      disso existe.
+
+D-11. docs/02_ESCOPO_DO_MVP.md:32-34 e docs/03_REGRAS_DE_NEGOCIO.md:52-56
+      preveem reserva e baixa apos pagamento. O codigo debita no checkout
+      (order.py:70-85) e nao tem stock_reservations.
+
+D-12. docs/03_REGRAS_DE_NEGOCIO.md:65-67 preveem limite por consumidor e
+      coupon_redemptions. O codigo so tem used_count total (coupon.py:47) e
+      incremento nao atomico (order.py:87-90).
+
+D-13. docs/05_MODELO_DE_DADOS.md:19-26 preveem product_images, customers,
+      customer_addresses, shipping_* e store_settings. Nao existem.
+
+D-14. STATUS_DO_PROJETO.md:77-79 marca dashboard, relatorios e configuracoes
+      como nao iniciados, mas o backend ja tem relatorios de vendas, cupons e
+      estoque, embora o frontend nao tenha painel. A documentacao nao reflete o
+      backend atual.
+
+D-15. STATUS_DO_PROJETO.md:54 marca "testes de concorrencia (ultima unidade)"
+      como pendentes, mas existe test_checkout_concurrency.py. A ressalva real
+      e que ele roda em SQLite por padrao, nao em PostgreSQL.
+
+D-16. README.md:5 ainda diz "Fase 1 em andamento", enquanto
+      STATUS_DO_PROJETO.md:4 diz Fase 8.
+
+D-17. AGENTS.md:4 e docs/04_ARQUITETURA.md:88-103 descrevem integracoes e
+      features (payments, shipping, storage, notifications) que nao existem no
+      codigo.
+
+D-18. docs/08_TESTES.md:9 e AGENTS.md:8 exigem PostgreSQL real nos testes de
+      banco; o conftest.py:9 usa SQLite por padrao.
+
+=====================================================
+18. SUGESTOES DE PRIORIDADE TECNICA
+=====================================================
+As sugestoes abaixo sao tecnicas e NAO sao decisoes aprovadas. Dependem do
+Product Owner e das decisoes pendentes em docs/DECISOES.md.
+
+Ordem recomendada de construcao:
+1. Fechar as decisoes que bloqueiam o fluxo: D-11 (status do pedido), D-05
+   (reserva/expiracao), D-06 (cancelamento/reembolso), D-04 (frete), D-03
+   (imagens), D-08 (e-mail) e D-07/D-09 (hospedagem/backup).
+2. Criar modelagem e migrations de pedido/pagamento: order status,
+   order_status_history, payments, payment_events e idempotency keys.
+3. Implementar idempotencia de checkout e de webhook antes de ligar o gateway.
+4. Implementar Mercado Pago no backend, com webhook validado, registro de
+   eventos e consulta de estado; nunca confirmar pagamento pelo navegador.
+5. Ajustar estoque conforme a politica aprovada: reserva, expiracao, liberacao
+   e baixa na confirmacao do pagamento; manter debito atomico.
+6. Tornar cupom seguro sob concorrencia: UPDATE condicional/constraint,
+   coupon_redemptions e limite por consumidor.
+7. Implementar painel administrativo Flutter funcional: login com cookie/CSRF,
+   dashboard, produtos, categorias, variacoes, estoque, pedidos, cupons e
+   relatorios.
+8. Configurar CORS restrito, HTTPS/redirect, headers de seguranca, TrustedHost e
+   rate limiting; criar bootstrap de administrador e recuperacao de senha.
+9. Implementar frete, imagens/storage, notificacoes e resolucao de subdominio,
+   conforme decisoes.
+10. Rodar a suite em PostgreSQL real, incluir concorrencia/idempotencia e e2e,
+    configurar CI, backups, monitoramento e o checklist de homologacao.
+
+=====================================================
+19. ESTADO FINAL DO GIT
+=====================================================
+Branch final: m-044-postgres (inalterada)
+HEAD final: cae6261b15775dfb7e312c96d3e0ff4a69b60be3 (inalterado)
+git status --porcelain final:
+  ?? Relatorio_0.69.txt
+  ?? Relatorio_0.70.txt
+
+Nenhum arquivo preexistente foi alterado. Nenhum commit, push, stash, checkout,
+reset ou limpeza foi executado. O unico arquivo novo desta missao e
+Relatorio_0.70.txt. O backend/test_backend.db nao foi aberto nem modificado.
+
+=====================================================
+20. SUMARIO OBJETIVO E CRITERIOS DE ACEITACAO
+=====================================================
+Resumo do que foi investigado:
+- Estrutura real do repositorio, backend, frontend, banco, seguranca e testes.
+- 10 migrations, 14 tabelas, 42 handlers, 83 arquivos Python de aplicacao,
+  18 arquivos Dart, 31 arquivos de teste e 9 testes de widget.
+- Os 8 fluxos criticos foram analisados individualmente.
+
+Resumo do que esta realmente implementado:
+- Fundacao, autenticacao administrativa, sessoes, CSRF, auditoria e correlation
+  ID;
+- catalogo, categorias, produtos e variacoes;
+- carrinho com recalculo no backend e cupom;
+- checkout de visitante com snapshot, token de pedido e debito atomico;
+- estoque com movimentos e alerta de estoque baixo;
+- pedidos administrativos (somente leitura) e relatorios de vendas/CSV;
+- loja Flutter com catalogo, detalhe, carrinho, checkout e confirmacao.
+
+Principais problemas reais:
+- Nao ha pagamento nem webhook; o fluxo comercial para no pedido.
+- Nao ha idempotencia de checkout; duplicidade e possivel.
+- Nao ha status de pedido; relatorio trata todo pedido como faturamento.
+- Cupom tem condicao de corrida no usage_limit.
+- Nao ha CORS; o frontend web tende a nao conseguir chamar a API.
+- O painel administrativo Flutter e placeholder.
+- A concorrencia nao e provada em PostgreSQL real por padrao.
+
+Funcionalidades ausentes mais relevantes:
+- pagamento, webhook, payment_events, status/historico de pedido;
+- reserva/expiracao de estoque e baixa apos pagamento;
+- idempotencia, frete, clientes/enderecos, imagens, notificacoes;
+- dashboard/configuracoes, subdominio e painel administrativo funcional;
+- CORS/HTTPS/headers/rate limiting, bootstrap de admin, CI/backups/monitoramento.
+
+Riscos prioritarios:
+P0: ausencia de pagamento/confirmacao; ausencia de idempotencia; relatorio
+    contabiliza pedido nao pago como venda.
+P1: cupom nao atomico; CORS ausente; concorrencia apenas em SQLite; baixa
+    antecipada de estoque; painel admin inexistente; ausencia de controles de
+    producao.
+P2: constraints ausentes, token de pedido sem expiracao, ausencia de rate limit
+    publico, consultas de relatorio em memoria, secret_key sem uso, falta de
+    store_id, frontend sem persistencia/erro de sessao.
+P3: validacao de e-mail simples, paginacao de cupons, testes de navegador,
+    divergencias de status/README.
+
+Ordem de construcao recomendada (nao aprovada): decisoes -> modelagem de
+pagamento/status/idempotencia -> gateway/webhook -> reserva/baixa conforme
+politica -> cupom atomico -> painel admin -> CORS/HTTPS/seguranca -> frete/
+imagens/notificacoes/subdominio -> testes PostgreSQL/e2e/CI/homologacao.
+
+Criterios de aceitacao desta missao:
+[x] Missao identificada e escopo delimitado.
+[x] Estado inicial do Git registrado.
+[x] Metodologia e limites registrados.
+[x] Estrutura real inventariada.
+[x] Backend, frontend, banco, seguranca e testes auditados.
+[x] Os 8 fluxos criticos classificados com evidencia.
+[x] Funcionalidades implementadas, parciais e ausentes classificadas.
+[x] Problemas e riscos priorizados.
+[x] Evidencias com caminho, classe/funcao/rota e linha.
+[x] Limitacoes da auditoria registradas.
+[x] Divergencias entre documentacao e codigo registradas.
+[x] Sugestoes de prioridade tecnica apresentadas como nao aprovadas.
+[x] Estado final do Git registrado.
+[x] Nenhum teste, SQL, migration, servidor ou conexao com banco executado.
+[x] Nenhum arquivo preexistente alterado.
+[x] Nenhuma correcao ou segunda missao iniciada.
+
+Conclusao: a base implementada e consistente para catalogo, carrinho, checkout
+de visitante, estoque basico, cupons, autenticacao administrativa e relatorios
+simples. O MVP comercial, porem, ainda nao esta completo: faltam pagamento,
+confirmacao, idempotencia, status de pedido, reserva de estoque, frete, imagens,
+notificacoes, subdominio, painel administrativo funcional e controles de
+producao. A revisao humana e a decisao sobre as pendencias continuam sendo do
+Product Owner.

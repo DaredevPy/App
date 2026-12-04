@@ -22,12 +22,15 @@
 
 ## Estoque
 
-- **Saldo:** quantidade disponível de uma variação.
+- **Estoque físico:** quantidade existente de uma variação, sem descontar reservas.
+- **Estoque reservado:** soma das reservas ativas e não expiradas de uma variação.
+- **Estoque disponível:** estoque físico menos estoque reservado. É o valor usado para decidir se uma nova compra pode ser reservada.
+- **Saldo:** termo genérico para quantidade de estoque. Quando usado sem qualificação, refere-se ao estoque físico; prefira "estoque físico", "estoque reservado" ou "estoque disponível".
 - **Movimentação:** registro de qualquer mudança de estoque (entrada, saída manual, baixa, liberação).
-- **Reserva:** separação temporária de unidades durante a compra, com prazo de validade.
-- **Baixa:** redução definitiva do estoque após a confirmação do pagamento (política exata pendente).
-- **Liberação:** devolução ao saldo de uma reserva expirada ou cancelada.
-- **Estoque baixo:** saldo abaixo de um limite que gera alerta.
+- **Reserva:** separação temporária de unidades durante o checkout, com prazo inicial configurável de 15 minutos (D-05). Não é baixa definitiva.
+- **Baixa:** redução definitiva do estoque físico após confirmação confiável do pagamento (D-05).
+- **Liberação:** remoção de uma reserva ativa por expiração (D-05) ou cancelamento (D-06, pendente), devolvendo as unidades ao estoque disponível sem alterar o estoque físico.
+- **Estoque baixo:** estoque físico abaixo de um limite que gera alerta.
 
 ## Pedido e pagamento
 
@@ -36,6 +39,9 @@
 - **Snapshot:** cópia da descrição, variação e preço unitário no momento da compra. Não muda se o cadastro mudar depois.
 - **Histórico de status:** sequência de mudanças de status do pedido.
 - **Pagamento:** cobrança associada ao pedido. Entidade separada do pedido.
+- **Estado do pedido:** situação do pedido no ciclo de vida (criado, aguardando pagamento, pago, expirado, cancelado etc.). Proposta pendente em D-11.
+- **Estado do pagamento:** situação de uma tentativa de pagamento (pendente, em processamento, aprovado, recusado, cancelado, estornado, reembolsado). Não é sinônimo de estado do pedido.
+- **Pagamento tardio:** pagamento aprovado após o vencimento da reserva; exige conciliação e não provoca baixa automática (proposta D-11).
 - **Evento de pagamento:** notificação recebida do provedor, guardada para auditoria.
 - **Webhook:** chamada que o Mercado Pago faz ao backend para avisar mudança de pagamento.
 - **Idempotência:** propriedade de uma operação que, repetida, não gera efeito duplicado.

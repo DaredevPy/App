@@ -26,13 +26,21 @@
 - RN-025: não pode haver pedido duplicado para a mesma tentativa de compra (idempotência).
 - RN-026: transições de status válidas serão definidas em um diagrama de estados **(a aprovar)**.
 
-Proposta de status, para discussão:
+Proposta de status, para discussão (**PROPOSTA PENDENTE — M-072; D-11 não aprovada**):
 
 ```
-pendente -> aguardando_pagamento -> pago -> em_preparacao -> enviado/pronto_para_retirada -> concluido
-                 |                    |
-                 +-> expirado         +-> cancelado / reembolsado (política a aprovar)
+criado -> aguardando_pagamento -> pago -> em_preparacao -> enviado/pronto_para_retirada -> concluido
+              |                     |
+              +-> expirado          +-> reembolsado / parcialmente_reembolsado (D-06)
+              +-> cancelado (D-06)
+              +-> pagamento_tardio (conciliação)
 ```
+
+Os estados do pagamento são separados dos estados do pedido. A matriz completa
+de transições, a idempotência, o tratamento de eventos fora de ordem e a análise
+do conflito entre pagamento tardio e expiração da reserva (D-05) estão em
+`11_ESTADOS_E_CICLO_DO_PEDIDO.md`. Nada foi implementado e D-11 continua
+pendente de aprovação do Product Owner.
 
 ## 4. Pagamento
 
@@ -49,13 +57,23 @@ pendente -> aguardando_pagamento -> pago -> em_preparacao -> enviado/pronto_para
 
 - RN-040: o estoque é controlado por variação.
 - RN-041: toda alteração de saldo gera uma movimentação registrada.
-- RN-042: a compra reserva unidades por prazo limitado.
-- RN-043: reserva expirada ou pedido cancelado libera as unidades.
+- RN-042: ao iniciar o checkout, a compra reserva temporariamente as unidades
+  solicitadas por prazo limitado. A reserva não é baixa definitiva do estoque
+  físico (D-05).
+- RN-043: reserva expirada libera as unidades reservadas, sem alterar o estoque
+  físico (D-05). A liberação por pedido cancelado depende da política de
+  cancelamento (D-06, pendente).
 - RN-044: duas compras concorrentes não podem consumir a mesma última unidade.
-- RN-045: a baixa definitiva ocorre após confirmação do pagamento **(a aprovar)**.
-- RN-046: prazo da reserva e regra de expiração **(a aprovar)**.
+- RN-045: a baixa definitiva do estoque físico ocorre após confirmação confiável
+  do pagamento (D-05).
+- RN-046: o prazo inicial da reserva é de 15 minutos, configurável; a
+  compatibilidade com o fluxo real do provedor de pagamento será validada em
+  missão própria (D-05).
 - RN-047: saída manual exige permissão administrativa e fica registrada.
 - RN-048: saldo abaixo do limite gera alerta de estoque baixo.
+- RN-049: o estoque disponível é o estoque físico menos as reservas ativas;
+  confirmações repetidas de pagamento não geram baixa duplicada e reserva já
+  convertida não pode ser liberada (D-05).
 
 ## 6. Cupons
 
@@ -89,4 +107,7 @@ pendente -> aguardando_pagamento -> pago -> em_preparacao -> enviado/pronto_para
 
 ## 10. Pontos em aberto
 
-Ver `DECISOES.md` para reserva, reembolso, status do pedido e mensalidade.
+Ver `DECISOES.md` para reembolso, status do pedido e mensalidade. A política de
+reserva e expiração do estoque foi decidida em D-05 (2026-12-02) e as regras da
+seção 5 foram atualizadas. A proposta de estados e transições do pedido está em
+`11_ESTADOS_E_CICLO_DO_PEDIDO.md` e continua pendente de aprovação (D-11).

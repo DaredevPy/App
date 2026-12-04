@@ -66,12 +66,35 @@ CUPONS -------> PEDIDOS
 - `orders` e `payments` são tabelas separadas.
 - Um pedido pode existir com pagamento pendente, recusado ou em processamento.
 - `payment_events` guarda cada notificação recebida, com identificador do evento do provedor para impedir processamento duplicado.
+- A proposta de estados, transições, histórico e idempotência está em
+  `11_ESTADOS_E_CICLO_DO_PEDIDO.md` (D-11 pendente). Nada desta seção está
+  implementado além do que consta na seção 8.
 
 ### 4.4. Estoque
 
-- `inventory` guarda o saldo por variação.
+- `inventory` guarda o estoque físico por variação.
 - `inventory_movements` é o histórico de entradas, saídas, baixas e liberações.
-- `stock_reservations` guarda reservas com prazo de validade.
+- `stock_reservations` guarda reservas com prazo de validade e ainda não está
+  implementada no banco.
+
+#### 4.4.1. Estoque físico, reservado e disponível (D-05)
+
+- **Estoque físico:** quantidade existente da variação, armazenada em
+  `inventory.quantity`.
+- **Estoque reservado:** soma das quantidades das reservas ativas e não expiradas
+  da variação.
+- **Estoque disponível:** estoque físico menos estoque reservado. É o valor usado
+  para decidir se uma nova compra pode ser reservada.
+- A reserva não reduz o estoque físico; reduz o estoque disponível.
+- A confirmação confiável do pagamento converte a reserva em baixa definitiva do
+  estoque físico.
+- A expiração remove a reserva do cálculo de disponível, sem alterar o estoque
+  físico; a liberação por cancelamento depende de D-06 (pendente).
+- Reserva já convertida não pode ser liberada; confirmação repetida não gera
+  baixa duplicada.
+- O estoque físico não pode ficar negativo.
+- O prazo inicial da reserva é de 15 minutos, configurável; a compatibilidade
+  com o fluxo real do provedor de pagamento será validada em missão própria.
 
 ### 4.5. Imagens
 
@@ -90,6 +113,8 @@ CUPONS -------> PEDIDOS
 ## 6. Restrições importantes (proposta)
 
 - Quantidade em estoque não negativa.
+- Estoque disponível igual ao estoque físico menos as reservas ativas; a reserva
+  não pode exceder o estoque físico e o estoque físico não pode ficar negativo.
 - Código de cupom único.
 - Identificador externo de pagamento único por provedor.
 - Identificador de evento do provedor único em `payment_events`.
@@ -101,6 +126,13 @@ CUPONS -------> PEDIDOS
 
 - **D-12 (decidida em 2026-11-24):** valores monetários como inteiros em centavos; chaves primárias como UUID; nunca ponto flutuante.
 - **D-02 (decidida em 2026-11-24):** SQLAlchemy 2.x com Alembic para migrations versionadas.
+- **D-05 (decidida em 2026-12-02):** reserva temporária no início do checkout,
+  com prazo inicial configurável de 15 minutos; baixa definitiva somente após
+  confirmação confiável do pagamento; liberação idempotente na expiração; o
+  cancelamento segue D-06 (pendente); estoque disponível = estoque físico -
+  reservas ativas. A implementação depende das próximas missões.
+- **D-11 (pendente):** estados e transições do pedido e do pagamento; proposta
+  detalhada em `11_ESTADOS_E_CICLO_DO_PEDIDO.md`, sem aprovação do Product Owner.
 - **Exclusão:** lógica (`deleted_at`) ou arquivamento por status — a definir na missão de modelagem.
 - **Multi-loja:** a tabela `stores` existe desde a M-004; propagar `store_id` nas tabelas comerciais segue pendente em `DECISOES.md`.
 
@@ -110,8 +142,9 @@ CUPONS -------> PEDIDOS
 - `categories` (M-011, migration `0005_categories`): `id` UUID, `name`, `slug` único gerado no backend, `description` opcional, `is_active` e timestamps. Desativação é lógica; não há exclusão física.
 - `products` (M-012, migration `0006_products`): `id` UUID, `category_id` (FK), `name`, `description` opcional, `status` (`ativo`, `inativo`, `arquivado`) e timestamps. Arquivamento é lógico e validado no backend.
 - `product_variants` (M-013, migration `0007_product_variants`): `id` UUID, `product_id` (FK), `sku` único normalizado em maiúsculas, cor, tamanho, `price_cents`, peso e dimensões em milímetros, `is_active` e timestamps. Preço é inteiro em centavos conforme D-12.
-- `inventory` (M-015, migration `0008_inventory_tables`): `id` UUID, `variant_id` (FK único), `quantity` não negativa, `low_stock_threshold`, e timestamps. Um saldo por variação.
+- `inventory` (M-015, migration `0008_inventory_tables`): `id` UUID, `variant_id` (FK único), `quantity` não negativa, `low_stock_threshold`, e timestamps. `quantity` representa o estoque físico; existe um registro por variação.
 - `inventory_movements` (M-015, migration `0008_inventory_tables`): `id` UUID, `inventory_id` (FK), `movement_type`, `quantity`, `notes` opcional e `created_at`. Toda alteração de saldo gera movimento; a inicialização registra `entrada_inicial`.
+- Reservas: `stock_reservations` ainda não existe no banco. Os conceitos de estoque reservado e disponível estão definidos em D-05 e na seção 4.4.1, mas não foram implementados.
 - Alerta de estoque baixo (M-017): consulta derivada, sem nova tabela; considera `quantity <= low_stock_threshold` em produtos ativos com variações ativas.
 - `coupons` (M-021, migration `0009_coupons`): `id` UUID, `code` único normalizado em maiúsculas, descrição, `discount_type` (`percentual` ou `valor_fixo`), `percent_basis_points` (basis points, inteiro), `discount_cents`, `min_subtotal_cents`, `max_discount_cents`, `usage_limit`, `used_count`, `expires_at`, `is_active` e timestamps. Nenhum percentual é armazenado como ponto flutuante.
 - `orders` (M-022, migration `0010_order_tables`): `id` UUID, cliente, subtotal/desconto/total em centavos, `coupon_code` opcional, `access_token_hash` único para consulta do visitante e timestamps. Sem coluna de status: transições dependem de D-11.

@@ -1,6 +1,6 @@
 # Status do Projeto
 
-> Atualizado em: 26/11/2026
+> Atualizado em: 03/12/2026
 > Fase atual: **8. Homologação**
 > Referência do estado real: Git e código. Se este arquivo divergir do repositório, o repositório vence. Corrija este arquivo.
 
@@ -65,7 +65,7 @@ Fase 1 concluída. Fase 2 concluída com autenticação, sessões, proteção ad
 ## Fase 6. Comercial
 
 - [x] Pedidos com snapshot e checkout com débito atômico (M-022/M-024; status depende de D-11)
-- [ ] Decisão D-11 (status do pedido)
+- [~] Decisão D-11 (status do pedido): proposta em `docs/11_ESTADOS_E_CICLO_DO_PEDIDO.md`, refinada na M-072A, aguardando o Product Owner
 - [ ] Mercado Pago em ambiente de testes
 - [ ] Webhook validado e idempotente
 - [x] Cupons com cálculo no backend e aplicação no carrinho (M-021)
@@ -144,3 +144,5 @@ D-01, D-02 e D-12 estão decididas. O subitem de `store_id` da D-12 segue penden
 | Relatorio_0.41.txt | M-041 - Documentação operacional e verificação final | 2026-11-26 |
 | Relatorio_0.42.txt | M-042 - Preparação do pacote de revisão humana | 2026-11-26 |
 | Relatorio_0.43.txt | M-043 - Higiene do repositório | 2026-11-26 |
+| Relatorio_0.72.txt | M-072 - Proposta de estados e ciclo de vida do pedido (D-11) | 2026-12-02 |
+| Relatorio_0.72A.txt | M-072A - Refinamento da proposta de estados e ciclo de vida do pedido | 2026-12-03 |

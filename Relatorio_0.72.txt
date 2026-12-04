@@ -1,0 +1,513 @@
+RELATORIO 0.72
+=====================================================
+Missao: M-072 - Proposta de estados e ciclo de vida do pedido (D-11)
+Fase: 8 - Homologacao / preparacao da evolucao comercial
+Inicio: 2026-12-02
+Conclusao: 2026-12-02
+Executado por: opencode/big-pickle
+Revisado por: pendente (revisao humana ainda nao realizada)
+Status final: CONCLUIDA COM RESSALVAS
+Classificacao: MISSAO DOCUMENTAL / PROPOSTA PENDENTE DE APROVACAO.
+              NENHUM TESTE, SQL, MIGRATION, ALEMBIC, SERVIDOR, POSTGRESQL
+              OU MERCADO PAGO FOI EXECUTADO. NENHUM CODIGO, MODELO,
+              MIGRATION, ENDPOINT, SERVICE, REPOSITORY, FRONTEND, .env OU
+              CONFIGURACAO FOI ALTERADO. NENHUMA DECISAO FOI APROVADA.
+              NENHUMA SEGUNDA MISSAO FOI INICIADA.
+
+=====================================================
+1. OBJETIVO
+=====================================================
+Documentar, como PROPOSTA PENDENTE DE APROVACAO, os estados do pedido e do
+pagamento, as transicoes permitidas e proibidas, o tratamento de eventos
+duplicados e fora de ordem, a integracao com a reserva temporaria de estoque
+(D-05) e a analise do conflito entre pagamento tardio e expiracao da reserva.
+Tambem foram levantadas alternativas para D-06 (cancelamento e reembolso),
+sem decidir nenhuma delas.
+
+A missao NAO implementa estados, nao cria modelos, nao cria migrations, nao
+altera banco e nao aprova D-11 nem D-06.
+
+=====================================================
+2. ESCOPO E LIMITES
+=====================================================
+Permitido e executado:
+- Leitura de AGENTS.md, docs oficiais, relatorios anteriores e codigo-fonte.
+- Criacao de um documento novo de proposta (docs/11_ESTADOS_E_CICLO_DO_PEDIDO.md),
+  marcado explicitamente como PROPOSTA PENDENTE DE APROVACAO.
+- Referencias a essa proposta nos documentos existentes, sempre mantendo
+  D-11 e D-06 como PENDENTES.
+- Atualizacao do STATUS_DO_PROJETO.md para apontar a proposta (D-11 continua
+  pendente) e incluir este relatorio no historico.
+- Criacao deste Relatorio_0.72.txt.
+
+Proibido e NAO executado:
+- Alterar codigo, modelos, migrations, endpoints, services, repositories,
+  frontend, configuracao ou .env.
+- Executar SQL, Alembic, pytest, Flutter Test, PostgreSQL ou Mercado Pago.
+- Commit, push, stash, checkout, reset ou qualquer operacao Git de escrita.
+- Corrigir a duplicidade pre-existente D-12.
+- Reescrever relatorios anteriores.
+- Iniciar M-073.
+
+=====================================================
+3. FONTES CONSULTADAS
+=====================================================
+Documentacao:
+- AGENTS.md
+- docs/00_PROCESSO_E_MISSOES.md
+- docs/DECISOES.md
+- docs/02_ESCOPO_DO_MVP.md
+- docs/03_REGRAS_DE_NEGOCIO.md
+- docs/05_MODELO_DE_DADOS.md
+- docs/07_API.md
+- docs/09_INTEGRACOES.md
+- docs/GLOSSARIO.md
+- STATUS_DO_PROJETO.md
+- Relatorio_0.70.txt (auditoria tecnica)
+- Relatorio_0.71.txt (politica de estoque e reservas)
+
+Codigo real inspecionado (somente leitura):
+- backend/app/services/order.py
+- backend/app/services/cart.py
+- backend/app/services/inventory.py
+- backend/app/models/order.py
+- backend/app/models/inventory.py
+- backend/app/schemas/order.py
+- backend/app/api/v1/endpoints/checkout.py
+- backend/app/api/v1/endpoints/admin_orders.py
+- backend/app/repositories/order.py
+- backend/app/core/config.py
+- backend/app/db/migrations/versions/0008_inventory_tables.py
+- backend/app/db/migrations/versions/0010_order_tables.py
+- Listagem de backend/app/models, backend/app/integrations e das migrations.
+
+=====================================================
+4. ESTADO INICIAL (GIT E BANCO)
+=====================================================
+Git root: C:\Loja_estatica\App
+Branch: m-044-postgres
+HEAD inicial: cae6261b15775dfb7e312c96d3e0ff4a69b60be3 (VS_08)
+
+Alteracoes ja presentes antes desta missao (herdadas da M-071, NAO commitadas):
+- M docs/02_ESCOPO_DO_MVP.md
+- M docs/03_REGRAS_DE_NEGOCIO.md
+- M docs/05_MODELO_DE_DADOS.md
+- M docs/07_API.md
+- M docs/09_INTEGRACOES.md
+- M docs/DECISOES.md
+- M docs/GLOSSARIO.md
+- ?? Relatorio_0.69.txt
+- ?? Relatorio_0.70.txt
+- ?? Relatorio_0.71.txt
+
+Banco local (apenas leitura de metadados, sem conexao):
+- Arquivo: backend/test_backend.db
+- Ultima escrita: 2026-11-26 19:57:26
+- Tamanho: 262144 bytes
+- SHA-256: F5B623F791D0F6507AEABA46BAD2AC229A186C36C2AFE8DBE51369CEAFDD55E5
+
+Hashes iniciais dos documentos (SHA-256):
+- docs/02_ESCOPO_DO_MVP.md   BA059F30DD1E53002A274E31C9FF7465A722F965E74D2214629EB36DAFE73AE9
+- docs/03_REGRAS_DE_NEGOCIO.md A0F0BDF092B6A4209A450DCD64FB686DE1A60F9294CB00FE109B985E942DF623
+- docs/05_MODELO_DE_DADOS.md CDE130C797D10C2E8B6D13A190F9EF0ECAAF7C3DCD0CD5A7EC58CF3BAC07892A
+- docs/07_API.md             77CB7ACFBD2F577269A17A9323DAEC6EAF9D5C0D165A3AFF689FD71DF70540A8
+- docs/09_INTEGRACOES.md     10A0C7E972A8475C27AAB5DBB835AF3B9510A04C9D71947CE06028D26E767B8E
+- docs/DECISOES.md           86F00E6458829169132FB25565D458B85F7A40AC0BB3FCEF7E8B3E4AD91B935F
+- docs/GLOSSARIO.md          25FD38DA1EA1E32B2824B75C11362CB2E4A76B0EAEC371C469E54D5CF78628B8
+- STATUS_DO_PROJETO.md       5F22D1AE27FFE428050F1B311D8F4452843FC02280AF0F5CCD50137FFF5999C7
+
+=====================================================
+5. O QUE O CODIGO REAL MOSTRA HOJE
+=====================================================
+- orders NAO tem coluna de status. O modelo backend/app/models/order.py e a
+  migration 0010_order_tables.py trazem cliente, valores em centavos,
+  coupon_code, access_token_hash e timestamps, sem status.
+- Nao existe tabela order_status_history.
+- Nao existem modelos/tabelas payments nem payment_events. O diretorio
+  backend/app/integrations/mercado_pago contem apenas .gitkeep.
+- Nao existe tabela stock_reservations. O modelo Inventory tem apenas
+  variant_id, quantity e low_stock_threshold.
+- O checkout atual debita estoque imediatamente:
+  - services/order.py:49 cria o Order;
+  - services/order.py:70 chama self.inventory.debit(..., commit=False);
+  - services/order.py:104 confirma; :106 faz rollback em erro.
+- A baixa e atomica via UPDATE condicional:
+  - services/inventory.py:165 def debit;
+  - services/inventory.py:179 condicao Inventory.quantity >= quantity;
+  - services/inventory.py:187 retorna INSUFFICIENT_STOCK;
+  - services/inventory.py:195 registra movement_type="saida".
+- O carrinho compara o estoque fisico diretamente:
+  - services/cart.py:56 if stock is None or stock.quantity < quantity;
+  - services/cart.py:57 retorna INSUFFICIENT_STOCK.
+  Nao ha desconto de reservas no calculo de disponibilidade.
+- Nao existe rota de webhook de pagamento, nem validacao de assinatura, nem
+  idempotencia de checkout (o endpoint e POST /store/checkout).
+- O endpoint de consulta do visitante (GET /store/orders/{order_id}) e os
+  endpoints administrativos nao expoem status de pedido ou pagamento.
+
+Conclusao do estado real: a documentacao descreve um ciclo de pagamento com
+reserva e status, mas o codigo ainda esta no modelo "checkout baixa estoque na
+hora, sem status e sem pagamento". A proposta desta missao descreve o alvo,
+nao o estado atual.
+
+=====================================================
+6. PROPOSTA DE ESTADOS DO PEDIDO
+=====================================================
+Registrada em docs/11_ESTADOS_E_CICLO_DO_PEDIDO.md, secao 3.
+
+Nucleo comercial:
+- criado
+- aguardando_pagamento
+- pago
+- expirado
+- cancelado
+- pagamento_tardio (estado de excecao, para conciliacao)
+
+Estados de fulfillment propostos para etapa posterior:
+- em_preparacao
+- enviado
+- pronto_para_retirada
+- concluido
+
+Estados dependentes de D-06:
+- reembolsado
+- parcialmente_reembolsado (podera ser evento financeiro em vez de estado)
+
+Observacoes:
+- Pedido e pagamento sao entidades separadas (RN-030). O estado do pedido nao
+  e o estado do pagamento.
+- "pago" nao pode voltar a "nao pago". Reversoes financeiras entram como
+  reembolso/estorno, nunca como downgrade.
+- O estado "pagamento_tardio" existe para nao tratar um pagamento aprovado
+  como inexistente quando a reserva ja venceu/foi liberada. Ele NAO decide o
+  que fazer; apenas sinaliza que ha conciliacao pendente.
+- A separacao entre "criado" e "aguardando_pagamento" preserva o caso em que
+  o pedido e gravado, mas a criacao da intencao de pagamento falha.
+
+=====================================================
+7. PROPOSTA DE ESTADOS DO PAGAMENTO
+=====================================================
+Registrada em docs/11_ESTADOS_E_CICLO_DO_PEDIDO.md, secao 4.
+
+- pendente
+- em_processamento
+- aprovado
+- recusado
+- cancelado
+- estornado (chargeback)
+- reembolsado
+
+Cada tentativa de pagamento e um registro proprio; um pedido pode ter mais de
+uma tentativa, mas no maximo uma ativa.
+
+Mapeamento proposto do Mercado Pago (proposta tecnica, nao aprovada):
+- pending                 -> pendente
+- in_process, authorized  -> em_processamento
+- approved                -> aprovado
+- rejected                -> recusado
+- cancelled               -> cancelado
+- refunded                -> reembolsado
+- charged_back            -> estornado
+- in_mediation            -> em_processamento com marcacao de mediacao
+                             (ou estado proprio, a decidir)
+
+=====================================================
+8. MATRIZ DE TRANSICOES (PROPOSTA)
+=====================================================
+A matriz completa esta em docs/11_ESTADOS_E_CICLO_DO_PEDIDO.md, secoes 5 e 6.
+Resumo:
+
+Pedido - permitidas:
+- criado -> aguardando_pagamento (intencao de pagamento criada)
+- criado -> cancelado (D-06)
+- criado -> expirado (reserva venceu antes do pagamento)
+- aguardando_pagamento -> pago (reserva convertida)
+- aguardando_pagamento -> expirado (prazo vencido)
+- aguardando_pagamento -> cancelado (D-06)
+- aguardando_pagamento -> pagamento_tardio (aprovacao apos vencimento)
+- expirado -> pagamento_tardio (aprovacao tardia identificada)
+- pagamento_tardio -> pago (somente se estoque reobtido com sucesso)
+- pagamento_tardio -> reembolsado (sem estoque ou decisao de D-06)
+- pago -> em_preparacao / enviado / pronto_para_retirada / concluido
+- pago -> reembolsado / parcialmente_reembolsado (D-06)
+
+Pedido - proibidas (exemplos):
+- pago -> criado, aguardando_pagamento ou expirado
+- expirado -> aguardando_pagamento
+- cancelado -> qualquer estado
+- concluido -> qualquer estado
+- reembolsado -> pago
+- pagamento_tardio -> pago sem estoque
+- qualquer transicao disparada apenas pelo retorno do navegador
+- qualquer transicao sem evento validado ou sem idempotencia
+- qualquer transicao que provoque baixa de estoque duplicada
+
+Pagamento - permitidas:
+- pendente -> em_processamento / aprovado / recusado / cancelado
+- em_processamento -> aprovado / recusado / cancelado
+- aprovado -> reembolsado / estornado
+
+Pagamento - proibidas:
+- aprovado -> pendente, em_processamento ou recusado
+- terminais (recusado, cancelado, reembolsado, estornado) -> estado anterior
+- pendente/em_processamento -> reembolsado ou estornado
+- reembolso com valor maior que o pago
+- qualquer transicao por retorno do navegador
+
+=====================================================
+9. EVENTOS DUPLICADOS E FORA DE ORDEM (PROPOSTA)
+=====================================================
+Registrado em docs/11_ESTADOS_E_CICLO_DO_PEDIDO.md, secao 7.
+
+Duplicidade:
+1. Todo evento do provedor e gravado com identificador unico.
+2. Evento ja processado responde sucesso e nao repete efeito.
+3. Mesmo status repetido nao altera nada.
+4. Mesmo identificador com conteudo diferente: registrar inconsistencia,
+   consultar o provedor e nao aplicar automaticamente.
+5. A deduplicacao deve usar constraint unica no banco, nao apenas consulta
+   previa, para evitar corrida entre entregas simultaneas.
+
+Fora de ordem - precedencia proposta:
+pendente < em_processamento < recusado/cancelado < aprovado < reembolsado/estornado
+
+Regras:
+- Evento de precedencia menor nao sobrescreve estado terminal de precedencia
+  maior (ex.: um "pending" atrasado nao rebaixa um "aprovado").
+- Conflito entre recusa e aprovacao: consultar o provedor e usar a resposta
+  mais recente e confiavel, registrando o evento.
+- Aprovacao apos "expirado" nao vira "pago" automaticamente: vai para
+  "pagamento_tardio" e conciliacao.
+- Guardar received_at, status do evento e identificador externo para auditoria.
+
+Como impedir que pedido pago volte a nao pago:
+- "pago" so aceita eventos financeiros de reversao.
+- Atualizacoes usam UPDATE condicional (WHERE status = ...) e conferem a linha
+  afetada.
+- Historico append-only.
+- Eventos ambiguos vao para conciliacao, nao para atualizacao direta.
+
+=====================================================
+10. INTEGRACAO COM D-05 E CONFLITO DE PAGAMENTO TARDIO
+=====================================================
+Registrado em docs/11_ESTADOS_E_CICLO_DO_PEDIDO.md, secao 8.
+
+Fluxo proposto:
+1. Checkout: validar carrinho, recalcular valores, criar pedido "criado",
+   criar reserva ativa com expires_at = agora + prazo configuravel (inicial de
+   15 minutos, conforme D-05) e criar a intencao de pagamento, em transacao
+   unica.
+2. Pagamento iniciado: pedido passa a "aguardando_pagamento".
+3. Confirmacao antes do vencimento: converter a reserva ativa em baixa
+   definitiva de forma atomica, registrar movimentacao e historico, e mudar o
+   pedido para "pago".
+4. Vencimento sem confirmacao: liberar a reserva, registrar liberacao (sem
+   alterar estoque fisico) e mudar o pedido para "expirado".
+5. Confirmacao tardia: nao converter automaticamente; ir para
+   "pagamento_tardio" e conciliacao.
+
+O conflito:
+Se o pagamento for aprovado proximo ou depois do vencimento, a reserva pode ja
+ter sido liberada e o estoque vendido para outra pessoa, mas o cliente pagou de
+fato. Nao existe regra comercial aprovada para esse caso.
+
+Alternativas analisadas (NAO decididas):
+A. Aceitar e tentar recomprar estoque disponivel de forma atomica; se falhar,
+   ir para pagamento_tardio e depender de D-06. Risco: pagamento aprovado sem
+   produto e eventual reembolso.
+B. Estornar automaticamente qualquer aprovacao tardia e manter "expirado".
+   Risco: cliente paga e nao recebe; depende de D-06 e do provedor.
+C. Estender a reserva ou usar janela de tolerancia apos o vencimento.
+   Risco: estoque preso por mais tempo; ainda existe limite.
+D. Permitir venda sem estoque (backorder). Risco: contraria D-05 e o objetivo
+   da reserva.
+
+Recomendacao tecnica (PENDENTE de aprovacao): combinacao A + C moderada.
+1. Nao liberar reserva enquanto o pagamento estiver em_processamento, dentro de
+   um limite maximo de seguranca a aprovar.
+2. Na aprovacao, tentar converter a reserva atomicamente; se ja liberada,
+   tentar reobter estoque disponivel atomicamente.
+3. Se nao conseguir, nao debitar estoque e nao marcar "pago" operacional; usar
+   "pagamento_tardio" e conciliacao.
+4. Reembolso e custos/taxas continuam dependendo de D-06.
+
+A recomendacao NAO decide o conflito. O Product Owner precisa aprovar se o
+pagamento tardio e aceito, recusado ou tratado caso a caso, se ha janela de
+tolerancia, quem executa o reembolso e o que acontece se nao houver estoque.
+
+=====================================================
+11. ALTERNATIVAS PARA D-06 (SEM DECIDIR)
+=====================================================
+Registrado em docs/11_ESTADOS_E_CICLO_DO_PEDIDO.md, secao 9.
+D-06 continua PENDENTE; nada foi alterado nela.
+
+Temas levantados:
+- Cancelamento antes do pagamento: quem pode cancelar, ate quando, efeito de
+  liberar reserva, risco de cancelamento concorrente com aprovacao.
+- Cancelamento depois do pagamento: antes do fulfillment (reembolso total) x
+  depois do envio (depende de devolucao); quem executa; riscos.
+- Reembolso total x parcial: efeito no faturamento e nos relatorios; parcial
+  pode ser evento financeiro em vez de estado.
+- Reposicao de estoque: somente apos confirmacao do reembolso e, se houver
+  devolucao fisica, apos conferencia; nunca repor duas vezes; nunca deixar o
+  fisico negativo.
+
+Nenhuma dessas alternativas foi escolhida.
+
+=====================================================
+12. IDEMPOTENCIA (PROPOSTA)
+=====================================================
+Tabela completa em docs/11_ESTADOS_E_CICLO_DO_PEDIDO.md, secao 10.
+
+- Criacao de pedido: Idempotency-Key por tentativa, com hash do payload.
+  Mesma chave + mesmo payload = mesmo pedido; mesma chave + payload diferente =
+  conflito. Situacao atual: nao existe.
+- Confirmacao de pagamento: identificador do pagamento + status/evento; aplicar
+  no maximo uma vez por transicao. Nao existe.
+- Webhook: identificador unico do evento em payment_events. Nao existe.
+- Conversao da reserva: WHERE status = 'active'. Nao existe.
+- Liberacao da reserva: WHERE status = 'active'; nunca converter/liberar duas
+  vezes. Nao existe.
+- Incremento de cupom: hoje nao e atomico em concorrencia.
+- Baixa de estoque: UPDATE condicional quantity >= quantidade; existe, mas
+  ocorre no checkout, nao apos pagamento.
+
+=====================================================
+13. DOCUMENTOS E ARQUIVOS ALTERADOS NESTA MISSAO
+=====================================================
+Criado:
+- docs/11_ESTADOS_E_CICLO_DO_PEDIDO.md (novo, 24016 bytes, 424 linhas,
+  marcado como PROPOSTA PENDENTE DE APROVACAO).
+
+Alterados (somente documentacao; as alteracoes de M-071 ja existentes foram
+preservadas):
+- docs/DECISOES.md: D-11 continua "pendente" e ganhou referencia a proposta
+  detalhada e ao escopo (estados, transicoes, idempotencia, eventos, D-05).
+  D-06 permanece "pendente". D-05 permanece aprovada (vinda da M-071). A
+  duplicidade pre-existente de D-12 NAO foi corrigida.
+- docs/03_REGRAS_DE_NEGOCIO.md: diagrama de status marcado como
+  "PROPOSTA PENDENTE - M-072; D-11 nao aprovada" e remissao a
+  docs/11_ESTADOS_E_CICLO_DO_PEDIDO.md.
+- docs/05_MODELO_DE_DADOS.md: referencia a proposta e nota de D-11 pendente.
+- docs/07_API.md: nota de que a resposta atual nao expoe status e que a
+  proposta nao foi implementada.
+- docs/09_INTEGRACOES.md: nota de proposta de status (D-11 pendente).
+- docs/GLOSSARIO.md: definicoes de estado do pedido, estado do pagamento e
+  pagamento tardio.
+- docs/02_ESCOPO_DO_MVP.md: remissao a proposta de estados (D-11 pendente).
+- STATUS_DO_PROJETO.md: data atualizada; D-11 marcada como "[~] proposta
+  aguardando o Product Owner"; inclusao deste relatorio no historico.
+
+Nenhum arquivo de codigo, migration, frontend ou configuracao foi tocado.
+git diff --name-only -- backend frontend retornou vazio.
+
+=====================================================
+14. DIVERGENCIAS ENTRE PROPOSTA, DOCUMENTACAO E CODIGO
+=====================================================
+| Item                     | Documentacao                          | Codigo atual                                   |
+|--------------------------|---------------------------------------|------------------------------------------------|
+| Status do pedido         | D-11 pendente; RN-020 fala "pendente" | orders sem coluna de status (0010)             |
+| Historico de status      | order_status_history previsto         | Nao existe                                     |
+| Pagamento                | payments/payment_events previstos     | Nao existem; mercado_pago so tem .gitkeep      |
+| Webhook                  | 07_API e 09_INTEGRACOES descrevem     | Nao existe rota/validacao                      |
+| Reserva de estoque       | D-05 aprovada; stock_reservations     | Nao existe; checkout debita direto (order:70)  |
+| Estoque disponivel       | D-05: fisico menos reservas           | Cart compara stock.quantity (cart.py:56)       |
+| Idempotencia de checkout | 07_API exige Idempotency-Key          | Nao existe                                     |
+| Faturamento              | Relatorios devem usar vendas pagas    | report soma todos os pedidos                   |
+| Nomenclatura             | Proposta separa criado/aguardando     | RN-020 usa um unico "pendente"                 |
+| D-06                     | Pendente                              | Sem cancelamento/reembolso                     |
+| D-12                     | Duplicidade pre-existente (store_id x dinheiro) | Nao corrigida nesta missao            |
+
+=====================================================
+15. O QUE ESTA PROPOSTA NAO ENTREGA
+=====================================================
+- Implementacao de estados, modelos, migrations, endpoints ou services.
+- Alteracao de D-11 para "decidida".
+- Alteracao de D-06.
+- Testes, SQL, Alembic, PostgreSQL ou Mercado Pago.
+- Politica comercial de reembolso, cancelamento ou pagamento tardio.
+- Correcao da duplicidade D-12.
+- Reescrita de relatorios anteriores.
+
+=====================================================
+16. QUESTOES QUE DEPENDEM DO PRODUCT OWNER
+=====================================================
+1. Aprovar, alterar ou rejeitar a lista de estados do pedido (secao 6),
+   incluindo "pagamento_tardio" e os estados de fulfillment.
+2. Aprovar, alterar ou rejeitar a lista de estados do pagamento (secao 7) e o
+   mapeamento do Mercado Pago.
+3. Aprovar a matriz de transicoes permitidas e proibidas (secao 8).
+4. Escolher o tratamento do pagamento tardio (alternativas A, B, C, D ou
+   outra), incluindo janela de tolerancia e responsabilidade pelo reembolso.
+5. Confirmar as chaves de idempotencia e a politica de retencao (secao 12).
+6. Decidir D-06 separadamente.
+7. Decidir se os estados de fulfillment entram agora ou em missao posterior.
+8. Decidir se "parcialmente_reembolsado" e estado do pedido ou evento
+   financeiro.
+
+=====================================================
+17. RISCOS E LIMITACOES DESTA MISSAO
+=====================================================
+- Proposta nao aprovada: os estados e transicoes descritos NAO valem como
+  regra de negocio enquanto o Product Owner nao decidir.
+- Nada foi testado; a proposta e conceitual.
+- O codigo real ainda debita estoque no checkout, o que diverge de D-05 e da
+  proposta. A correcao depende de missao de implementacao futura.
+- O conflito de pagamento tardio permanece em aberto por decisao do Product
+  Owner; a recomendacao tecnica nao substitui essa decisao.
+- A duplicidade de D-12 existe e foi apenas registrada, nao corrigida.
+- Revisao humana obrigatoria antes de qualquer implementacao.
+
+=====================================================
+18. ESTADO FINAL (GIT E BANCO)
+=====================================================
+Git root: C:\Loja_estatica\App
+Branch: m-044-postgres
+HEAD final: cae6261b15775dfb7e312c96d3e0ff4a69b60be3 (inalterado)
+
+git status --porcelain (final):
+- M STATUS_DO_PROJETO.md
+- M docs/02_ESCOPO_DO_MVP.md
+- M docs/03_REGRAS_DE_NEGOCIO.md
+- M docs/05_MODELO_DE_DADOS.md
+- M docs/07_API.md
+- M docs/09_INTEGRACOES.md
+- M docs/DECISOES.md
+- M docs/GLOSSARIO.md
+- ?? Relatorio_0.69.txt
+- ?? Relatorio_0.70.txt
+- ?? Relatorio_0.71.txt
+- ?? Relatorio_0.72.txt
+- ?? docs/11_ESTADOS_E_CICLO_DO_PEDIDO.md
+
+Nenhum commit, push, stash, checkout ou reset foi executado.
+Nenhum arquivo em backend/ ou frontend/ foi modificado.
+git diff --name-only -- backend frontend: vazio.
+
+Banco local (apenas metadados):
+- Ultima escrita: 2026-11-26 19:57:26 (inalterada)
+- Tamanho: 262144 bytes (inalterado)
+- SHA-256: F5B623F791D0F6507AEABA46BAD2AC229A186C36C2AFE8DBE51369CEAFDD55E5
+  (inalterado)
+
+D-11: PENDENTE (proposta apresentada; nenhuma transicao aprovada).
+D-06: PENDENTE (apenas alternativas levantadas).
+D-05: APROVADA (preservada; nao alterada por esta missao).
+
+=====================================================
+19. CONCLUSAO
+=====================================================
+A missao M-072 foi concluida como PROPOSTA PENDENTE DE APROVACAO. Os estados
+do pedido e do pagamento, a matriz de transicoes, o tratamento de eventos
+duplicados e fora de ordem, a integracao com D-05, as alternativas para D-06
+e a recomendacao tecnica estao registrados em
+docs/11_ESTADOS_E_CICLO_DO_PEDIDO.md. Os documentos existentes foram
+referenciados sem alterar o status de D-11 e D-06. Nenhum codigo, migration,
+banco ou configuracao foi alterado.
+
+Status final: CONCLUIDA COM RESSALVAS.
+Ressalvas: proposta nao aprovada; nada implementado; nada testado; revisao
+humana obrigatoria; pagamento tardio e D-06 continuam dependendo do Product
+Owner.
+
+Nenhuma segunda missao foi iniciada. M-073 nao foi aberta.

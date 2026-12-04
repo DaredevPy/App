@@ -1,0 +1,603 @@
+RELATORIO 0.72A
+=====================================================
+Missao: M-072A - Refinamento da proposta de estados e ciclo de vida do pedido
+Fase: 8 - Homologacao / preparacao da evolucao comercial
+Inicio: 2026-12-03
+Conclusao: 2026-12-03
+Executado por: opencode/big-pickle
+Revisado por: pendente (revisao humana ainda nao realizada)
+Status final: CONCLUIDA COM RESSALVAS
+Classificacao: MISSAO DOCUMENTAL / PROPOSTA PENDENTE DE APROVACAO.
+              D-11 NAO FOI APROVADA. D-06 PERMANECE PENDENTE.
+              D-05 FOI PRESERVADA.
+              NENHUM TESTE, SQL, ALEMBIC, POSTGRESQL, SERVIDOR OU MERCADO
+              PAGO FOI EXECUTADO. NENHUM CODIGO, MODELO, MIGRATION, ENDPOINT,
+              SERVICE, REPOSITORY, FRONTEND, .env OU CONFIGURACAO FOI ALTERADO.
+              NENHUM COMMIT, PUSH, STASH OU CHECKOUT FOI EXECUTADO.
+              NENHUMA MISSAO POSTERIOR FOI INICIADA.
+
+=====================================================
+1. OBJETIVO
+=====================================================
+Refinar a proposta da Missao M-072 registrada em
+docs/11_ESTADOS_E_CICLO_DO_PEDIDO.md, tratando os seis pontos apontados na
+revisao humana do Relatorio 0.72:
+
+1. Separacao entre estado do pedido e situacao de conciliacao financeira.
+2. Tratamento de eventos de pagamento duplicados e fora de ordem.
+3. Diferenciacao entre reembolso e chargeback.
+4. Coordenacao entre PostgreSQL e Mercado Pago, considerando o padrao Outbox.
+5. Separacao dos estados de fulfillment do ciclo comercial inicial.
+6. Retencao e reutilizacao das chaves de idempotencia.
+
+O resultado e uma proposta documental mais precisa, mas continua PENDENTE DE
+APROVACAO do Product Owner. A missao nao implementa nada, nao aprova D-11, nao
+altera D-06 e nao modifica D-05.
+
+=====================================================
+2. ESCOPO AUTORIZADO E RESPEITADO
+=====================================================
+Executado dentro do escopo:
+- Leitura de AGENTS.md e das instrucoes do projeto.
+- Leitura da proposta original da M-072.
+- Leitura dos Relatorios 0.70, 0.71 e 0.72.
+- Leitura de docs/DECISOES.md, STATUS_DO_PROJETO.md, regras de negocio,
+  escopo do MVP, modelo de dados, API, integracoes, glossario, arquitetura e
+  processo de missoes.
+- Inspecao somente leitura do codigo atual de pedidos, checkout, estoque,
+  modelos, schemas, repositorio, endpoint e migration.
+- Refinamento de docs/11_ESTADOS_E_CICLO_DO_PEDIDO.md.
+- Atualizacao das referencias estritamente necessarias em docs/DECISOES.md
+  (D-11) e STATUS_DO_PROJETO.md.
+- Criacao deste Relatorio_0.72A.txt.
+
+Nao executado, conforme o fora do escopo:
+- Alterar codigo Python ou Dart.
+- Criar ou alterar modelos SQLAlchemy.
+- Criar ou alterar migrations.
+- Alterar endpoints, services ou repositories.
+- Implementar Outbox, Mercado Pago, tabelas de pagamento ou reserva.
+- Executar testes, SQL, Alembic, PostgreSQL ou servidores.
+- Alterar .env ou configuracoes.
+- Aprovar D-11, D-06 ou D-05.
+- Corrigir a duplicidade D-12.
+- Criar commits, executar push, stash ou checkout.
+- Iniciar M-073 ou qualquer missao posterior.
+
+=====================================================
+3. DOCUMENTOS E ARQUIVOS CONSULTADOS
+=====================================================
+Documentacao:
+- App/AGENTS.md
+- App/docs/00_PROCESSO_E_MISSOES.md
+- App/docs/DECISOES.md
+- App/docs/02_ESCOPO_DO_MVP.md
+- App/docs/03_REGRAS_DE_NEGOCIO.md
+- App/docs/04_ARQUITETURA.md
+- App/docs/05_MODELO_DE_DADOS.md
+- App/docs/07_API.md
+- App/docs/09_INTEGRACOES.md
+- App/docs/GLOSSARIO.md
+- App/docs/11_ESTADOS_E_CICLO_DO_PEDIDO.md (versao 0.1 da M-072)
+- App/STATUS_DO_PROJETO.md
+- App/Relatorio_0.70.txt
+- App/Relatorio_0.71.txt
+- App/Relatorio_0.72.txt
+
+Codigo atual inspecionado somente para leitura:
+- App/backend/app/services/order.py
+- App/backend/app/services/cart.py
+- App/backend/app/services/inventory.py
+- App/backend/app/models/order.py
+- App/backend/app/schemas/order.py
+- App/backend/app/repositories/order.py
+- App/backend/app/api/v1/endpoints/checkout.py
+- App/backend/app/db/migrations/versions/0010_order_tables.py
+- App/backend/app/core/config.py
+
+Confirmacao do codigo atual:
+- orders nao tem coluna de status.
+- Nao existe order_status_history.
+- Nao existem payments, payment_events, refunds, chargebacks ou conciliacao.
+- Nao existe stock_reservations; o checkout debita estoque diretamente
+  (services/order.py:70; services/inventory.py:165-214).
+- O carrinho compara o estoque fisico diretamente (services/cart.py:56).
+- Nao existe webhook nem integracao com Mercado Pago; a pasta contem apenas
+  .gitkeep e config.py:30-31 tem campos vazios.
+- Nao existe Idempotency-Key no checkout.
+- O endpoint e POST /api/v1/store/checkout, nao POST /store/orders.
+
+=====================================================
+4. ESTADO INICIAL DO GIT
+=====================================================
+Raiz real do repositorio: C:\Loja_estatica\App
+(C:\Loja_estatica nao e repositorio Git)
+
+Branch inicial: m-044-postgres
+HEAD inicial: cae6261b15775dfb7e312c96d3e0ff4a69b60be3 (VS_08)
+git status --porcelain inicial:
+  M STATUS_DO_PROJETO.md
+  M docs/02_ESCOPO_DO_MVP.md
+  M docs/03_REGRAS_DE_NEGOCIO.md
+  M docs/05_MODELO_DE_DADOS.md
+  M docs/07_API.md
+  M docs/09_INTEGRACOES.md
+  M docs/DECISOES.md
+  M docs/GLOSSARIO.md
+  ?? Relatorio_0.69.txt
+  ?? Relatorio_0.70.txt
+  ?? Relatorio_0.71.txt
+  ?? Relatorio_0.72.txt
+  ?? docs/11_ESTADOS_E_CICLO_DO_PEDIDO.md
+
+As alteracoes em docs/ e STATUS sao herdadas das missoes M-071 e M-072 e NAO
+foram commitadas. Esta missao nao as reverteu.
+
+git diff --name-only -- backend frontend: vazio.
+
+Banco local, apenas metadados e hash (sem conexao):
+- Arquivo: backend/test_backend.db
+- Ultima escrita: 2026-11-26 19:57:26
+- Tamanho: 262144 bytes
+- SHA-256: F5B623F791D0F6507AEABA46BAD2AC229A186C36C2AFE8DBE51369CEAFDD55E5
+
+=====================================================
+5. ESTADO INICIAL DOS ARQUIVOS
+=====================================================
+Hashes SHA-256 antes das alteracoes desta missao:
+- docs/11_ESTADOS_E_CICLO_DO_PEDIDO.md
+  75AC272D4F3C7BEA6DF8FAC0EA41B03B89B1D698F029A18A890CEE325F5278BC
+  (versao 0.1, 24016 bytes, proposta pendente da M-072)
+- docs/DECISOES.md
+  190586C46CA9F84A92D7A66D9D38F69E19E72E8E3F8E5294B89D9257EEC0B75F
+- STATUS_DO_PROJETO.md
+  82D0B12026A268E0424C9DBE8DC5B16CAFC4DE1CF557E2D304C8B1F4185BB8DA
+- docs/02_ESCOPO_DO_MVP.md
+  CF3D165FC17F1F6983BD47E91FC70329B790919559C4CB0D75FABEDF692BEBB5
+- docs/03_REGRAS_DE_NEGOCIO.md
+  CEE8FC5B5A530842D70A02BE936E46D710D943A0E20F45BFBFF0DECABF13B78A
+- docs/05_MODELO_DE_DADOS.md
+  7BF3E33EF8F8CEBAEF42D65F9492CA35FBC8893DA9DA0CC5FC827534960BD189
+- docs/07_API.md
+  6904889B35FCAC6571A5CDDD0932880E0EE93E758113C06BADEB9601797B0473
+- docs/09_INTEGRACOES.md
+  EB750ADB4E78A9A58490B842F63567B8BD70D4FEEDEEFC8BAEE646EF15EBAC85
+- docs/GLOSSARIO.md
+  B172C10ACFD3EE8872A9E1867D8AF9B7EF5F6CED7B5542C8483645BF92D3912A
+
+Estado inicial do documento da proposta:
+- Versao 0.1 (M-072, 2026-12-02), marcada como PROPOSTA PENDENTE DE APROVACAO.
+- Continha estados do pedido, estados do pagamento, matriz de transicoes,
+  tratamento de eventos, analise de D-05, alternativas de D-06, idempotencia,
+  modelagem futura, divergencias e questoes ao Product Owner.
+- Mantinha D-11 e D-06 como pendentes e D-05 como aprovada.
+
+=====================================================
+6. ANALISE DOS SEIS PONTOS
+=====================================================
+6.1. Ponto 1 - Pedido e conciliacao financeira
+-----------------------------------------------
+Problema identificado:
+- O estado `pagamento_tardio` da M-072 misturava tres coisas: fato financeiro
+  (pagamento aprovado), excecao de estoque (reserva ja liberada) e pendencia
+  operacional (necessidade de conciliacao).
+- Uma unica coluna de status do pedido nao consegue representar tudo isso sem
+  ambiguidade.
+
+Refinamento proposto:
+- Separar quatro dimensoes: estado comercial do pedido, estado da tentativa de
+  pagamento, situacao de conciliacao financeira e situacao de fulfillment.
+- Remover `pagamento_tardio` da lista canonica de estados do pedido.
+- Representar o caso como pagamento `aprovado` + ocorrencia de conciliacao
+  `pagamento_aprovado_sem_reserva`.
+- Propor semantica de `pago` como confirmacao financeira, nao como conversao de
+  estoque nem fulfillment, deixando a conversao e a pendencia operacional
+  visiveis em separado.
+- Manter `reembolsado` e `parcialmente_reembolsado` como situacao financeira
+  derivada, nao como estados do pedido, ressalvando que D-06 pode decidir
+  diferente.
+
+Ressalva:
+- A mudanca de semantica de `pago` e uma recomendacao, nao uma decisao. Se o
+  Product Owner preferir a semantica antiga (pagamento + reserva convertida), a
+  proposta admite as Alternativas A ou C da secao 5.2 do documento.
+
+6.2. Ponto 2 - Eventos duplicados e fora de ordem
+-------------------------------------------------
+Problema identificado:
+- A lista linear de precedencia da M-072
+  (`pendente < em_processamento < recusado/cancelado < aprovado <
+  reembolsado/estornado`) nao representa corretamente tentativas diferentes,
+  eventos duplicados, simultaneos, reembolsos, chargebacks e conflitos entre
+  aplicacao e provedor.
+
+Refinamento proposto:
+- Abandonar a ideia de uma unica escala linear como regra geral.
+- Validar por identificador da tentativa, identificador unico do evento, tipo de
+  evento, estado financeiro confirmado no provedor e historico de processamento.
+- Tratar cada tentativa separadamente: recusa seguida de nova tentativa aprovada
+  nao e upgrade da mesma tentativa.
+- Deduplicar por constraint unica; eventos simultaneos usam atualizacao
+  condicional/constraint.
+- Evento antigo so retrocede ou avanca com base no estado confirmado no
+  provedor; caso contrario, conciliacao.
+- Reembolso e chargeback sao operacoes posteriores, nao degraus da mesma escala.
+- Definir criterios objetivos de processamento automatico e de encaminhamento
+  para conciliacao.
+- Nao presumir entrega unica, ordenada, imediata ou completa por parte do
+  provedor.
+
+6.3. Ponto 3 - Reembolso e chargeback
+-------------------------------------
+Problema identificado:
+- A M-072 usava `estornado` para chargeback e `reembolsado` como estado do
+  pagamento, misturando naturezas diferentes e perdendo a distincao entre
+  devolucao voluntaria e contestacao do titular.
+
+Refinamento proposto:
+- Reembolso: operacao de devolucao de valores, total ou parcial, vinculada ao
+  pagamento; o pagamento aprovado permanece registrado.
+- Chargeback: contestacao iniciada pelo titular, com status, valores, prazos e
+  evidencias proprios; nao e reembolso voluntario.
+- Representar ambos como operacoes/eventos financeiros vinculados ao pagamento
+  e manter uma situacao financeira derivada para relatorios e telas.
+- Preservar o historico: uma reversao nao pode fazer o pedido parecer que nunca
+  foi pago.
+- Manter D-06 pendente: a proposta nao define quando reembolsar, quanto, quem
+  executa, quem paga taxas ou o que fazer com fulfillment/estoque.
+
+6.4. Ponto 4 - Coordenacao entre PostgreSQL e Mercado Pago
+----------------------------------------------------------
+Problema identificado:
+- A M-072 tratava a transacao do banco e a chamada ao provedor como se fossem
+  uma coisa so. Uma chamada HTTP externa nao participa da transacao PostgreSQL.
+
+Refinamento proposto:
+- Explicar as janelas de falha: banco confirma e provedor falha; provedor cria e
+  aplicacao falha antes de registrar; webhook chega antes da atualizacao;
+  webhook e reentregue; aplicacao reinicia no meio do processamento; provedor
+  fica indisponivel.
+- Propor fluxo conceitual com Transactional Outbox para comandos externos,
+  inbox/event store para webhooks, processamento assincrono, retentativas
+  controladas, idempotencia, consulta ao provedor, conciliacao e auditoria.
+- Explicar que a Outbox resolve a atomicidade entre estado local e a intencao
+  de chamar o provedor, mas NAO resolve: efeito externo duplicado, ordem de
+  eventos, autenticacao de webhook, indisponibilidade do provedor, pagamento
+  orfao, divergencia de valores ou decisoes comerciais.
+- Nao implementar tabelas, filas, workers ou servicos.
+
+6.5. Ponto 5 - Estados de fulfillment
+-------------------------------------
+Problema identificado:
+- `em_preparacao`, `enviado`, `pronto_para_retirada` e `concluido` foram
+  propostos na M-072 sem que o MVP tenha endereco, frete, shipment, rastreamento,
+  permissao de atualizacao ou regras de devolucao.
+- `concluido` poderia ser confundido com encerramento financeiro, impedindo
+  reembolso ou chargeback posteriores.
+
+Refinamento proposto:
+- Recomendar adiar os quatro estados para missao posterior e modela-los como
+  dimensao separada do ciclo comercial.
+- Manter o nucleo de D-11 restrito ao ciclo comercial/financeiro.
+- Quando entrarem, `concluido` deve significar entregue/retirado, nao
+  financeiramente encerrado.
+- Alternativas A (incluir agora), B (adiar, recomendada) e C (subconjunto
+  minimo) foram registradas com vantagens, desvantagens e riscos.
+- A decisao final e do Product Owner.
+
+6.6. Ponto 6 - Retencao e reutilizacao de chaves de idempotencia
+----------------------------------------------------------------
+Problema identificado:
+- A M-072 citava Idempotency-Key, mas nao detalhava os casos de mesma chave com
+  payload diferente, resposta perdida, reinicializacao, expiracao da retencao,
+  requisicoes simultaneas e nem separava a idempotencia do checkout da
+  deduplicacao de eventos do provedor.
+
+Refinamento proposto:
+- Separar explicitamente idempotencia de criacao do pedido e deduplicacao de
+  eventos do provedor: chaves, escopos, retencoes e riscos diferentes.
+- Detalhar os casos:
+  mesma chave + mesmo payload; mesma chave + payload diferente; repeticao apos
+  resposta perdida; repeticao apos reinicializacao; repeticao depois da
+  expiracao; duas requisicoes simultaneas.
+- Propor unique constraint, insercao previa, estado `em_processamento`, retorno
+  do resultado armazenado e conflito para payload diferente.
+- Apresentar alternativas de retencao (curta, media, longa, muito longa,
+  permanente/tombstone e TTL configuravel com arquivamento).
+- Recomendar TTL configuravel com minimo documentado, sem escolher prazo
+  definitivo.
+- Reforcar idempotencia propria para reembolso, chargeback, confirmacao de
+  pagamento, conversao/liberacao de reserva e cupom.
+
+=====================================================
+7. ALTERNATIVAS AVALIADAS
+=====================================================
+7.1. Pagamento tardio / conciliacao
+- A: manter `pagamento_tardio` como estado do pedido.
+- B: remover do pedido e representar como ocorrencia de conciliacao
+  (recomendada).
+- C: manter um estado minimo de excecao (`pago_sem_reserva`) com conciliacao
+  separada.
+
+7.2. Reembolso e chargeback
+- A: estados do pedido (`reembolsado`, `parcialmente_reembolsado`,
+  `estornado`).
+- B: estados do pagamento.
+- C: operacoes/eventos vinculados ao pagamento + situacao financeira derivada
+  (recomendada).
+
+7.3. Conflito de pagamento tardio (preservado da M-072)
+- A: aceitar e tentar recomprar estoque de forma atomica.
+- B: recusar/estornar automaticamente apos o vencimento.
+- C: estender a reserva ou usar janela de tolerancia.
+- D: permitir venda sem estoque (backorder), contrariando D-05.
+- Recomendacao tecnica: A + C moderada, com conciliacao explicita e sem decidir
+  a politica comercial.
+
+7.4. Fulfillment
+- A: incluir os quatro estados agora.
+- B: adiar e tratar como dimensao separada (recomendada).
+- C: incluir subconjunto minimo (`em_preparacao` e `concluido`).
+
+7.5. Retencao de chaves de idempotencia
+- A: 24-48 horas.
+- B: 7 dias.
+- C: 30 dias.
+- D: 90 dias a 1 ano.
+- E: permanente/tombstone.
+- F: TTL configuravel com arquivamento (recomendada, sem prazo definitivo).
+
+7.6. Coordenacao banco/provedor
+- Transacao local + chamada sincrona: simples, mas sujeita a perda de intencao
+  e a estado incerto.
+- Transactional Outbox + processamento assincrono: recomendada conceitualmente
+  para comandos externos.
+- Inbox/event store + deduplicacao: necessaria para webhooks.
+- Conciliacao periodica: necessaria mesmo com Outbox e idempotencia.
+- Outbox nao foi tratada como solucao universal.
+
+=====================================================
+8. RECOMENDACOES TECNICAS
+=====================================================
+Todas as recomendacoes abaixo sao PENDENTES DE APROVACAO e nao foram
+implementadas.
+
+1. Separar estado comercial do pedido, estado da tentativa de pagamento,
+   conciliacao financeira e fulfillment.
+2. Remover `pagamento_tardio` da lista canonica de estados do pedido e
+   representa-lo como ocorrencia de conciliacao.
+3. Propor `pago` como confirmacao financeira, mantendo a conversao de estoque e
+   o fulfillment como condicoes/dimensoes separadas.
+4. Nao usar uma lista linear de precedencia como regra geral de eventos.
+   Validar por tentativa, identificador de evento, tipo, estado confirmado no
+   provedor e historico.
+5. Processar automaticamente apenas eventos autenticados, conhecidos,
+   idempotentes, com valores compativeis e transicao permitida; encaminhar os
+   demais para conciliacao.
+6. Representar reembolso e chargeback como operacoes/eventos vinculados ao
+   pagamento, com historico append-only e situacao financeira derivada.
+7. Nao tratar reembolso/chargeback como se o pedido nunca tivesse sido pago.
+8. Adotar conceitualmente Transactional Outbox para comandos externos,
+   inbox/event store para webhooks, processamento assincrono, retentativas com
+   backoff, consulta ao provedor e conciliacao periodica.
+9. Reconhecer explicitamente que Outbox nao garante execucao externa unica,
+   ordem, autenticacao ou resolucao de divergencias.
+10. Adiar os estados de fulfillment para missao posterior e modela-los como
+    dimensao separada; `concluido` nao deve encerrar financeiramente o pedido.
+11. Separar idempotencia de checkout da deduplicacao de eventos do provedor.
+12. Usar `Idempotency-Key` com escopo, hash do payload, unique constraint,
+    resultado persistido e conflito para payload diferente.
+13. Recomendar TTL configuravel para chaves de checkout, com minimo
+    documentado, limpeza e monitoramento; nao escolher prazo definitivo.
+14. Manter retencao de eventos do provedor independente e mais longa, para
+    auditoria e reprocessamento.
+15. Preservar D-05 integralmente e manter D-06/D-11 pendentes.
+
+=====================================================
+9. DECISOES QUE CONTINUAM DEPENDENDO DO PRODUCT OWNER
+=====================================================
+1. Aprovar, alterar ou rejeitar a lista de estados do pedido e a semantica de
+   `pago` (secao 5 do documento).
+2. Aprovar, alterar ou rejeitar a lista de estados da tentativa de pagamento e
+   o mapeamento do Mercado Pago (secao 6).
+3. Aprovar o modelo de conciliacao financeira: tipos, status, responsaveis e
+   visibilidade operacional (secao 7).
+4. Aprovar a representacao de reembolso e chargeback como operacoes/eventos
+   (secao 10).
+5. Aprovar a matriz de transicoes permitidas e proibidas, incluindo a transicao
+   condicional `expirado` -> `pago` (secao 9).
+6. Escolher o tratamento do pagamento tardio, incluindo janela de tolerancia,
+   semantica de `pago`, responsabilidade pelo reembolso e o que fazer se nao
+   houver estoque (secao 13).
+7. Decidir se os estados de fulfillment entram agora ou em missao posterior
+   (secao 8).
+8. Confirmar as chaves de idempotencia, o escopo, o comportamento em conflito e
+   o prazo de retencao (secao 15).
+9. Aprovar a direcao conceitual de Outbox/inbox, retentativas e conciliacao
+   periodica (secao 12).
+10. Decidir D-06 separadamente: cancelamento, reembolso total/parcial,
+    chargeback, quem executa, prazos, taxas e reposicao de estoque.
+11. Decidir se `reembolsado`/`parcialmente_reembolsado` sao estados do pedido ou
+    situacao financeira derivada.
+12. Confirmar se o pedido pode ser marcado `pago` antes da resolucao de estoque
+    ou se `pago` exige reserva convertida.
+
+Nenhuma dessas decisoes foi tomada nesta missao.
+
+=====================================================
+10. ARQUIVOS CRIADOS E ALTERADOS
+=====================================================
+Criado:
+- Relatorio_0.72A.txt (este relatorio).
+
+Alterados (somente documentacao):
+- docs/11_ESTADOS_E_CICLO_DO_PEDIDO.md
+  - Versao 0.1 -> 0.2 (refinamento M-072A, 2026-12-03).
+  - Mantida a marcacao PROPOSTA PENDENTE DE APROVACAO - D-11 NAO DECIDIDA.
+  - Acrescentadas as quatro dimensoes (pedido, tentativa de pagamento,
+    conciliacao, fulfillment).
+  - Reavaliado `pagamento_tardio` e proposta sua substituicao por conciliacao.
+  - Diferenciados reembolso e chargeback.
+  - Detalhados eventos duplicados, simultaneos, fora de ordem e conflitantes.
+  - Acrescentada a coordenacao PostgreSQL/Mercado Pago com Outbox e seus
+    limites.
+  - Reavaliados os estados de fulfillment.
+  - Detalhada a idempotencia de checkout e a retencao de chaves.
+  - Preservadas as regras de D-05 e a pendencia de D-06.
+  - Atualizadas divergencias e questoes ao Product Owner.
+
+- docs/DECISOES.md
+  - Somente a entrada D-11 foi ajustada para referenciar a versao 0.1 (M-072) e
+    o refinamento 0.2 (M-072A), mantendo o status PENDENTE.
+  - D-05 permanece aprovada e inalterada.
+  - D-06 permanece pendente e inalterada.
+  - A duplicidade pre-existente de D-12 nao foi corrigida.
+
+- STATUS_DO_PROJETO.md
+  - Data atualizada para 03/12/2026.
+  - Item D-11 continua "[~]" e agora menciona o refinamento da M-072A.
+  - Incluida a linha Relatorio_0.72A.txt no historico.
+  - Nenhuma decisao foi marcada como aprovada.
+
+Nao alterados nesta missao:
+- docs/02_ESCOPO_DO_MVP.md
+- docs/03_REGRAS_DE_NEGOCIO.md
+- docs/05_MODELO_DE_DADOS.md
+- docs/07_API.md
+- docs/09_INTEGRACOES.md
+- docs/GLOSSARIO.md
+- Relatorio_0.69.txt, Relatorio_0.70.txt, Relatorio_0.71.txt,
+  Relatorio_0.72.txt (relatorios anteriores nao sao reescritos).
+- Qualquer arquivo em backend/ ou frontend/.
+
+Hashes SHA-256 depois das alteracoes:
+- docs/11_ESTADOS_E_CICLO_DO_PEDIDO.md
+  09B7D1DFD97CE8F4FF90FB938FC49287BDD8AFA4898BEFE66CDF9B9EC79BADF3
+  (64763 bytes)
+- docs/DECISOES.md
+  84BFE5684BB38DE26C6AB0548974B35D3B76B2D4D01D6FD47986F187AC096BF7
+- STATUS_DO_PROJETO.md
+  09E364C61A14201F1F2CB6B6845EB3168B33022B706B36A1A3BE62EAC3B57017
+
+=====================================================
+11. CONFIRMACAO DE QUE NENHUM CODIGO FOI ALTERADO
+=====================================================
+- git diff --name-only -- backend frontend: vazio.
+- Nenhum arquivo .py, .dart, .sql, migration, .env, requirements, pubspec ou
+  configuracao foi criado, alterado ou removido.
+- Nenhum modelo SQLAlchemy, endpoint, service, repository, schema, worker,
+  fila, tabela ou migration foi criado.
+- Nenhuma implementacao de Outbox, Mercado Pago, pagamento, reembolso,
+  chargeback, conciliacao ou reserva foi realizada.
+- O unico conteudo tecnico novo esta em documentacao e neste relatorio.
+
+=====================================================
+12. CONFIRMACAO DE QUE NENHUM TESTE, SQL, ALEMBIC OU POSTGRESQL FOI EXECUTADO
+=====================================================
+Nao foram executados:
+- pytest, Flutter Test ou flutter analyze;
+- SQL, DDL ou DML;
+- Alembic upgrade/current/check/downgrade;
+- conexao com PostgreSQL ou qualquer banco;
+- SQLite no arquivo test_backend.db;
+- servidor FastAPI ou aplicacao Flutter Web;
+- chamada ao Mercado Pago ou a qualquer servico externo;
+- instalacao ou remocao de dependencias;
+- commit, push, stash, checkout, reset ou qualquer operacao Git de escrita.
+
+O banco local permaneceu inalterado:
+- Ultima escrita: 2026-11-26 19:57:26
+- Tamanho: 262144 bytes
+- SHA-256: F5B623F791D0F6507AEABA46BAD2AC229A186C36C2AFE8DBE51369CEAFDD55E5
+
+Nao ha prova de runtime nesta missao. A proposta e conceitual.
+
+=====================================================
+13. ESTADO FINAL DO GIT
+=====================================================
+Branch final: m-044-postgres (inalterada)
+HEAD final: cae6261b15775dfb7e312c96d3e0ff4a69b60be3 (inalterado)
+
+git status --porcelain final:
+  M STATUS_DO_PROJETO.md
+  M docs/02_ESCOPO_DO_MVP.md
+  M docs/03_REGRAS_DE_NEGOCIO.md
+  M docs/05_MODELO_DE_DADOS.md
+  M docs/07_API.md
+  M docs/09_INTEGRACOES.md
+  M docs/DECISOES.md
+  M docs/GLOSSARIO.md
+  ?? Relatorio_0.69.txt
+  ?? Relatorio_0.70.txt
+  ?? Relatorio_0.71.txt
+  ?? Relatorio_0.72.txt
+  ?? Relatorio_0.72A.txt
+  ?? docs/11_ESTADOS_E_CICLO_DO_PEDIDO.md
+
+Observacao: os arquivos de docs/ e STATUS ja estavam modificados antes desta
+missao (M-071/M-072). Esta missao alterou apenas docs/11, docs/DECISOES.md e
+STATUS_DO_PROJETO.md, alem de criar Relatorio_0.72A.txt. Nenhum arquivo em
+backend/ ou frontend/ foi modificado.
+
+=====================================================
+14. PENDENCIAS E RISCOS
+=====================================================
+1. D-11 continua PENDENTE. Nenhuma lista de estados, transicao, conciliacao ou
+   retencao esta aprovada.
+2. D-06 continua PENDENTE. Reembolso, chargeback, cancelamento, prazos, taxas e
+   reposicao de estoque nao foram decididos.
+3. D-05 foi preservada, mas o conflito entre pagamento aprovado e reserva
+   expirada continua sem decisao comercial.
+4. A semantica proposta de `pago` (confirmacao financeira, nao conversao de
+   estoque) precisa de aprovacao explicita; se rejeitada, o modelo de estados e
+   conciliacao precisa ser revisto.
+5. A remocao de `pagamento_tardio` da lista de estados depende de aprovacao; a
+   proposta admite alternativas, mas o modelo de conciliacao continua
+   necessario.
+6. A representacao de reembolso/chargeback como operacoes vinculadas ao
+   pagamento precisa de aprovacao e de definicao em D-06.
+7. O prazo de retencao de idempotencia nao foi escolhido. Prazo curto demais
+   pode permitir pedido duplicado; prazo longo demais aumenta custo, dados
+   pessoais e complexidade de limpeza.
+8. A Outbox foi proposta conceitualmente, nao implementada. Ela nao elimina
+   divergencias nem garante execucao externa unica.
+9. Nao ha garantia confirmada sobre o comportamento real do Mercado Pago nesta
+   missao; a integracao futura deve validar assinatura, eventos, status,
+   idempotencia e consulta no ambiente de testes.
+10. O codigo atual continua divergindo da proposta: nao ha status, pagamento,
+    reserva, webhook, idempotencia, conciliacao nem fulfillment. A correcao
+    depende de missoes futuras autorizadas.
+11. A duplicidade pre-existente de D-12 nao foi corrigida.
+12. A revisao humana e obrigatoria antes de qualquer implementacao.
+
+=====================================================
+15. CONCLUSAO
+=====================================================
+A M-072A refinou a proposta da M-072 nos seis pontos solicitados. O documento
+docs/11_ESTADOS_E_CICLO_DO_PEDIDO.md agora separa estado do pedido, estado da
+tentativa de pagamento, conciliacao financeira e fulfillment; diferencia
+reembolso de chargeback; trata eventos duplicados, simultaneos e fora de ordem
+sem presumir garantias do provedor; explica a coordenacao PostgreSQL/Mercado
+Pago e os limites da Outbox; recomenda adiar o fulfillment; e detalha a
+idempotencia e a retencao de chaves. D-05 permanece integralmente preservada.
+D-06 e D-11 continuam pendentes.
+
+Nenhum codigo, modelo, migration, endpoint, service, repository, frontend,
+configuracao, .env ou banco foi alterado. Nenhum teste, SQL, Alembic, PostgreSQL,
+servidor ou integracao com o Mercado Pago foi executado. Nenhum commit, push,
+stash ou checkout foi realizado.
+
+A conclusao desta missao e DOCUMENTAL e NAO representa aprovacao de D-11 nem de
+D-06. O Product Owner mantem autoridade exclusiva sobre a lista definitiva de
+estados, a matriz de transicoes, o tratamento do pagamento tardio, a politica de
+reembolso/cancelamento/chargeback, a inclusao do fulfillment, os prazos de
+retencao de idempotencia e a aprovacao final de D-11.
+
+Status final: CONCLUIDA COM RESSALVAS.
+Ressalvas: proposta nao aprovada; nada implementado; nada testado; revisao
+humana obrigatoria; D-06 e D-11 pendentes; conflito de pagamento tardio em
+aberto.
+
+Nenhuma missao posterior foi iniciada. M-073 nao foi aberta.
+
+Fim do Relatorio 0.72A.

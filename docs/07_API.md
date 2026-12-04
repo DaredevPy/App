@@ -62,6 +62,8 @@
 - O cliente **não** envia preço, desconto, frete nem total. Se enviar, o backend ignora.
 - Cabeçalho `Idempotency-Key` obrigatório. A mesma chave retorna o mesmo pedido, sem duplicar.
 - Resposta traz o pedido pendente e os dados para iniciar o pagamento.
+- A resposta atual não expõe status. A proposta de estados e transições está em
+  `11_ESTADOS_E_CICLO_DO_PEDIDO.md` (D-11 pendente) e não foi implementada.
 
 ## 5. Formato de erro (proposta)
 
@@ -203,7 +205,7 @@ Registrar aqui, a cada missão, o contrato de cada endpoint criado: método, rot
 - `entrada` aumenta o saldo; `saida` e `perda` reduzem; saldo negativo é rejeitado com 409 `INSUFFICIENT_STOCK`.
 - Toda movimentação manual gera `inventory_movements` e auditoria `INVENTORY_MOVEMENT_RECORDED`.
 - `InventoryService.debit(variant_id, quantity)` é a baixa atômica usada pelo backend: atualização condicional `quantity >= quantidade`, 409 `INSUFFICIENT_STOCK` se a última unidade já foi consumida, e movimento `saida` com auditoria `INVENTORY_DEBITED`.
-- Reservas e expiração continuam dependendo de D-05 e não foram implementadas.
+- Reservas e expiração estão definidas em D-05, mas ainda não foram implementadas.
 
 ### Alerta de estoque baixo (M-017)
 
@@ -219,7 +221,7 @@ Registrar aqui, a cada missão, o contrato de cada endpoint criado: método, rot
 - Preço unitário, SKU, nome do produto e disponibilidade são buscados no banco; campos de preço enviados pelo navegador são ignorados.
 - Saída 200 com `items` (`variant_id`, `sku`, `product_name`, `unit_price_cents`, `quantity`, `line_total_cents`) e `subtotal_cents`.
 - Saída 409 `CART_UNAVAILABLE` com `details.items[].code` em `VARIANT_NOT_FOUND`, `VARIANT_UNAVAILABLE` ou `INSUFFICIENT_STOCK`.
-- A rota não reserva nem debita estoque; reserva depende de D-05.
+- A rota não reserva nem debita estoque; a reserva definida em D-05 ainda não foi implementada.
 - M-021 acrescenta `coupon_code` opcional ao corpo e `discount_cents`, `total_cents` e `coupon_code` à resposta. Código é normalizado em maiúsculas; desconto é calculado no backend.
 
 ### Cupons administrativos (M-021)

@@ -1,0 +1,314 @@
+RELATORIO 0.69
+=====================================================
+Missao: DIAGNOSTICO - Inventario somente leitura do estado do MVP
+        (diagnostico nao numerado como M-NNN e nao aprovado pelo Product Owner)
+Fase: 8 - Homologacao (o diagnostico cobre todas as fases)
+Inicio: 2026-12-01
+Conclusao: 2026-12-01
+Executado por: opencode/big-pickle
+Revisado por: pendente (revisao humana ainda nao realizada)
+Status final: CONCLUIDA COM RESSALVAS
+Classificacao: DIAGNOSTICO ENTREGUE; M-044 PERMANECE ABERTA; NENHUMA
+               EXECUCAO DE TESTES, SQL, MIGRATIONS, ALEMBIC OU ACESSO A BANCO
+
+=====================================================
+1. OBJETIVO
+=====================================================
+Inventariar, sem alterar codigo, banco, configuracao ou documentacao preexistente,
+o que esta implementado, validado, parcial, pendente, nao comprovado e fora do
+escopo do MVP, com percentuais justificados, divergencias registradas e ordem
+de proximas pecas, mantendo a M-044 aberta e sem executar a Missao 32.
+
+=====================================================
+2. O QUE FOI ENTREGUE
+=====================================================
+O diagnostico completo foi entregue em doze blocos (2.1 a 2.12), reproduzidos
+de forma compacta abaixo. A existencia de tela ou componente NAO foi considerada
+prova de funcionalidade: exigiu-se endpoint, regra no backend e teste.
+
+2.1 RESUMO EXECUTIVO
+   - Backend FastAPI expressivo: catalogo, variacoes, estoque, carrinho, cupons,
+     pedidos com snapshot, checkout transacional, autenticacao/sessao/CSRF/
+     auditoria, relatorio de vendas e exportacoes CSV.
+   - Frontend Flutter Web cobre o fluxo publico (catalogo -> detalhe -> carrinho
+     -> checkout -> confirmacao). O painel administrativo e placeholder:
+     "Autenticacao em breve." e "Painel em breve.".
+   - Falta o nucleo comercial: pagamentos, webhook, status, frete/entrega,
+     reserva/expiracao, limite de cupom por consumidor, imagens, subdominio,
+     dashboard e UI administrativa.
+   - M-044 aberta: ultima evidencia de suite completa em PostgreSQL e anterior a
+     Missao 30 (Relatorio_0.59: 149 testes passaram); a Missao 31 executou apenas
+     12 testes individuais (Relatorio_0.68).
+   - Veredito: MVP NAO homologavel. Criterio 1 do escopo (compra completa ate
+     confirmacao de pagamento) NAO atendido.
+
+2.2 METODO E CONTAGEM
+   - Fonte: docs/02_ESCOPO_DO_MVP.md, secoes 1.1 a 1.8. 44 requisitos RF-*,
+     contados uma unica vez cada. Itens da secao 2 (fora do escopo), documentacao
+     e infraestrutura nao entram na conta.
+   - Evidencias inspecionadas: backend/app (83 arquivos .py), 42 rotas em 13
+     endpoints, 10 services, migrations 0001 a 0010, 147 funcoes de teste backend,
+     9 widget tests frontend, Relatorio_0.1 a 0.68 e CHECKPOINT_RETOMADA_M044.
+   - Ressalva transversal: "comprovado" significa teste automatizado existente e
+     passante no ambiente atual (suite SQLite + 12 testes individuais em PG); a
+     suite completa pos-Missao 30 em PostgreSQL NAO existe.
+
+2.3 CONCLUIDOS E COMPROVADOS (16)
+   RF-L01 catalogo/pesquisa/filtro (catalog.py, test_public_catalog, storefront_page)
+   RF-L03 variacao tamanho/cor (product_variants.py, product_detail_page)
+   RF-L04 carrinho incluir/remover/quantidade (cart_store, cart.py, test_public_cart)
+   RF-L05 cupom no carrinho (services/cart.py, services/coupon.py)
+   RF-L07 compra como visitante (checkout.py, test_checkout.py)
+   RF-E01 estoque por variacao (inventory.py, migration 0008, test_inventory_model)
+   RF-E02 inicializacao, entrada e saida manual (services/inventory.py)
+   RF-E06 historico e alerta de estoque baixo (/alerts/low-stock)
+   RF-P01 pedido com recalculo no backend (OrderService.checkout -> CartService)
+   RF-C01 desconto percentual/fixo (coupon.py, test_coupon_service)
+   RF-C02 validade e ativacao/desativacao (expires_at, is_active, PATCH)
+   RF-C03 valor minimo (min_subtotal_cents)
+   RF-C05 validacao/calculo do desconto no backend
+   RF-R01 quantidade de pedidos (services/report.py, test_admin_sales_report)
+   RF-R03 faturamento bruto por periodo (/admin/reports/sales)
+   RF-R04 descontos concedidos (total_discount_cents)
+
+2.4 IMPLEMENTADOS, MAS NAO VALIDADOS (0)
+   Nenhum requisito inteiro: todo item implementado possui ao menos teste de API
+   ou integracao. Ha, porem, divida de validacao transversal (M-044 aberta) e
+   risco de suite verde em SQLite por fallback em tests/conftest.py:9.
+
+2.5 PARCIALMENTE IMPLEMENTADOS (13)
+   RF-L02 detalhe sim, galeria de fotos nao (D-03)
+   RF-L06 checkout com nome/e-mail sim, dados de entrega nao
+   RF-L08 consulta por token sim, acompanhamento/status nao (D-11)
+   RF-A01 backend de login pronto/testado, UI placeholder
+   RF-A03 produtos: backend pronto/testado, UI ausente
+   RF-A04 categorias/variacoes sim, fotos e UI nao
+   RF-A05 estoque/movimentacoes: backend pronto/testado, UI ausente
+   RF-A06 consulta admin sim, atualizacao de pedido nao
+   RF-A07 cupons sim, frete e configuracoes da loja nao
+   RF-A08 vendas + CSV e alerta de estoque, sem relatorio de estoque/UI
+   RF-C04 limite global sim, limite por consumidor nao (sem coupon_redemptions)
+   RF-R02 relatorio existe, mas conta todos os pedidos como "aprovados"
+   RF-R06 alerta de estoque baixo existe, formato de relatorio/export ausente
+   Credito de 50% adotado: backend funcional e testado, camada de uso ausente.
+   Do ponto de vista do usuario, o painel administrativo e 0% utilizavel.
+
+2.6 PENDENTES (15)
+   RF-A02 dashboard ............ Sem endpoint e sem tela (admin_page placeholder).
+   RF-E03 reserva com prazo ... Sem tabela/campo; depende de D-05.
+   RF-E04 baixa pos-pagamento .. Hoje a baixa ocorre no checkout (order.py:70).
+   RF-E05 liberar reserva ...... Depende de E03/E04 e D-06.
+   RF-P02 pedido/pagamento sep.. Sem modelo/tabela payments.
+   RF-P03 Mercado Pago ......... Apenas variaveis em config.py; sem integracao.
+   RF-P04 webhook validado ..... Sem rota de webhook e sem validacao de assinatura.
+   RF-P05 estados do pagamento . Sem status de pagamento.
+   RF-P06 historico do pedido .. orders sem status/historico; D-11 pendente.
+   RF-F01 entrega propria ...... Sem endereco/frete; D-04 pendente.
+   RF-F02 retirada na loja ..... Inexistente.
+   RF-F03 frete Correios ....... Inexistente; D-04 pendente.
+   RF-R05 mais vendidos ........ ReportService nao agrega por produto.
+   RF-S01 acesso por subdominio. Sem logica de host no frontend.
+   RF-S02 resolucao no backend . Existe apenas Store.subdomain; sem middleware.
+
+   Para cada pendente: prover implementacao + teste + aprovacao das decisoes
+   bloqueantes (D-03, D-04, D-05, D-06, D-11, D-12) antes de fechar.
+
+2.7 FORA DO ESCOPO DO MVP (proposta, nao contabilizado)
+   Multi-tenant completo; lucro real; contas de consumidor com login obrigatorio;
+   app mobile; outros gateways; marketplace; dominio proprio; nota fiscal; ERP.
+
+2.8 DIVERGENCIAS E RISCOS
+   Resumidos nas secoes 8 e 9 deste relatorio.
+
+2.9 PERCENTUAIS
+   Pesos: 1 ponto por requisito (44 no total), peso igual por ausencia de pesos
+   aprovados pelo PO. Credito: concluido 1,0/1,0; implementado-nao-validado
+   1,0/0,0; parcial 0,5/0,5; pendente/nao-comprovado 0/0.
+   - Implementacao: (16 + 13*0,5)/44 = 22,5/44 = 51,1%
+   - Validacao:     (16 + 13*0,5)/44 = 22,5/44 = 51,1%
+   - Implementado E comprovado: 16/44 = 36,4%
+   Por bloco (implementacao): Loja 81%, Cupons 90%, Relatorios 67%, Estoque 50%,
+   Admin 44%, Pedidos/pagamentos 17%, Entrega 0%, Subdominio 0%.
+   Leitura estrita dos 6 criterios de aceitacao do escopo:
+     1. compra completa ate pagamento: NAO atendido;
+     2. concorrencia ultima unidade: atendido no nivel de estoque;
+     3. webhook repetido sem duplicar: NAO atendido;
+     4. preco/desconto/frete no backend: parcial (frete ausente);
+     5. negacao de operacoes admin sem permissao: atendido;
+     6. suite completa em PostgreSQL real: pendente (M-044).
+   Prontidao de homologacao: 0% (o fluxo de pagamento nao existe).
+
+2.10 PROXIMAS PECAS, EM ORDEM
+   1) Fechar M-044 (suite completa em PG, com autorizacao especifica);
+   2) Decisoes bloqueantes D-05, D-11, D-04, D-03, D-06, D-07 a D-10;
+   3) Nucleo de pagamentos (P02, P05, P06 -> P03 -> P04) + idempotencia;
+   4) Reserva/expiracao e baixa apos pagamento (E03, E04, E05);
+   5) Entrega (F01-F03, L06);
+   6) UI administrativa + dashboard (A01-A08);
+   7) Relatorios faltantes (R05, R06, R02);
+   8) Cupom por consumidor (C04); 9) Imagens (L02, A04);
+   10) Subdominio (S01-S02); 11) Homologacao.
+
+2.11 MISSOES PEQUENAS SUGERIDAS (NAO AUTORIZADAS)
+   M-045 reexecucao da suite em PG; M-046 idempotencia no checkout;
+   M-047 entidade de pagamento e status (sem gateway); M-048 Mercado Pago sandbox;
+   M-049 webhook validado/idempotente; M-050 reserva e expiracao;
+   M-051 endereco/retirada; M-052 UI de login admin; M-053 CRUD admin de
+   catalogo; M-054 dashboard; M-055 relatorios faltantes; M-056 cupom por
+   consumidor; M-057 imagens/galeria; M-058 subdominio.
+   A Missao 32 sugerida no checkpoint continua NAO AUTORIZADA.
+
+2.12 CONFIRMACAO DE INTEGRIDADE
+   Nenhum codigo, banco, migration, configuracao, teste ou documento preexistente
+   foi alterado. Unico arquivo criado: este relatorio.
+
+=====================================================
+3. O QUE FICOU DE FORA
+=====================================================
+- Execucao da Missao 32 e de qualquer passo da M-044: sem autorizacao especifica.
+- Fechamento da M-044 e uso de Relatorio_0.44.txt (reservado): nao realizados.
+- Execucao de pytest/flutter test, Alembic, SQL, DDL/DML, acesso a banco,
+  instalacao de dependencias, writes no Git (commit/push/stash/checkout).
+- Decisoes do produto: nenhuma tomada; apenas registradas as pendencias.
+- Correcao de qualquer divergencia encontrada: registrada, nao corrigida.
+- Atualizacao de STATUS_DO_PROJETO.md, README.md ou docs/: nao autorizada.
+
+=====================================================
+4. ARQUIVOS CRIADOS OU ALTERADOS
+=====================================================
+- App/Relatorio_0.69.txt: criado (este arquivo). Unica mudanca no repositorio.
+- Nenhum outro arquivo foi criado, alterado ou excluido nesta missao.
+
+=====================================================
+5. DECISOES
+=====================================================
+Tomadas: nenhuma.
+Surgidas/pendentes (registradas, nao decididas): D-03 imagens, D-04 frete,
+D-05 reserva/expiracao, D-06 cancelamento/reembolso, D-07 hospedagem,
+D-08 e-mail, D-09 backup, D-10 mensalidade, D-11 status do pedido,
+D-12 subitem store_id nas tabelas comerciais.
+Decididas anteriormente e constatadas: D-01 (sessao em cookie), D-02 (SQLAlchemy
++ Alembic), D-12 (centavos + UUID).
+
+=====================================================
+6. TESTES
+=====================================================
+Comando executado: nenhum (escopo somente leitura; nenhum teste foi rodado).
+
+Inventario de testes encontrados (nao executados nesta missao):
+   Backend: 147 funcoes de teste (17 arquivos de API, 10 de integracao,
+            3 unitarios). Relatorio_0.59 registrou 149 testes passando em
+            PostgreSQL antes da Missao 30. Relatorio_0.68 registrou 12 testes
+            individuais passando em PostgreSQL apos a Missao 30.
+   Frontend: 9 widget tests em frontend/test/widget_test.dart.
+   Nao executado: suite completa backend, suite frontend, flutter analyze,
+   Alembic e qualquer validacao em banco. Motivo: escopo expressamente
+   somente leitura e M-044 aberta.
+
+=====================================================
+7. CRITERIOS DE ACEITACAO
+=====================================================
+- [x] Ler AGENTS.md, docs/00_PROCESSO_E_MISSOES.md, docs/DECISOES.md,
+      STATUS_DO_PROJETO.md, docs/01 a 10, DESIGN e relatorios existentes.
+- [x] Inventariar backend, frontend, banco (models/migrations) e testes.
+- [x] Classificar cada requisito RF-* em uma das seis categorias exigidas.
+- [x] Contar cada requisito uma vez; excluir fora de escopo e documentacao.
+- [x] Separar implementacao de validacao e justificar pesos.
+- [x] Apresentar percentuais apenas com metodologia explicita.
+- [x] Registrar divergencias sem corrigi-las.
+- [x] Registrar Git antes e depois sem modificar arquivos preexistentes.
+- [x] Nao executar Missao 32, M-044, testes, SQL, migrations ou writes.
+- [x] Criar Relatorio_0.69.txt respeitando a numeracao sequencial e o modelo
+      da secao 8.2 de docs/00_PROCESSO_E_MISSOES.md.
+- [ ] Revisao humana: pendente.
+- [ ] Fechamento da M-044: pendente (fora do escopo desta missao).
+
+=====================================================
+8. PROBLEMAS, RISCOS E DIVIDAS TECNICAS
+=====================================================
+- M-044 aberta: suite completa em PostgreSQL nao reexecutada apos a Missao 30;
+  evidencia de 149 testes e anterior a essa mudanca.
+- tests/conftest.py:9 usa SQLite como fallback quando TEST_DATABASE_URL nao
+  existe; protecao contra banco incorreto e apenas procedural.
+- Sem idempotencia no checkout: retry pode duplicar pedido e baixa de estoque.
+- Estoque debitado no checkout, antes de qualquer pagamento aprovado.
+- Sem entidade/estado de pagamento: RF-R02 ("vendas aprovadas") nao calculavel.
+- Sem limite de cupom por consumidor (apenas usage_limit/used_count globais).
+- Sem CORSMiddleware encontrado: risco se frontend e backend estiverem em
+  origens distintas.
+- Painel administrativo sem UI e sem dashboard, embora APIs estejam prontas.
+- Sem imagens/storage (D-03) e sem frete (D-04).
+- Sem CI e sem suite completa recente em PostgreSQL.
+- Commits VS_07/VS_08 sem explicacao registrada de autoria e intencao.
+- STATUS_DO_PROJETO.md desatualizado pode induzir erro de priorizacao.
+
+=====================================================
+9. DIVERGENCIAS ENTRE DOCUMENTACAO E CODIGO
+=====================================================
+D1. STATUS_DO_PROJETO.md diz "sem PostgreSQL real neste ambiente" e lista
+    relatorios apenas ate 0.43; Relatorio_0.59 registra 149 testes em PG.
+D2. STATUS_DO_PROJETO.md marca "Testes de concorrencia (ultima unidade)" como
+    [ ]; existe tests/integration/test_checkout_concurrency.py, aprovado em PG.
+D3. STATUS_DO_PROJETO.md marca "Relatorios" como [ ]; reports.py e
+    test_admin_sales_report.py estao implementados e testados.
+D4. AGENTS.md secao 7 lista autenticacao/sessoes e ORM/migrations como
+    decisoes pendentes; DECISOES.md registra D-01 e D-02 como decididas.
+D5. README.md diz "M-001 a M-004 concluidas"; ha missoes ate M-044.
+D6. CHECKPOINT_RETOMADA_M044 registra HEAD d495416 com 2 testes modificados e
+    relatorios nao rastreados; estado atual e HEAD cae6261 (VS_08), arvore limpa.
+D7. Numeracao de relatorios salta 0.43 -> 0.45; Relatorio_0.44.txt nao existe
+    (reservado para o fechamento da M-044).
+D8. docs/07_API.md e rascunho "proposta", mas ha 42 rotas implementadas.
+D9. AGENTS.md secao 10 (comandos) esta vazia apesar da fundacao pronta.
+D10. stores.subdomain existe, mas nenhuma tabela comercial tem store_id;
+     subitem da D-12 segue pendente.
+Nenhuma dessas divergencias foi corrigida nesta missao.
+
+=====================================================
+10. COMO VERIFICAR
+=====================================================
+   git -C App status --short --branch
+   git -C App rev-parse HEAD
+   git -C App log -3 --format='%h %ad %s' --date=short
+   Get-ChildItem App\Relatorio_*.txt | Select-Object -ExpandProperty Name
+Comparar este relatorio com Relatorio_0.68.txt e com
+CHECKPOINT_RETOMADA_M044_2026-11-29.txt.
+Para confirmar o inventario sem executar testes:
+   Select-String -Path App\backend\tests\*\*.py -Pattern '^def test_'
+   Select-String -Path App\frontend\test\widget_test.dart -Pattern 'testWidgets\('
+   Select-String -Path App\backend\app\api\v1\endpoints\*.py -Pattern '@router\.'
+Nao executar a suite completa com base neste relatorio: exige autorizacao
+especifica do Product Owner e a M-044 continua aberta.
+
+=====================================================
+11. DOCUMENTOS ATUALIZADOS
+=====================================================
+   App/Relatorio_0.69.txt criado.
+   Nenhum outro documento foi criado, alterado ou excluido.
+
+=====================================================
+12. GIT
+=====================================================
+Branch: m-044-postgres (upstream: origin/m-044-postgres)
+Estado registrado no checkpoint (historico): HEAD d495416 (VS_07), com
+   backend/tests/api/test_checkout.py e test_public_cart.py modificados e
+   Relatorio_0.62 a 0.68 + CHECKPOINT_RETOMADA_M044 nao rastreados.
+Estado no inicio desta missao: HEAD cae6261b15775dfb7e312c96d3e0ff4a69b60be3
+   (cae6261, VS_08), arvore de trabalho limpa; relatorios 0.62 a 0.68 e o
+   checkpoint ja estao commitados em VS_08.
+Commits nesta missao: nenhum.
+Push: nao executado.
+Apos a criacao deste relatorio: unico arquivo novo e Relatorio_0.69.txt;
+   nenhum arquivo preexistente foi modificado.
+
+=====================================================
+13. PROXIMA MISSAO SUGERIDA
+=====================================================
+Solicitar ao Product Owner autorizacao especifica para reexecutar a suite
+completa PostgreSQL contra loja_test_suite (Frente 1 da M-044) e, em paralelo,
+decidir as pendencias bloqueantes D-05, D-11 e D-04. A Missao 32 sugerida no
+checkpoint continua NAO AUTORIZADA e a M-044 NAO foi encerrada. Apos revisao
+humana do diagnostico, decidir o fechamento da M-044 e o uso de
+Relatorio_0.44.txt, que permanece reservado.
+
+FIM DO RELATORIO

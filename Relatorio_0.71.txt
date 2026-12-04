@@ -1,0 +1,387 @@
+RELATORIO 0.71
+=====================================================
+Missao: M-071 - Formalizacao da politica de estoque e reservas temporarias
+Fase: 8 - Homologacao / preparacao da evolucao comercial
+Inicio: 2026-12-02
+Conclusao: 2026-12-02
+Executado por: opencode/big-pickle
+Revisado por: pendente (revisao humana ainda nao realizada)
+Status final: CONCLUIDA COM RESSALVAS
+Classificacao: MISSAO DOCUMENTAL. NENHUM TESTE, SQL, MIGRATION, ALEMBIC,
+              SERVIDOR OU CONEXAO COM POSTGRESQL FOI EXECUTADO. NENHUM
+              CODIGO, MIGRATION, BANCO OU CONFIGURACAO FOI ALTERADO.
+              NENHUMA SEGUNDA MISSAO FOI INICIADA.
+
+=====================================================
+1. OBJETIVO
+=====================================================
+Formalizar nos documentos oficiais do projeto a politica de reserva temporaria
+de estoque aprovada pelo Product Owner, preparando a base conceitual para as
+proximas missoes de idempotencia, reservas temporarias e integracao de
+pagamentos, sem alterar codigo, banco ou configuracao.
+
+=====================================================
+2. ARQUIVOS CONSULTADOS
+=====================================================
+Orientacoes e processo:
+- App/AGENTS.md (regras permanentes, hierarquia de autoridade, decisoes
+  pendentes e limites das Skills).
+- App/docs/00_PROCESSO_E_MISSOES.md (ordem de leitura, ciclo da missao, modelo
+  de relatorio da secao 8.2 e regra de fechamento).
+
+Decisoes e status:
+- App/docs/DECISOES.md (padrao D-NN, itens pendentes e decididos).
+- App/STATUS_DO_PROJETO.md (fase atual, checklist da Fase 4 e historico de
+  relatorios).
+
+Escopo, regras e modelo:
+- App/docs/02_ESCOPO_DO_MVP.md (RF-E01 a RF-E06, RF-P01 a RF-P06 e pendencias).
+- App/docs/03_REGRAS_DE_NEGOCIO.md (secao 5, Estoque, e secao 10, pontos em
+  aberto).
+- App/docs/05_MODELO_DE_DADOS.md (secoes 4.4, 6, 7 e 8).
+- App/docs/GLOSSARIO.md (termos de estoque).
+- App/docs/07_API.md (contratos de estoque e carrinho).
+- App/docs/09_INTEGRACOES.md (pontos a decidir sobre pagamento).
+
+Relatorios anteriores:
+- App/Relatorio_0.69.txt (diagnostico de 2026-12-01; D-05 registrada como
+  pendente).
+- App/Relatorio_0.70.txt (auditoria tecnica de 2026-12-02; D-05 registrada como
+  pendente e ausencia de reservas confirmada).
+
+Codigo e banco, apenas para conferir a divergencia entre politica e
+implementacao atual:
+- App/backend/app/services/order.py.
+- App/backend/app/services/inventory.py.
+- App/backend/app/services/cart.py.
+- App/backend/app/models/inventory.py.
+- App/backend/app/models/order.py.
+- App/backend/app/db/migrations/versions/0008_inventory_tables.py.
+- App/backend/app/db/migrations/versions/0010_order_tables.py.
+- App/backend/tests/conftest.py (configuracao padrao de teste).
+
+Busca textual complementar:
+- Referencias a "D-05", "reserva", "reservado", "disponivel" e "estoque" em
+  App/docs/*.md, para localizar contradicoes e mencoes desatualizadas.
+
+=====================================================
+3. DECISAO REGISTRADA E IDENTIFICADOR
+=====================================================
+Identificador utilizado: D-05.
+Justificativa do identificador: D-05 ja existia em docs/DECISOES.md como
+"Politica de reserva e expiracao do estoque", na lista de pendencias. Nao foi
+criado identificador novo. O item foi movido para "Decididas", conforme a regra
+do proprio documento: "Quando o Product Owner decidir, mova o item para
+'Decididas' e informe data e justificativa."
+
+Local do registro: App/docs/DECISOES.md, secao "Decididas", entrada D-05
+(linha 69 em diante).
+
+Data registrada: 2026-12-02.
+
+Aprovacao: a decisao foi informada como aprovada pelo Product Owner no
+enunciado da missao M-071. A missao em si NAO e declarada aprovada; a revisao
+humana continua obrigatoria.
+
+Conteudo registrado:
+- Reserva temporaria no inicio do checkout, sem baixa definitiva imediata.
+- Verificacao do estoque disponivel antes de reservar.
+- Reserva nao reduz o estoque fisico; reduz o estoque disponivel.
+- Prazo inicial de 15 minutos, configuravel.
+- Compatibilidade do prazo com o fluxo real do provedor de pagamento a validar
+  em missao propria.
+- Conversao em baixa definitiva somente apos confirmacao confiavel do
+  pagamento.
+- Liberacao da reserva quando o pagamento nao for concluido no prazo.
+- Reserva ja convertida nao pode ser liberada novamente.
+- Confirmacoes repetidas de pagamento nao podem gerar baixa duplicada.
+- Estoque disponivel = estoque fisico - reservas ativas.
+- Estoque fisico nunca pode ficar negativo.
+
+Conceitos documentados:
+- Estoque fisico: quantidade existente da variacao (inventory.quantity).
+- Estoque reservado: soma das reservas ativas e nao expiradas.
+- Estoque disponivel: estoque fisico menos estoque reservado.
+
+As 10 regras operacionais aprovadas foram transcritas integralmente na entrada
+D-05 de docs/DECISOES.md (linhas 104 a 120). A observacao final registra que a
+politica de cancelamento e reembolso (D-06) permanece pendente e nao foi
+alterada.
+
+=====================================================
+4. ARQUIVOS ALTERADOS
+=====================================================
+Todos os arquivos alterados sao documentais. Nenhum arquivo de codigo,
+migration, configuracao ou banco foi tocado.
+
+1. App/docs/DECISOES.md
+   - Removida a entrada D-05 da secao "Pendentes".
+   - Inserida a entrada D-05 na secao "Decididas", com data, decisao,
+     justificativa, alternativas, aprovacao, documentos atualizados, conceitos
+     de estoque fisico/reservado/disponivel e as 10 regras operacionais.
+   - Nenhuma outra decisao foi alterada.
+
+2. App/docs/03_REGRAS_DE_NEGOCIO.md
+   - RN-042 atualizada: reserva no inicio do checkout, sem baixa definitiva.
+   - RN-043 atualizada: expiracao libera a reserva sem alterar o fisico; a
+     liberacao por cancelamento continua dependente de D-06 (pendente).
+   - RN-045 atualizada: baixa definitiva do fisico apos confirmacao confiavel do
+     pagamento (removeu "a aprovar").
+   - RN-046 atualizada: prazo inicial de 15 minutos, configuravel, sujeito a
+     validacao com o provedor (removeu "a aprovar").
+   - RN-049 acrescentada: disponivel = fisico - reservas ativas, sem baixa
+     duplicada e sem liberar reserva ja convertida.
+   - Secao 10 atualizada para refletir que D-05 foi decidida.
+
+3. App/docs/05_MODELO_DE_DADOS.md
+   - Secao 4.4 ajustada: inventory guarda estoque fisico; stock_reservations
+     ainda nao esta implementada no banco.
+   - Secao 4.4.1 criada: definicoes de estoque fisico, reservado e disponivel
+     (D-05), conversao, expiracao e idempotencia.
+   - Secao 6 acrescentada com a restricao de disponivel = fisico - reservas
+     ativas e fisico nao negativo.
+   - Secao 7 acrescentada com a decisao D-05.
+   - Secao 8 ajustada: inventory.quantity representa o estoque fisico; nota de
+     que stock_reservations e os conceitos de reservado/disponivel ainda nao
+     foram implementados.
+
+4. App/docs/GLOSSARIO.md
+   - Acrescentados os termos "Estoque fisico", "Estoque reservado" e "Estoque
+     disponivel".
+   - "Saldo" passou a ser termo generico, com preferencia pelos termos
+     qualificados.
+   - "Reserva", "Baixa", "Liberacao" e "Estoque baixo" atualizados conforme
+     D-05; cancelamento continua remetendo a D-06 (pendente).
+
+5. App/docs/02_ESCOPO_DO_MVP.md
+   - RF-E03, RF-E04 e RF-E05 referenciam D-05; RF-E05 separa cancelamento
+     (D-06, pendente).
+   - Secao 3 deixou de listar a politica de reserva como pendencia e registra a
+     decisao D-05 e a validacao futura com o provedor.
+
+6. App/docs/07_API.md
+   - Linhas 206 e 222 atualizadas: as reservas estao definidas em D-05, mas
+     ainda nao foram implementadas; o contrato atual do carrinho nao reserva nem
+     debita estoque.
+
+7. App/docs/09_INTEGRACOES.md
+   - Linha 53 atualizada: a reserva tem prazo inicial configuravel de 15 minutos
+     (D-05); a compatibilidade por meio de pagamento sera validada em missao
+     propria.
+
+Arquivo criado:
+- App/Relatorio_0.71.txt (este relatorio).
+
+Nao alterado:
+- App/STATUS_DO_PROJETO.md. Foi consultado, mas o escopo permitido desta missao
+  autorizou apenas consulta-lo. O checklist da Fase 4 (item D-05) e o historico
+  de relatorios devem ser atualizados no fechamento oficial, apos a revisao
+  humana. Registrado como pendencia na secao 9.
+
+=====================================================
+5. DIVERGENCIAS ENCONTRADAS
+=====================================================
+5.1. Codigo atual x politica aprovada (divergencia principal)
+
+A politica D-05 determina reserva no checkout e baixa definitiva somente apos
+confirmacao confiavel do pagamento. O codigo atual faz o contrario no que se
+refere ao momento da baixa: debita o estoque fisico de forma definitiva durante
+o checkout, antes de qualquer pagamento.
+
+Evidencias:
+- backend/app/services/order.py:41-45 valida o carrinho; :70 chama
+  InventoryService.debit(variant_id, item.quantity, commit=False) para cada
+  item; :104 confirma a transacao. Nao ha criacao de reserva.
+- backend/app/services/inventory.py:175-189 executa UPDATE condicional
+  (Inventory.quantity >= quantity) e subtrai a quantidade; :191-199 grava
+  movement_type="saida" com notes="baixa automatica". E uma baixa definitiva,
+  nao uma reserva.
+- backend/app/services/cart.py:55-58 verifica stock.quantity < quantity, ou
+  seja, o saldo fisico, sem descontar reservas ativas.
+- backend/app/models/inventory.py e a migration
+  0008_inventory_tables.py nao possuem coluna de quantidade reservada nem tabela
+  stock_reservations; o saldo controlado e apenas quantity.
+- backend/app/models/order.py e a migration 0010_order_tables.py nao possuem
+  status nem pagamento; a conversao "apos pagamento" ainda nao pode existir.
+- Nao ha migration posterior a 0010 nem servico de reserva/expiracao/liberacao.
+
+Consequencia: o codigo atual NAO implementa D-05. A politica esta formalizada,
+mas a implementacao depende de missoes futuras. Nada foi corrigido nesta
+missao, conforme o escopo.
+
+5.2. Documentacao desatualizada, agora ajustada
+- docs/07_API.md:206 dizia que reservas "continuam dependendo de D-05";
+  atualizado para "definidas em D-05, mas ainda nao implementadas".
+- docs/07_API.md:222 dizia que a reserva "depende de D-05"; atualizado.
+- docs/02_ESCOPO_DO_MVP.md:34 dizia "politica a aprovar" em RF-E04; atualizado.
+- docs/03_REGRAS_DE_NEGOCIO.md:56 marcava RN-046 como "a aprovar"; atualizado.
+- docs/GLOSSARIO.md:28 dizia "politica exata pendente" para baixa; atualizado.
+- docs/05_MODELO_DE_DADOS.md listava stock_reservations sem indicar que ainda
+  nao existe no banco; agora indica explicitamente.
+
+5.3. Divergencias remanescentes (nao alteradas nesta missao)
+- STATUS_DO_PROJETO.md:48 ainda lista "Decisao D-05 (reserva e expiracao)" como
+  nao iniciada; :52-54 ainda listam reservas, expiracao e testes de concorrencia
+  como pendentes. A implementacao de fato continua pendente; apenas o status da
+  decisao esta desatualizado.
+- docs/DECISOES.md possui dois itens com o identificador D-12: um pendente
+  (propagacao de store_id, linha 46) e um decidido (dinheiro/chaves, linha 126).
+  A duplicidade e pre-existente e NAO foi alterada; fica registrada para o
+  Product Owner decidir a renumeracao.
+- Relatorio_0.69.txt e Relatorio_0.70.txt registram D-05 como pendente. Como
+  relatorios ja entregues nao sao reescritos, este Relatorio_0.71 registra a
+  atualizacao.
+- O prazo de 15 minutos e o valor inicial configuravel. A compatibilidade com
+  cada meio de pagamento (cartao, Pix, boleto) ainda precisa ser validada, como
+  o proprio enunciado da missao determina.
+- A liberacao por cancelamento depende de D-06, ainda pendente. A decisao D-05
+  cobre expiracao por falta de pagamento, nao a politica de cancelamento e
+  reembolso.
+
+Nao foi identificado conflito documental que exigisse interromper a alteracao:
+as regras aprovadas sao compativeis com RN-020 (pedido criado depois do
+recalculo e da reserva), RN-032 (pedido so vira pago apos webhook validado ou
+consulta confiavel) e RN-044 (duas compras nao consomem a mesma ultima unidade).
+
+=====================================================
+6. VERIFICACAO DE QUE NENHUM CODIGO OU BANCO FOI ALTERADO
+=====================================================
+Codigo:
+- git diff --name-only -- backend frontend: vazio.
+- git diff --stat: apenas 7 arquivos em docs/.
+- Nenhum arquivo .py, .dart, .sql, migration, .env, requirements, pubspec ou
+  configuracao foi modificado.
+
+Banco:
+- backend/test_backend.db nao foi acessado por SQLite, alterado ou removido;
+  apenas metadados e hash do arquivo foram lidos.
+- Ultima modificacao antes e depois: 2026-11-26 19:57:26.
+- Tamanho antes e depois: 262144 bytes.
+- SHA-256 antes e depois:
+  F5B623F791D0F6507AEABA46BAD2AC229A186C36C2AFE8DBE51369CEAFDD55E5.
+
+Execucoes proibidas:
+- pytest / Flutter Test: nao executados.
+- flutter analyze: nao executado.
+- Alembic upgrade/current/check/downgrade: nao executados.
+- SQL, DDL, DML: nao executados.
+- Conexao com PostgreSQL: nao realizada.
+- Servidor FastAPI ou Flutter Web: nao iniciados.
+- Instalacao/remocao de dependencias: nao realizada.
+- Commit, push, stash, checkout ou reset: nao realizados.
+
+=====================================================
+7. ESTADO DO GIT INICIAL E FINAL
+=====================================================
+Raiz real do repositorio: C:\Loja_estatica\App
+(C:\Loja_estatica nao e repositorio Git)
+
+Estado inicial (antes das alteracoes):
+Branch: m-044-postgres
+HEAD: cae6261b15775dfb7e312c96d3e0ff4a69b60be3
+git status --porcelain:
+  ?? Relatorio_0.69.txt
+  ?? Relatorio_0.70.txt
+git diff --name-only:
+  (vazio)
+
+Estado final (depois das alteracoes e deste relatorio):
+Branch: m-044-postgres (inalterada)
+HEAD: cae6261b15775dfb7e312c96d3e0ff4a69b60be3 (inalterado)
+git status --porcelain:
+  M docs/02_ESCOPO_DO_MVP.md
+  M docs/03_REGRAS_DE_NEGOCIO.md
+  M docs/05_MODELO_DE_DADOS.md
+  M docs/07_API.md
+  M docs/09_INTEGRACOES.md
+  M docs/DECISOES.md
+  M docs/GLOSSARIO.md
+  ?? Relatorio_0.69.txt
+  ?? Relatorio_0.70.txt
+  ?? Relatorio_0.71.txt
+
+Observacao: Relatorio_0.69.txt e Relatorio_0.70.txt ja existiam como arquivos
+nao rastreados antes desta missao e nao foram alterados. O unico arquivo criado
+por esta missao e Relatorio_0.71.txt.
+
+=====================================================
+8. RESULTADO DOS CRITERIOS DE ACEITACAO
+=====================================================
+[x] A politica aprovada esta registrada no documento oficial apropriado.
+    Evidencia: docs/DECISOES.md, secao "Decididas", D-05 (linha 69 em diante).
+
+[x] O prazo inicial de 15 minutos esta identificado como configuravel e sujeito
+    a validacao com o provedor de pagamento.
+    Evidencia: docs/DECISOES.md:75-76 e 110-111; docs/03_REGRAS_DE_NEGOCIO.md
+    RN-046 (linha 61); docs/05_MODELO_DE_DADOS.md secao 4.4.1;
+    docs/02_ESCOPO_DO_MVP.md secao 3; docs/09_INTEGRACOES.md linha 53.
+
+[x] A diferenca entre estoque fisico, reservado e disponivel esta documentada.
+    Evidencia: docs/DECISOES.md:97-101; docs/05_MODELO_DE_DADOS.md secao 4.4.1
+    (linhas 77-94); docs/GLOSSARIO.md linhas 25-33.
+
+[x] As regras de confirmacao, expiracao e liberacao estao claras.
+    Evidencia: docs/DECISOES.md regras 5 a 8 (linhas 112-118) e observacao;
+    docs/03_REGRAS_DE_NEGOCIO.md RN-043, RN-045, RN-046 e RN-049;
+    docs/05_MODELO_DE_DADOS.md secao 4.4.1.
+
+[x] Nenhum codigo, migration, banco de dados ou configuracao foi alterado.
+    Evidencia: secao 6 deste relatorio; git diff restrito a docs/; hash do banco
+    identico antes e depois.
+
+[x] O relatorio registra arquivos consultados, arquivos alterados e evidencias.
+    Evidencia: secoes 2, 3, 4 e 5 deste relatorio.
+
+[x] O estado do Git antes e depois esta documentado.
+    Evidencia: secao 7 deste relatorio.
+
+Resultado: todos os criterios de aceitacao da missao foram atendidos. O status
+final e CONCLUIDA COM RESSALVAS porque a implementacao tecnica da politica nao
+faz parte desta missao, o codigo atual ainda diverge de D-05, nenhum teste foi
+executado e a revisao humana permanece pendente.
+
+=====================================================
+9. PENDENCIAS E RESSALVAS
+=====================================================
+1. Implementacao tecnica pendente: criar stock_reservations, migration,
+   servico de reserva, calculo de disponivel, conversao em baixa, expiracao,
+   liberacao e idempotencia. Nada disso foi autorizado nesta missao.
+2. Pagamento e status do pedido pendentes: a conversao "apos pagamento" depende
+   de integracao com Mercado Pago, webhook validado e status do pedido (D-11
+   ainda pendente). O codigo atual nao possui payments, payment_events nem
+   status em orders.
+3. D-06 (cancelamento e reembolso) continua pendente; a liberacao por
+   cancelamento nao foi decidida por D-05.
+4. O prazo de 15 minutos e configuravel, mas a compatibilidade com o fluxo real
+   do provedor de pagamento ainda precisa ser validada em missao propria.
+5. O codigo atual debita estoque definitivamente no checkout
+   (services/order.py:70 e services/inventory.py:175-199), portanto NAO deve ser
+   considerado compativel com D-05 ate a implementacao das reservas.
+6. Nenhum teste, SQL, migration, Alembic, servidor ou conexao com PostgreSQL foi
+   executado; nao ha prova de runtime nesta missao.
+7. STATUS_DO_PROJETO.md nao foi alterado. O checklist da Fase 4 (D-05) e o
+   historico de relatorios devem ser atualizados no fechamento oficial, apos a
+   revisao humana.
+8. A duplicidade pre-existente do identificador D-12 em docs/DECISOES.md
+   (store_id pendente x dinheiro/chaves decidido) nao foi corrigida; requer
+   decisao do Product Owner.
+9. Relatorio_0.69.txt e Relatorio_0.70.txt permanecem nao rastreados; nao foram
+   alterados por esta missao. O Relatorio_0.71.txt tambem nasce nao rastreado,
+   pois nenhum commit foi autorizado.
+10. A missao nao esta aprovada pelo Product Owner; a revisao humana e a decisao
+    sobre as pendencias continuam obrigatorias.
+
+=====================================================
+10. ENCERRAMENTO
+=====================================================
+A politica D-05 foi formalizada nos documentos oficiais, com o prazo inicial de
+15 minutos configuravel, a distincao entre estoque fisico, reservado e
+disponivel, e as regras de confirmacao, expiracao, liberacao e idempotencia.
+Nenhum codigo, migration, banco ou configuracao foi alterado. A implementacao
+tecnica permanece pendente e devera ser tratada em missao propria, apos a
+revisao e a autorizacao do Product Owner.
+
+Nao foi iniciada a Missao 072. Nenhuma alteracao automatica de codigo foi
+sugerida ou executada.
+
+Fim do Relatorio 0.71.

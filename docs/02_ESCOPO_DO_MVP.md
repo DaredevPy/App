@@ -30,9 +30,10 @@
 
 - RF-E01: estoque por variação comercializável.
 - RF-E02: quantidade inicial, entrada de mercadorias e saída manual autorizada.
-- RF-E03: reserva durante a compra, com prazo e expiração.
-- RF-E04: baixa após confirmação do pagamento (política a aprovar).
-- RF-E05: liberação de reserva em pedido expirado ou cancelado.
+- RF-E03: reserva durante a compra, com prazo e expiração (D-05).
+- RF-E04: baixa após confirmação do pagamento (D-05).
+- RF-E05: liberação de reserva em pedido expirado (D-05) ou cancelado
+  (D-06, pendente).
 - RF-E06: histórico de movimentações e alerta de estoque baixo.
 
 ### 1.4. Pedidos e pagamentos
@@ -43,6 +44,9 @@
 - RF-P04: confirmação por webhook validado ou consulta confiável ao provedor.
 - RF-P05: tratamento de pagamento aprovado, recusado, pendente e cancelado.
 - RF-P06: histórico de status do pedido.
+
+Estados e transições: proposta em `11_ESTADOS_E_CICLO_DO_PEDIDO.md` (D-11
+pendente de aprovação).
 
 ### 1.5. Cupons
 
@@ -88,11 +92,14 @@
 
 Ver `DECISOES.md`:
 
-- Política de reserva e expiração de estoque.
 - Política de cancelamento e reembolso.
 - Provedor de frete.
 - Provedor de e-mail e quais notificações entram no MVP.
 - Cobrança da mensalidade (se entra no MVP ou é manual).
+
+A política de reserva e expiração do estoque foi decidida em D-05
+(2026-12-02); a compatibilidade do prazo com o fluxo real do provedor de
+pagamento será validada em missão própria.
 
 ## 4. Critérios de aceitação do MVP **(proposta)**
 

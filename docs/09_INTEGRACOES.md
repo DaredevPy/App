@@ -50,8 +50,10 @@ Backend cria pedido pendente
 ### 2.4. Pontos a decidir
 
 - Meios de pagamento no MVP (cartão, Pix, boleto).
-- Prazo de expiração por meio de pagamento (ligado à reserva de estoque, D-05).
+- Prazo de expiração por meio de pagamento: a reserva de estoque tem prazo inicial configurável de 15 minutos (D-05); a compatibilidade por pagamento (cartão, Pix, boleto) será validada em missão própria.
 - Reembolso (D-06).
+- Status do pedido e do pagamento: proposta em
+  `11_ESTADOS_E_CICLO_DO_PEDIDO.md` (D-11 pendente); nada implementado.
 
 ## 3. Frete
 
