@@ -1,0 +1,82 @@
+RELATÓRIO 0.73 — MISSÃO DOCUMENTAL (FORMALIZAÇÃO DAS 8 DECISÕES LOJA ESTÁTICA)
+Data: 2026-12-08
+Tipo: somente documentação (nenhuma alteração de código)
+
+1) Arquivos alterados (e o que foi incluído)
+
+- App/docs/DECISOES.md
+  - Removeu D-06 do bloco "Pendentes" e adicionou nota em D-04 esclarecendo que a regra de frete por tabela (D-14) foi decidida, mas a escolha de provedor de cálculo/transportadora segue pendente.
+  - Adicionou as 8 decisões aprovadas em 2026-12-08, cada uma com data, status "aprovada", decisão/teor, justificativa, aprovado por (Renato) e documentos atualizados:
+    - D-06 Política de cancelamento e reembolso (com ressalva: texto oficial depende de avaliação jurídica antes de publicação).
+    - D-13 Etapas de produção do pedido (sequência mantida + cancelado/expirado; observa que D-11 continua pendente).
+    - D-14 Frete por tabela de região.
+    - D-15 Prorrogação da reserva de estoque (complementa D-05).
+    - D-16 Aprovação da peça personalizada.
+    - D-17 Código público de consulta do pedido.
+    - D-18 WhatsApp: eventos e consentimento (mecanismo de envio manual x automático explicitamente NÃO decidido).
+    - D-19 Histórico, privacidade e retenção.
+
+- App/docs/03_REGRAS_DE_NEGOCIO.md
+  - Seção 3 (Pedido): substituiu a proposta de status anterior por "Etapas de produção aprovadas em D-13 (2026-12-08)" com a sequência aprovada + estados cancelado/expirado; manteve observação de que D-11 (máquina formal de transições) continua pendente e que a proposta M-072/M-072A permanece como insumo.
+  - Seção 4 (Pagamento): atualizou RN-037 para refletir D-06 (regra aprovada + ressalva jurídica); adicionou RN-038 (D-16, pagamento total antes da produção) e RN-039 (D-15, prorrogação de reserva Pix/cartão, boleto sem reserva antes da compensação).
+  - Seção 7 (Frete): adicionou RN-066 a RN-06A para D-14 (tabela por região, snapshot no pedido, frete grátis configurável, CEP fora da tabela trava checkout, prazo transporte separado da fabricação/composição interna).
+  - Nova seção 7A (Produto personalizado e aprovação): RN-075 a RN-077 (D-16).
+  - Nova seção 7B (Consulta pública, privacidade e retenção): RN-090 a RN-094 (D-17, D-19).
+  - Nova seção 7C (WhatsApp): RN-095 a RN-097 (D-18), com "Mecanismo de envio (manual x automático) NÃO decidido".
+  - Seção 10 (Pontos em aberto): atualizada para listar claramente o que continua pendente (D-11 formal, avaliação jurídica D-06, mecanismo WhatsApp, limite máximo geral de prorrogação de capacidade, D-03/D-04/D-07/D-08/D-09/D-10/D-12 store_id, M-044/revisões humanas).
+
+- App/docs/05_MODELO_DE_DADOS.md
+  - Seção 4.6 (nova, documental, sem migration): registrou dados novos exigidos pelas decisões D-13 a D-19: tabela de frete por região (nome provisório), snapshot de frete no pedido, código público de consulta (aleatório 8 chars, validade 90 dias após entrega), controle de tentativas por IP, consentimento WhatsApp (data/hora/texto/origem/opt-out), registro de eventos WhatsApp, campos de aprovação de peça personalizada, reforço de auditoria de pedido/estoque e retenção/anonimização.
+  - Seção 7 (Decisões): atualizou D-05 para referenciar D-06 como decidida; adicionou D-15, D-06, D-13, D-14, D-16, D-17, D-18, D-19 com resumo; manteve D-11 como pendente.
+
+- App/docs/07_API.md
+  - Nova seção 7A "Comportamentos documentados pelas decisões de 2026-12-08 (sem implementação)": consulta de frete por CEP (D-14), consulta pública por código (D-17, sem dados pessoais, 90 dias, rate limit 5/hora/IP), opt-in/opt-out WhatsApp (D-18) com mecanismo de envio NÃO decidido. Apenas documentação do comportamento pretendido.
+
+- App/STATUS_DO_PROJETO.md
+  - Resumo: adicionada nota de atualização documental (2026-12-08) registrando que as 8 pendências foram decididas por Renato e formalizadas nesta missão documental; nenhum código/teste/migration/SQL executado; D-11 continua pendente de aprovação formal.
+  - Decisões pendentes: atualizada para refletir D-06 e D-13-D-19 decididas e listar pendências remanescentes (D-11 formal, avaliação jurídica D-06, mecanismo WhatsApp, limite máximo geral prorrogação capacidade, D-03/D-04/D-07/D-08/D-09/D-10/D-12 store_id, criação do primeiro admin).
+  - Próxima missão sugerida: manteve M-044 e incluiu revisão humana/aprovação formal D-11/definições pendentes.
+
+- App/Relatorio_0.73.txt (este arquivo)
+  - Relatório da missão.
+
+2) Confirmação de formalização e consistência
+
+- As 8 decisões estão formalizadas em App/docs/DECISOES.md com data 2026-12-08, status "aprovada" e teor fiel ao aprovado: D-06, D-13, D-14, D-15, D-16, D-17, D-18, D-19.
+- As regras foram refletidas de forma consistente em 03_REGRAS_DE_NEGOCIO.md, 05_MODELO_DE_DADOS.md e 07_API.md, sem contradição com DECISOES.md.
+- D-11 NÃO foi formalizada como aprovada; permanece pendente. O documento 03 registra as etapas de D-13 mas afirma explicitamente que a máquina formal de transições (D-11) continua pendente.
+- O mecanismo de envio do WhatsApp (manual x automático) consta como "NÃO decidido" em DECISOES.md (D-18), 03_REGRAS_DE_NEGOCIO.md (RN-097) e 07_API.md.
+- A ressalva jurídica da D-06 está registrada em DECISOES.md (D-06), 03_REGRAS_DE_NEGOCIO.md (RN-037 e seção 10) e 05_MODELO_DE_DADOS.md (seção 7).
+- STATUS_DO_PROJETO.md registra a conclusão da formalização documental das 8 pendências.
+
+3) O que continua pendente
+
+- D-11: aprovação formal da máquina de estados/transições do pedido (proposta M-072/M-072A em docs/11_ESTADOS_E_CICLO_DO_PEDIDO.md; etapas registradas em D-13, mas transições não aprovadas).
+- D-06: avaliação jurídica antes do texto oficial da política de cancelamento para a loja (regra de negócio já decidida).
+- D-18: mecanismo de envio do WhatsApp (manual x automático) NÃO decidido.
+- D-15: limite máximo geral da prorrogação de capacidade (além do pedido) continua pendente.
+- D-04: escolha de provedor de cálculo de frete/transportadora (regra de tabela decidida em D-14).
+- D-03, D-07, D-08, D-09, D-10: pendentes.
+- D-12 (subitem): propagação de store_id nas tabelas comerciais.
+- M-044: rodar suíte em PostgreSQL real (ambiente não disponível nesta missão; nenhuma execução).
+- Revisão humana do pacote M-042/M-043 e desta formalização.
+
+4) Divergências/dúvidas encontradas nos documentos existentes
+
+- Os arquivos de docs apresentavam texto com mojibake/encoding corrompido (sequências tipo "ǜ/Ǹ/ǭ") em várias seções pré-existentes. Nas seções que precisei substituir, o texto foi reescrito em UTF-8 limpo; seções não tocadas permaneceram como estavam. Isso não altera decisões, mas indica problema de encoding histórico no repositório.
+- D-12 aparece como "Decidida" (modelo de dinheiro/chaves, 2026-11-24) e também como pendente no subitem "propagação de store_id nas tabelas comerciais". Mantive essa distinção conforme já existia (subitem remanescente).
+- O modelo atual de consulta pública (M-025) usa token de acesso por cabeçalho; D-17 define código público de 8 caracteres com validade 90 dias. Registrei em 05_MODELO_DE_DADOS.md que o código público não substitui o token existente sem decisão de implementação. Isso é uma divergência de modelo a resolver em missão futura (não resolvida aqui).
+- Não havia arquivo de consolidação em C:\Loja_estatica nem em C:\Users\Python\workspace\your_files. A formalização foi feita com base no teor exato fornecido na própria missão (que declarou a consolidação como fonte de verdade).
+
+5) Restrições respeitadas
+
+- Nenhuma alteração de código (Python/Dart/SQL/testes).
+- Nenhum teste, nenhum pytest, nenhum SQL, nenhum Alembic, nenhuma conexão PostgreSQL, nenhum servidor.
+- Nenhum commit, nenhum push.
+- Mecanismo de envio do WhatsApp não decidido.
+- D-11 não formalizada como aprovada.
+- Texto oficial da política de cancelamento não escrito (ressalva jurídica registrada).
+- Nenhum arquivo fora da lista permitida foi alterado.
+- Nenhuma senha/URL de conexão/segredo exposto.
+
+Arquivos permitidos alterados: App/docs/DECISOES.md, App/docs/03_REGRAS_DE_NEGOCIO.md, App/docs/05_MODELO_DE_DADOS.md, App/docs/07_API.md, App/STATUS_DO_PROJETO.md, App/Relatorio_0.73.txt.

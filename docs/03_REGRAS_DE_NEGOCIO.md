@@ -26,15 +26,19 @@
 - RN-025: não pode haver pedido duplicado para a mesma tentativa de compra (idempotência).
 - RN-026: transições de status válidas serão definidas em um diagrama de estados **(a aprovar)**.
 
-Proposta de status, para discussão (**PROPOSTA PENDENTE — M-072; D-11 não aprovada**):
+Etapas de produção aprovadas em D-13 (2026-12-08, sequência mantida):
 
 ```
-criado -> aguardando_pagamento -> pago -> em_preparacao -> enviado/pronto_para_retirada -> concluido
-              |                     |
-              +-> expirado          +-> reembolsado / parcialmente_reembolsado (D-06)
-              +-> cancelado (D-06)
-              +-> pagamento_tardio (conciliação)
+Aguardando pagamento -> Pagamento confirmado -> Aguardando início da produção -> Em produção
+-> Aguardando aprovação do cliente (quando aplicável) -> Produção concluída
+-> Preparando envio -> Enviado -> Entregue
+Estados terminais/exceção: Cancelado, Expirado
 ```
+
+Observações:
+- "Aguardando aprovação do cliente" se aplica quando o pedido tem peça personalizada que exige aprovação por fotos (D-16).
+- Esta lista registra as etapas aprovadas; a máquina formal de transições permitidas/proibidas (D-11) continua pendente de aprovação.
+- A proposta técnica anterior (M-072/M-072A) permanece em `11_ESTADOS_E_CICLO_DO_PEDIDO.md` como insumo, sem aprovação.
 
 Os estados do pagamento são separados dos estados do pedido. A matriz completa
 de transições, a idempotência, o tratamento de eventos fora de ordem e a análise
@@ -51,7 +55,9 @@ pendente de aprovação do Product Owner.
 - RN-034: estados tratados: aprovado, recusado, pendente, em processamento e cancelado.
 - RN-035: todo evento recebido do provedor é registrado para auditoria.
 - RN-036: processar o mesmo evento duas vezes não pode gerar efeito duplicado.
-- RN-037: política de cancelamento e reembolso **(a aprovar)**.
+- RN-037: política de cancelamento e reembolso definida em D-06 (2026-12-08): pronta entrega antes do envio, reembolso total; pronta entrega depois de entregue, arrependimento em até 7 dias do recebimento com devolução (defeito/erro da loja: frete de volta por conta da loja; arrependimento puro: frete de volta por conta do cliente); personalizado antes da produção, reembolso total; personalizado com produção já iniciada, sem reembolso; peça já aprovada nas fotos, sem cancelamento. O texto oficial para a loja depende de avaliação jurídica antes de publicação.
+- RN-038 (D-16): pagamento TOTAL antes do início da produção (sem sinal parcial). Produção só começa com pagamento confirmado.
+- RN-039 (D-15): para Pix e cartão, a reserva segue D-05 (15 min iniciais) e pode ter 1 prorrogação de 15 min, somente se o cliente já iniciou o pagamento; no máximo 1 prorrogação por pedido. Boleto não segura estoque (reserva só após compensação).
 
 ## 5. Estoque
 
@@ -94,6 +100,31 @@ pendente de aprovação do Product Owner.
 - RN-063: serviços externos consideram CEP de origem e destino, peso, dimensões e embalagem.
 - RN-064: o frete é recalculado no backend antes de criar o pedido.
 - RN-065: provedores de frete são intercambiáveis, sem alterar regras centrais do pedido.
+- RN-066 (D-14): frete por tabela pré-definida por região; valores somados na cobrança no checkout. Tabela configurável via card no front-end do admin (editar valor e prazo, ligar/desligar região, adicionar/remover região, sem código e sem deploy).
+- RN-067 (D-14): pedido fechado guarda o valor do frete dele (snapshot). Alterações futuras na tabela não alteram pedidos já criados.
+- RN-068 (D-14): regra de frete grátis configurável (limite único no mesmo card).
+- RN-069 (D-14): CEP fora da tabela cai em "frete a consultar" e trava o checkout até a loja informar o valor.
+- RN-06A (D-14): prazo de transporte é separado do prazo de fabricação. Valor registrado no pedido; composição do custo registrada internamente.
+
+## 7A. Produto personalizado e aprovação
+
+- RN-075 (D-16): pagamento TOTAL antes do início da produção (sem sinal parcial). Produção só começa com pagamento confirmado.
+- RN-076 (D-16): loja envia fotos da peça pronta; 1 rodada de ajustes grátis; 3 dias para o cliente responder; sem aprovação automática.
+- RN-077 (D-16): se o cliente não responder, a loja chama no WhatsApp e o pedido fica parado em "aguardando aprovação".
+
+## 7B. Consulta pública, privacidade e retenção
+
+- RN-090 (D-17): código público de consulta aleatório de 8 caracteres (letras e números), sem sequência; válido até 90 dias depois da entrega.
+- RN-091 (D-17): limite de 5 tentativas erradas por hora por IP; depois bloqueio temporário.
+- RN-092 (D-17): a consulta pública mostra só código, produto, status, última atualização e recados importantes (sem dados pessoais).
+- RN-093 (D-19): pedidos e notas fiscais guardados por 5 anos (obrigação fiscal), depois anonimizados. Cliente pode pedir exclusão dos dados dele a qualquer momento, mantendo só o registro fiscal anonimizado.
+- RN-094 (D-19): histórico visível ao cliente na consulta pública (sem dados pessoais) e completo no admin. Auditoria registra quem mexeu em pedido e estoque.
+
+## 7C. WhatsApp (consentimento e eventos)
+
+- RN-095 (D-18): eventos de WhatsApp: pagamento confirmado; produção concluída e peça aguardando aprovação (com link das fotos); pedido enviado; pedido entregue; problema (a loja pode chamar).
+- RN-096 (D-18): opt-in no checkout registrado com data, hora e texto aceito. Saída respondendo "SAIR" ou na página de consulta.
+- RN-097 (D-18): canal só para atualização de pedido e resolução de problema, nada de propaganda. Mecanismo de envio (manual x automático) NÃO decidido.
 
 ## 8. Relatórios
 
@@ -107,7 +138,13 @@ pendente de aprovação do Product Owner.
 
 ## 10. Pontos em aberto
 
-Ver `DECISOES.md` para reembolso, status do pedido e mensalidade. A política de
-reserva e expiração do estoque foi decidida em D-05 (2026-12-02) e as regras da
-seção 5 foram atualizadas. A proposta de estados e transições do pedido está em
-`11_ESTADOS_E_CICLO_DO_PEDIDO.md` e continua pendente de aprovação (D-11).
+Ver `DECISOES.md` para o registro completo. Resumo do que segue pendente:
+- D-11 (status/transições formais do pedido): proposta em `11_ESTADOS_E_CICLO_DO_PEDIDO.md`, pendente de aprovação formal (as etapas foram registradas em D-13, mas a máquina de transições não).
+- D-06: a regra de negócio foi decidida (2026-12-08), mas o texto oficial da política para a loja depende de avaliação jurídica antes de publicação.
+- D-04: provedor de cálculo de frete/transportadora (a regra por tabela foi decidida em D-14).
+- D-18: mecanismo de envio do WhatsApp (manual x automático) NÃO decidido.
+- D-15: limite máximo geral da prorrogação de capacidade (além do pedido) continua pendente.
+- D-03, D-07, D-08, D-09, D-10, D-12 (store_id em tabelas comerciais): pendentes.
+- M-044 (suíte em PostgreSQL real) e revisões humanas pendentes conforme `STATUS_DO_PROJETO.md`.
+
+A política de reserva e expiração do estoque foi decidida em D-05 (2026-12-02) e complementada por D-15 (2026-12-08). As etapas de produção foram registradas em D-13 (2026-12-08).

@@ -89,6 +89,26 @@ Códigos HTTP: 400 (entrada inválida), 401 (não autenticado), 403 (sem permiss
 - Listas paginadas com `page` e `page_size`, com teto de tamanho.
 - Filtros por query string.
 
+## 7A. Comportamentos documentados pelas decisões de 2026-12-08 (sem implementação)
+
+Esta seção registra comportamentos de API pretendidos. Não há endpoint implementado por esta missão documental.
+
+### Consulta de frete por CEP (D-14)
+- Comportamento pretendido (público): informar CEP (e dados necessários do carrinho/endereço) para obter valor/prazo de frete pela tabela de região configurada no admin.
+- Regras: usar tabela pré-definida por região; considerar regra de frete grátis configurável; quando CEP fora da tabela, retornar estado "frete a consultar" e o checkout deve ser travado até a loja informar o valor.
+- O valor calculado para um pedido fechado deve ser registrado como snapshot no pedido (RN-067). Prazo de transporte separado do prazo de fabricação.
+
+### Consulta pública por código (D-17)
+- Comportamento pretendido (público): consultar pedido por código público aleatório de 8 caracteres (letras e números), sem sequência.
+- Resposta pública deve mostrar apenas: código, produto, status, última atualização e recados importantes. Sem dados pessoais.
+- Validade: até 90 dias depois da entrega.
+- Proteção: limite de 5 tentativas erradas por hora por IP; depois bloqueio temporário. Não expor se o código existe além da resposta segura definida.
+
+### Opt-in/opt-out WhatsApp (D-18)
+- Comportamento pretendido: registrar opt-in no checkout com data, hora e texto aceito. Permitir saída por resposta "SAIR" ou pela página de consulta.
+- Canal somente para atualização de pedido e resolução de problema (nada de propaganda). Eventos: pagamento confirmado; produção concluída e peça aguardando aprovação (com link das fotos); pedido enviado; pedido entregue; problema.
+- Mecanismo de envio (manual x automático): NÃO decidido.
+
 ## 8. Contratos detalhados
 
 Registrar aqui, a cada missão, o contrato de cada endpoint criado: método, rota, permissão, entrada, saída e erros.

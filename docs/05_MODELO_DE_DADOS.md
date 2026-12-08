@@ -100,6 +100,20 @@ CUPONS -------> PEDIDOS
 
 - `product_images` guarda: identificador do arquivo, produto associado, endereço de acesso, ordem de exibição e indicação de imagem principal.
 
+### 4.6. Dados previstos pelas decisões de 2026-12-08 (documental, sem migration)
+
+Esta seção registra dados novos exigidos pelas decisões D-13 a D-19. É modelo documental; nenhuma migration foi criada nesta missão.
+
+- **Tabela de frete por região (`shipping_region_rules`, nome provisório):** região/identificador, faixas/critério de CEP ou região atendida, valor do frete em centavos (D-12), prazo de transporte (separado do prazo de fabricação), ativo (ligar/desligar), ordenação. Configurável pelo admin sem código/deploy (D-14). Pode incluir regra de frete grátis (limite único) como configuração da loja/card.
+- **Snapshot de frete no pedido (`orders` / dados do pedido):** valor do frete cobrado em centavos, prazo de transporte informado, região/regra aplicada e indicador de "frete a consultar" quando aplicável. Pedido fechado guarda o valor do frete dele (D-14/RN-067). Composição do custo registrada internamente (campo/registro interno, sem expor ao cliente).
+- **Código público de consulta (`orders.public_order_code` ou tabela dedicada, nome provisório):** código aleatório de 8 caracteres (letras e números), sem sequência; único; válido até 90 dias depois da entrega; associado ao pedido. Não substitui o token de acesso já existente sem decisão de implementação; registra a necessidade documental (D-17).
+- **Controle de tentativas da consulta pública:** registro por IP/janela para limitar 5 tentativas erradas por hora por IP e aplicar bloqueio temporário (D-17). Pode ser tabela técnica ou mecanismo equivalente; detalhe de implementação pendente.
+- **Consentimento WhatsApp (`whatsapp_consents`, nome provisório):** pedido/cliente/contato, opt-in (sim/não), data/hora do registro, texto aceito, canal/origem (checkout/página de consulta), data/hora do opt-out e origem do opt-out ("SAIR" ou página de consulta). Mantém histórico de consentimento (D-18).
+- **Eventos/mensagens WhatsApp (registro documental):** tipo de evento (pagamento confirmado; produção concluída/aguardando aprovação com link das fotos; pedido enviado; pedido entregue; problema), referência ao pedido, data/hora, status de envio/entrega quando houver mecanismo. Mecanismo de envio (manual x automático) NÃO decidido.
+- **Aprovação de peça personalizada:** campos/registro para estado de aprovação (aguardando aprovação do cliente), data/hora do envio das fotos, link/referência das fotos, contagem de rodada de ajuste (1 grátis), prazo de resposta (3 dias), data/hora da resposta/aprovação/solicitação de ajuste, e indicação de "loja chamou no WhatsApp" (D-16). Sem aprovação automática.
+- **Auditoria de alterações:** `audit_events` já existe; as decisões exigem registrar quem mexeu em pedido e estoque (D-19). Futuras ações de pedido/estoque devem gerar evento de auditoria com ator, data/hora e detalhes, sem dados sensíveis desnecessários.
+- **Retenção/anonimização (D-19):** pedidos e notas fiscais guardados por 5 anos (obrigação fiscal), depois anonimizados. Exclusão de dados pessoais sob demanda mantém somente registro fiscal anonimizado. Campos de identificação pessoal devem permitir anonimização sem perder o registro fiscal.
+
 ## 5. Campos sugeridos (proposta)
 
 - Todas as tabelas: `id`, `created_at`, `updated_at`.
@@ -126,13 +140,16 @@ CUPONS -------> PEDIDOS
 
 - **D-12 (decidida em 2026-11-24):** valores monetários como inteiros em centavos; chaves primárias como UUID; nunca ponto flutuante.
 - **D-02 (decidida em 2026-11-24):** SQLAlchemy 2.x com Alembic para migrations versionadas.
-- **D-05 (decidida em 2026-12-02):** reserva temporária no início do checkout,
-  com prazo inicial configurável de 15 minutos; baixa definitiva somente após
-  confirmação confiável do pagamento; liberação idempotente na expiração; o
-  cancelamento segue D-06 (pendente); estoque disponível = estoque físico -
-  reservas ativas. A implementação depende das próximas missões.
-- **D-11 (pendente):** estados e transições do pedido e do pagamento; proposta
-  detalhada em `11_ESTADOS_E_CICLO_DO_PEDIDO.md`, sem aprovação do Product Owner.
+- **D-05 (decidida em 2026-12-02):** reserva temporária no início do checkout, com prazo inicial configurável de 15 minutos; baixa definitiva somente após confirmação confiável do pagamento; liberação idempotente na expiração; o cancelamento segue D-06; estoque disponível = estoque físico - reservas ativas. A implementação depende das próximas missões.
+- **D-15 (decidida em 2026-12-08):** complementa D-05. Pix e cartão: 15 min iniciais + 1 prorrogação de 15 min (só se o cliente já iniciou o pagamento); no máximo 1 prorrogação por pedido. Boleto não segura estoque (reserva só após compensação). Limite máximo geral de prorrogação de capacidade (além do pedido) continua pendente.
+- **D-06 (decidida em 2026-12-08):** política de cancelamento/reembolso (ver `DECISOES.md` e `03_REGRAS_DE_NEGOCIO.md`). Texto oficial para a loja depende de avaliação jurídica.
+- **D-11 (pendente):** estados e transições do pedido e do pagamento; proposta detalhada em `11_ESTADOS_E_CICLO_DO_PEDIDO.md`, sem aprovação do Product Owner. As etapas foram registradas em D-13 (2026-12-08).
+- **D-13 (decidida em 2026-12-08):** etapas de produção registradas (ver seção 3 e `DECISOES.md`).
+- **D-14 (decidida em 2026-12-08):** frete por tabela de região configurável no admin; snapshot do valor no pedido.
+- **D-16 (decidida em 2026-12-08):** aprovação de peça personalizada (pagamento total antes da produção, 1 rodada de ajuste, 3 dias, sem aprovação automática).
+- **D-17 (decidida em 2026-12-08):** código público de consulta aleatório (8 chars), validade 90 dias após entrega, rate limit por IP.
+- **D-18 (decidida em 2026-12-08):** WhatsApp opt-in/opt-out com registro de consentimento; eventos definidos; mecanismo de envio NÃO decidido.
+- **D-19 (decidida em 2026-12-08):** retenção 5 anos (pedidos/NF) com anonimização posterior; exclusão de dados pessoais sob demanda preservando registro fiscal anonimizado; auditoria de pedido/estoque.
 - **Exclusão:** lógica (`deleted_at`) ou arquivamento por status — a definir na missão de modelagem.
 - **Multi-loja:** a tabela `stores` existe desde a M-004; propagar `store_id` nas tabelas comerciais segue pendente em `DECISOES.md`.
 

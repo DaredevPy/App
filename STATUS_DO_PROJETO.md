@@ -11,6 +11,8 @@ Legenda: `[x]` pronto · `[~]` em andamento ou aguardando revisão · `[ ]` não
 Fase 1 concluída. Fase 2 concluída com autenticação, sessões, proteção administrativa e auditoria. Bloco M-032 a M-041 concluído: busca/paginação, auditoria de leitura, exportações CSV, readiness do banco, correlation ID e documentação operacional. M-042 preparou o pacote de revisão humana. M-043 concluiu a higiene do repositório: arquivo de processo movido para `docs/00_PROCESSO_E_MISSOES.md`, raiz corrigida para `App/` no `AGENTS.md`, `.gitattributes` com `eol=lf` e Argon2id leve apenas nos testes. Verificação em 26/11/2026: 146 testes backend e 9 testes frontend passando; `flutter analyze` sem problemas; `git diff --check` sem erros e sem aviso LF/CRLF. Tempo do pytest caiu de 264,23 s para 197,09 s. Alembic 0010 estava sem divergências na verificação anterior.
  Ainda sem revisão humana e sem PostgreSQL real neste ambiente. Branch `m-043-higiene` com commits `b307100` (T-1), `0bbd408` (T-2), `4272556` (T-3), `5c48a0e` (T-4) e commit final de fechamento.
 
+**Atualização documental (2026-12-08):** as 8 pendências de negócio da Loja Estática foram decididas por Renato e formalizadas nesta missão documental (D-06, D-13, D-14, D-15, D-16, D-17, D-18, D-19). Nenhum código, teste, migration ou SQL foi executado. D-11 continua pendente de aprovação formal (as etapas foram registradas em D-13, mas a máquina de transições não).
+
 ## Fase 1. Fundação
 
 - [~] `AGENTS.md`, `CLAUDE.md`, `README.md`: criados, aguardando revisão; raiz real `App/` corrigida no `AGENTS.md` (M-043), README já correto
@@ -91,11 +93,14 @@ Fase 1 concluída. Fase 2 concluída com autenticação, sessões, proteção ad
 
 ## Decisões pendentes que bloqueiam o próximo passo
 
-D-01, D-02 e D-12 estão decididas. O subitem de `store_id` da D-12 segue pendente para as tabelas comerciais. A criação do primeiro administrador ainda não tem decisão operacional; os testes criam o usuário diretamente no banco. Lista completa em `docs/DECISOES.md`.
+D-01, D-02, D-05, D-06, D-12 (modelo de chaves/dinheiro), D-13, D-14, D-15, D-16, D-17, D-18 e D-19 estão decididas (D-06 e D-13-D-19 formalizadas em 2026-12-08). Continuam pendentes: D-11 (status/transições formais do pedido, aprovação formal), avaliação jurídica do texto oficial da D-06, mecanismo de envio do WhatsApp (manual x automático, D-18), limite máximo geral da prorrogação de capacidade (D-15, além do pedido), D-03, D-04 (provedor de cálculo/transportadora), D-07, D-08, D-09, D-10 e o subitem de `store_id` nas tabelas comerciais (D-12). A criação do primeiro administrador ainda não tem decisão operacional; os testes criam o usuário diretamente no banco. Lista completa em `docs/DECISOES.md`.
 
 ## Próxima missão sugerida
 
-1. M-044 - rodar a suíte em PostgreSQL real, conforme pendência registrada em `Relatorio_0.42.txt` e `docs/08_TESTES.md`; revisão humana e decisões em `docs/DECISOES.md` continuam pendentes.
+1. M-044 - rodar a suíte em PostgreSQL real, conforme pendência registrada em `Relatorio_0.42.txt` e `docs/08_TESTES.md`.
+2. Revisão humana do pacote M-042/M-043 e das decisões formalizadas em 2026-12-08.
+3. Aprovação formal da D-11 (máquina de estados/transições), após revisão da proposta em `docs/11_ESTADOS_E_CICLO_DO_PEDIDO.md`.
+4. Definições pendentes: avaliação jurídica do texto oficial da D-06; mecanismo de envio do WhatsApp (D-18); limite máximo geral da prorrogação de capacidade (D-15).
 
 ## Histórico de relatórios
 
