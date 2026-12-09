@@ -1,0 +1,67 @@
+RELATÓRIO 0.74 — MISSÃO DOCUMENTAL (LIMPEZA DE ENCODING/MOJIBAKE DOS DOCS)
+Data: 2026-12-08
+Tipo: somente documentação (nenhuma alteração de código/conteúdo)
+
+1) Arquivos varridos
+
+- App/docs/00_PROCESSO_E_MISSOES.md
+- App/docs/01_VISAO_DO_PRODUTO.md
+- App/docs/02_ESCOPO_DO_MVP.md
+- App/docs/03_REGRAS_DE_NEGOCIO.md
+- App/docs/04_ARQUITETURA.md
+- App/docs/05_MODELO_DE_DADOS.md
+- App/docs/06_SEGURANCA.md
+- App/docs/07_API.md
+- App/docs/08_TESTES.md
+- App/docs/09_INTEGRACOES.md
+- App/docs/10_INFRAESTRUTURA.md
+- App/docs/11_ESTADOS_E_CICLO_DO_PEDIDO.md
+- App/docs/DECISOES.md
+- App/docs/DESIGN.md
+- App/docs/GLOSSARIO.md
+- App/STATUS_DO_PROJETO.md
+- App/AGENTS.md
+
+Total: 17 arquivos.
+
+2) Método de varredura (evidência)
+
+- Verificação de decodificação UTF-8: todos os 17 arquivos decodificaram como UTF-8 sem erro.
+- BOM UTF-8: ausente em todos os 17.
+- Caractere de substituição U+FFFD: ausente em todos os 17.
+- Marcadores de mojibake citados no Relatório 0.73 (ǜ/Ǹ/ǭ/Ǧ/ǧ/ǽ etc., faixa Latin Extended-B usada como corrupção): não encontrados em nenhum arquivo.
+- Sequências típicas de dupla codificação (Ã§/Ã£/Ã©/Ã³/Âº/â€™/ï»¿): não encontradas.
+- Padrões quebrados do tipo letra?letra (ex.: "n?o"): não encontrados.
+- Controles inválidos (exceto tab/newline/CR): não encontrados.
+
+Observação importante: ao exibir trechos no console PowerShell, acentos portugueses válidos (ex.: Í/Ã/Ç/ó/á/ç/ã/é) podem aparecer como "�" por limitação de renderização do console. Isso é artefato de exibição, não corrupção do arquivo. A confirmação foi feita por inspeção dos codepoints reais (ex.: "CONCLUÍDA" = U+00CD, U+00C3, U+00CD; "não" = U+00E3, U+00E3/U+00E9 conforme contexto; "após" = U+00F3), todos válidos em UTF-8.
+
+3) Por arquivo: trechos corrigidos
+
+Nenhum trecho corrigido. Não foi encontrado mojibake recuperável real nos arquivos atuais.
+
+Arquivos com acentos portugueses válidos (sem corrupção, sem alteração): 00_PROCESSO_E_MISSOES.md, 03_REGRAS_DE_NEGOCIO.md, 05_MODELO_DE_DADOS.md, 07_API.md, 11_ESTADOS_E_CICLO_DO_PEDIDO.md, AGENTS.md e demais listados acima.
+
+4) Trechos não recuperáveis (arquivo + seção exatos)
+
+Nenhum.
+
+5) Confirmação de que nenhuma decisão ou regra foi alterada
+
+- Nenhum conteúdo de decisão, regra de negócio, número, data, nome de arquivo, comando ou trecho de código foi alterado.
+- Nenhum arquivo de documentação foi modificado (somente este relatório foi criado).
+
+6) Outras divergências encontradas
+
+- O Relatório 0.73 registrou "texto com mojibake/encoding corrompido (sequências tipo \"ǜ/Ǹ/ǭ\") em várias seções pré-existentes". No estado atual dos arquivos, esses marcadores não existem e os textos correspondentes estão em português UTF-8 válido. Possíveis explicações (não comprovadas aqui): (a) as ocorrências já foram limpas na 0.73 nas seções tocadas e as demais eram artefato de leitura/console; ou (b) limpeza já aplicada anteriormente. Como não há evidência de corrupção atual, nenhuma reescrita foi feita para evitar alteração desnecessária.
+- Divergências de conteúdo já conhecidas (não tratadas, fora do escopo): D-11 pendente; D-17 (código público) x M-025 (token por cabeçalho) pendente de decisão; avaliação jurídica D-06; M-044 pendente.
+
+7) Restrições respeitadas
+
+- Nenhuma alteração de código (Python/Dart/SQL/testes).
+- Nenhum teste, nenhum pytest, nenhum SQL, nenhum Alembic, nenhuma migration, nenhuma conexão PostgreSQL, nenhum servidor.
+- Nenhum commit, nenhum push.
+- Nenhuma decisão/regra/conteúdo alterado; nenhum trecho inventado.
+- Nenhuma senha/URL de conexão/segredo exposto.
+
+Arquivos permitidos alterados: apenas App/Relatorio_0.74.txt (criado). Nenhum outro arquivo foi modificado.
