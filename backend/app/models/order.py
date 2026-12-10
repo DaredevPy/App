@@ -20,6 +20,7 @@ class Order(Base):
     __table_args__ = (
         UniqueConstraint("access_token_hash", name="uq_orders_access_token_hash"),
         Index("ix_orders_access_token_hash", "access_token_hash"),
+        Index("uq_orders_idempotency_key", "idempotency_key", unique=True),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
@@ -31,6 +32,7 @@ class Order(Base):
     discount_cents: Mapped[int] = mapped_column(Integer)
     total_cents: Mapped[int] = mapped_column(Integer)
     coupon_code: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    idempotency_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
     access_token_hash: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()

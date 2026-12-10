@@ -1,0 +1,128 @@
+RELATORIO 0.75
+=====================================================
+Missao: M-045 - Idempotencia no checkout
+Fase: 8 - Homologacao
+Inicio: 2026-12-09
+Conclusao: 2026-12-09
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisao humana ainda nao realizada)
+Status final: CONCLUIDA COM RESSALVAS
+
+1. OBJETIVO
+   Fazer dois envios identicos do mesmo checkout criarem um so pedido e debitarem o estoque uma so vez, usando o cabecalho Idempotency-Key, com evidencia em teste.
+
+2. O QUE FOI ENTREGUE
+   - Endpoint POST /api/v1/store/checkout passou a ler o cabecalho opcional Idempotency-Key e repassa-lo ao OrderService.
+   - OrderService.checkout valida a chave como UUID, busca pedido existente pela chave e, se encontrar, devolve o pedido original sem revalidar carrinho, sem criar pedido e sem debitar estoque.
+   - A chave e gravada no proprio pedido (orders.idempotency_key), na mesma transacao da criacao, com indice unico no banco.
+   - Corrida de duas requisicoes com a mesma chave: a insercao perdedora recebe violacao de unicidade, sofre rollback e devolve o pedido vencedor (fallback por IntegrityError).
+   - Sem cabecalho: comportamento anterior preservado (sem idempotencia).
+   - Migration 0011_checkout_idempotency criada (coluna + indice unico), com upgrade e downgrade.
+   - 6 testes novos: 5 de API e 1 de integracao simulando a corrida de insercao.
+
+3. O QUE FICOU DE FORA
+   - Frontend nao envia a chave ainda; fica para missao propria, conforme escopo.
+   - Sem TTL/expiracao de chave nesta missao, conforme escopo.
+   - Sem validacao de hash do payload: mesma chave com payload diferente devolve o pedido original (registrado como pendencia).
+   - Nao alterei a trava condicional de inventory.debit, pagamento, e-mail, frete ou outras regras.
+   - Nao atualizei STATUS_DO_PROJETO.md nem docs/07_API.md porque nao estao na lista de arquivos permitidos.
+
+4. ARQUIVOS CRIADOS OU ALTERADOS
+   - backend/app/api/v1/endpoints/checkout.py: leitura do header Idempotency-Key e repasse ao servico.
+   - backend/app/services/order.py: busca/replay por chave, validacao de UUID, gravacao da chave e fallback de IntegrityError.
+   - backend/app/models/order.py: coluna idempotency_key nullable e indice unico uq_orders_idempotency_key.
+   - backend/app/db/migrations/versions/0011_checkout_idempotency.py: nova migration (upgrade/downgrade).
+   - backend/tests/api/test_checkout_idempotency.py: 5 testes de API.
+   - backend/tests/integration/test_checkout_idempotency_race.py: 1 teste de fallback da corrida.
+   - Relatorio_0.75.txt: este relatorio.
+   Nenhum arquivo fora da lista permitida foi alterado. backend/app/services/inventory.py nao foi tocado.
+
+5. COMO O BURACO FOI REPRODUZIDO
+   - Antes do fix, escrevi os testes de idempotencia e rodei:
+       python -m pytest tests/api/test_checkout_idempotency.py -q
+     Resultado real: 3 falharam, 2 passaram.
+   - A falha central mostrou dois pedidos diferentes para a mesma chave e estoque >= 2:
+       first.json()["order"]["id"] != second.json()["order"]["id"]
+     (dois UUIDs distintos retornados pelos dois POSTs identicos, ambos HTTP 201).
+   - O teste de token tambem falhou (404 ao consultar o pedido original com o token do segundo envio), confirmando que os pedidos eram distintos.
+   - O teste de chave invalida falhou (retornou 201 em vez de 422), confirmando que o header era totalmente ignorado.
+   - Evidencia bruta salva fora do repositorio em %TEMP%\opencode\m045_repro_antes_fix.txt (nao versionada).
+
+6. TESTES
+   Comando executado (linha de base, antes de qualquer alteracao):
+       cd backend && python -m pytest -q
+   Resultado: 149 passed, 1 warning, em 212,47 s.
+   Comando executado (foco, apos o fix):
+       python -m pytest tests/api/test_checkout_idempotency.py tests/integration/test_checkout_idempotency_race.py -q
+   Resultado: 6 passed.
+   Comando executado (suite completa, apos o fix):
+       cd backend && python -m pytest -q
+   Resultado: 155 passed, 0 failed, 1 warning (StarletteDeprecationWarning sobre httpx), em 227,77 s.
+   Testes cobertos:
+   - mesma chave, dois envios: 1 pedido, estoque debitado 1 vez, cupom incrementado 1 vez;
+   - segundo envio com a mesma chave: mesmo id de pedido e token do segundo envio consulta o pedido (200);
+   - chaves diferentes: 2 pedidos e 2 debitos;
+   - sem chave: 2 pedidos (comportamento atual);
+   - chave invalida: 422 INVALID_IDEMPOTENCY_KEY, sem pedido e sem debito;
+   - corrida simulada: insercao duplicada sofre rollback e devolve o pedido ja existente, sem novo debito.
+   Nao executado: PostgreSQL real; concorrencia real de duas requisicoes simultaneas com a mesma chave; frontend.
+
+7. MIGRATION
+   Validada em um banco SQLite temporario e descartavel, apontado por variavel de ambiente do processo, com guard que abortaria se a URL nao fosse SQLite. O banco de desenvolvimento (BancoLoja) nao foi acessado.
+   Comandos executados e saida real (sem URL):
+       alembic upgrade head      -> sem erro
+       alembic current           -> 0011 (head)
+       alembic check             -> No new upgrade operations detected.
+       alembic downgrade -1      -> sem erro
+       alembic current           -> 0010
+       alembic upgrade head      -> sem erro
+       alembic current           -> 0011 (head)
+   Limitacao: a validacao foi mecanica em SQLite, nao em PostgreSQL. Ver pendencias.
+
+8. CRITERIOS DE ACEITACAO
+   - [x] Teste de reproducao mostra o buraco antes do fix (2 pedidos com a mesma chave e estoque >= 2).
+   - [x] Mesma chave em dois envios: 1 pedido, estoque debitado 1 vez, mesmo id retornado.
+   - [x] Chaves diferentes: 2 pedidos.
+   - [x] Sem chave: comportamento atual (2 pedidos).
+   - [x] Migration aplica (upgrade head) e reverte (downgrade -1) sem erro, em SQLite temporario.
+   - [x] Suite backend passa: 155 passed, 0 failed.
+   - [x] Nenhum arquivo fora da lista permitida foi alterado.
+   - [x] Nenhum commit, push ou merge realizado.
+   - [ ] Revisao humana (pendente).
+   - [ ] Validacao da migration e da concorrencia em PostgreSQL real (pendente; ver item 10).
+
+9. DIVERGENCIAS ENTRE O DESENHO E O CODIGO
+   - Access token: o pedido guarda apenas access_token_hash desde a M-024. O texto original do token nao existe no banco, entao e impossivel devolver literalmente "a mesma resposta" em um replay. Solucao adotada: no replay, gero um novo token, atualizo o hash na mesma transacao e devolvo o pedido original com o novo token. O id do pedido e o estoque nao mudam. Efeito colateral: o token da primeira resposta deixa de valer; apenas o mais recente fica valido. Isso preserva o hash e evita guardar token em texto puro. A alternativa (guardar o token original em claro ou derivar token deterministico) nao foi adotada por ser mudanca de seguranca fora do escopo.
+   - Documentacao x missao: docs/07_API.md:63 diz que Idempotency-Key e obrigatorio. A missao M-045 determina opcional (ausente = comportamento atual). Implementei opcional, conforme a missao. O documento nao foi atualizado por nao estar na lista de arquivos permitidos.
+   - Camada de repositorio: backend/app/repositories/order.py nao esta na lista de arquivos permitidos. Para nao violar o escopo, a busca por chave foi feita com select direto no OrderService, em vez de criar OrderRepository.get_by_idempotency_key.
+   - Modelagem da unicidade: o desenho pede "constraint de unicidade". Implementei como indice unico (uq_orders_idempotency_key), que e a forma como o PostgreSQL aplica uma constraint UNIQUE e que funciona igualmente no SQLite usado pelos testes. A garantia de nao duplicar e a mesma e foi comprovada pelo teste de corrida.
+   - Status do pedido: D-11 continua pendente; nenhuma transicao/status foi criada ou alterada nesta missao.
+   - Contagem de testes: a documentacao fala em 145/146 testes, mas a linha de base real executada foi 149.
+
+10. PENDENCIAS E RISCOS
+   - Validar migration (upgrade/downgrade) e concorrencia de mesma chave em PostgreSQL real. O setup da M-044 nao estava disponivel: nao havia TEST_DATABASE_URL nem banco exclusivo de teste aprovado; apenas a URL do banco de desenvolvimento em backend/.env, que foi deliberadamente nao usada.
+   - O teste de corrida desta missao e deterministico (simula a busca inicial sem o pedido concorrente), nao duas requisicoes HTTP realmente simultaneas.
+   - Mesma chave com payload diferente devolve o pedido original silenciosamente. Nao ha hash do payload nem 409 IDEMPOTENCY_KEY_REUSED. Decidir se/como implementar em missao futura.
+   - Sem TTL de chave: as chaves ficam no pedido indefinidamente. Politica de retencao continua em aberto (D-11/D-19).
+   - Replay rotaciona o access token e atualiza orders.updated_at. Se o produto exigir estabilidade do token original, sera necessario decidir outra estrategia (ex.: token derivado deterministicamente ou armazenamento protegido), com avaliacao de seguranca.
+   - O escopo global da chave faz com que quem souber a chave receba os dados do pedido original (nome, e-mail, itens) e um token valido. O UUID e imprevisivel, mas o cabecalho funciona como capacidade de replay.
+   - Frontend ainda nao envia a chave; a protecao real so vale quando o cliente enviar.
+   - docs/07_API.md e STATUS_DO_PROJETO.md precisam ser atualizados na revisao/fechamento humano (fora da lista permitida nesta missao).
+   - Evidencia de reproducao fica apenas no diretorio temporario do ambiente; nao foi versionada.
+
+11. COMO VERIFICAR
+   - cd backend && python -m pytest tests/api/test_checkout_idempotency.py tests/integration/test_checkout_idempotency_race.py -q
+   - cd backend && python -m pytest -q
+   - Migration: definir DATABASE_URL para um banco exclusivo de teste (PostgreSQL, quando disponivel) e rodar alembic upgrade head, alembic current, alembic check, alembic downgrade -1.
+   - Manual: POST /api/v1/store/checkout duas vezes com o mesmo header Idempotency-Key (UUID) e estoque >= 2; comparar order.id, saldo de inventory e inventory_movements.
+
+12. GIT
+   Branch: m-044-postgres
+   Commits: nenhum (commit nao solicitado)
+   Push/merge: nenhum
+   Alteracoes fora do escopo: nenhuma. O arquivo nao rastreado test_race_checkout.py, que ja existia na raiz do repositorio, foi preservado sem alteracao.
+
+13. PROXIMA MISSAO SUGERIDA
+   - Frontend: enviar Idempotency-Key (UUID) em cada tentativa de checkout.
+   - M-044: executar suite e migration em PostgreSQL real com bancos exclusivos de teste.
+   - Missao futura de idempotencia avancada: hash do payload, conflito 409 para mesma chave com payload diferente e politica de retencao/TTL das chaves, apos decisao do Product Owner.

@@ -1,6 +1,8 @@
 import hmac
 import uuid
 
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import ApiError
@@ -30,7 +32,15 @@ class OrderService:
         self.inventory = InventoryService(db)
         self.coupons = CouponRepository(db)
 
-    def checkout(self, payload: CheckoutInput) -> CheckoutResponse:
+    def checkout(
+        self, payload: CheckoutInput, *, idempotency_key: str | None = None
+    ) -> CheckoutResponse:
+        key = self._normalize_idempotency_key(idempotency_key)
+        if key is not None:
+            existing = self._find_by_idempotency_key(key)
+            if existing is not None:
+                return self._replay(existing)
+
         if "@" not in payload.customer_email or "." not in payload.customer_email:
             raise ApiError(
                 status_code=422,
@@ -54,6 +64,7 @@ class OrderService:
                     discount_cents=validation.discount_cents,
                     total_cents=validation.total_cents,
                     coupon_code=validation.coupon_code,
+                    idempotency_key=key,
                     access_token_hash=hash_token(access_token),
                 )
             )
@@ -102,10 +113,51 @@ class OrderService:
                 },
             )
             self.db.commit()
+        except IntegrityError:
+            self.db.rollback()
+            if key is not None:
+                existing = self._find_by_idempotency_key(key)
+                if existing is not None:
+                    return self._replay(existing)
+            raise
         except Exception:
             self.db.rollback()
             raise
 
+        return CheckoutResponse(
+            order=self.to_response(order), access_token=access_token
+        )
+
+    def _normalize_idempotency_key(self, raw_key: str | None) -> str | None:
+        if raw_key is None:
+            return None
+        value = raw_key.strip()
+        if not value:
+            raise ApiError(
+                status_code=422,
+                code="INVALID_IDEMPOTENCY_KEY",
+                message="Cabecalho Idempotency-Key vazio ou invalido.",
+            )
+        try:
+            return str(uuid.UUID(value))
+        except ValueError:
+            raise ApiError(
+                status_code=422,
+                code="INVALID_IDEMPOTENCY_KEY",
+                message="Cabecalho Idempotency-Key deve ser um UUID.",
+            ) from None
+
+    def _find_by_idempotency_key(self, key: str) -> Order | None:
+        return self.db.scalar(select(Order).where(Order.idempotency_key == key))
+
+    def _replay(self, order: Order) -> CheckoutResponse:
+        access_token = generate_session_token()
+        try:
+            order.access_token_hash = hash_token(access_token)
+            self.db.commit()
+        except Exception:
+            self.db.rollback()
+            raise
         return CheckoutResponse(
             order=self.to_response(order), access_token=access_token
         )

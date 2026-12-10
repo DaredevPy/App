@@ -12,9 +12,11 @@ router = APIRouter(prefix="/store", tags=["storefront"])
 
 @router.post("/checkout", response_model=CheckoutResponse, status_code=201)
 def checkout(
-    payload: CheckoutInput, db: Session = Depends(get_db)
+    payload: CheckoutInput,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    db: Session = Depends(get_db),
 ) -> CheckoutResponse:
-    return OrderService(db).checkout(payload)
+    return OrderService(db).checkout(payload, idempotency_key=idempotency_key)
 
 
 @router.get("/orders/{order_id}", response_model=OrderResponse)
