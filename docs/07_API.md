@@ -31,7 +31,7 @@
 | POST | `/api/v1/store/cart/validate` | Valida itens, preços e estoque |
 | POST | `/api/v1/store/shipping/quote` | Cota frete |
 | POST | `/api/v1/store/coupons/validate` | Valida cupom |
-| POST | `/api/v1/store/orders` | Cria pedido (exige chave de idempotência) |
+| POST | `/api/v1/store/checkout` | Cria pedido (Idempotency-Key opcional) |
 | GET | `/api/v1/store/orders/{id}` | Consulta pedido (com token de acesso do pedido) |
 
 ### Administrativa
@@ -60,7 +60,7 @@
 
 - Cliente envia itens (variação e quantidade), dados do cliente, modalidade de entrega e cupom opcional.
 - O cliente **não** envia preço, desconto, frete nem total. Se enviar, o backend ignora.
-- Cabeçalho `Idempotency-Key` obrigatório. A mesma chave retorna o mesmo pedido, sem duplicar.
+- Cabeçalho `Idempotency-Key` **opcional**, com valor UUID. A mesma chave devolve o mesmo pedido, sem duplicar a venda nem o débito de estoque. Chave vazia ou inválida retorna 422 `INVALID_IDEMPOTENCY_KEY`. Sem o cabeçalho, o comportamento é o checkout comum. O frontend envia a chave em cada tentativa de compra.
 - Resposta traz o pedido pendente e os dados para iniciar o pagamento.
 - A resposta atual não expõe status. A proposta de estados e transições está em
   `11_ESTADOS_E_CICLO_DO_PEDIDO.md` (D-11 pendente) e não foi implementada.
@@ -269,6 +269,14 @@ Registrar aqui, a cada missão, o contrato de cada endpoint criado: método, rot
 - Valores são recalculados no backend; estoque é debitado na mesma transação; cupom é contabilizado.
 - Erros: 422 `INVALID_EMAIL`, 409 `CART_UNAVAILABLE`, 404 `COUPON_NOT_FOUND`.
 - Nenhum status de pedido é definido nesta missão (D-11 pendente).
+
+### Idempotência do checkout (M-045)
+
+- Cabeçalho `Idempotency-Key` opcional, com valor UUID.
+- A mesma chave devolve o mesmo pedido, sem duplicar a venda nem o débito de estoque.
+- Chave vazia ou inválida retorna 422 `INVALID_IDEMPOTENCY_KEY`.
+- Sem o cabeçalho, o comportamento é o checkout comum.
+- O frontend envia a chave em cada tentativa de compra.
 
 ### Consulta pública do pedido (M-025)
 

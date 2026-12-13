@@ -1,0 +1,189 @@
+RELATORIO 0.79
+=====================================================
+Missao: Higiene de docs e README da Loja Estatica
+Fase: 8 - Homologacao
+Inicio: 2026-12-13
+Conclusao: 2026-12-13
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisao humana ainda nao realizada)
+Status final: CONCLUIDA COM RESSALVAS
+
+1. OBJETIVO
+   Corrigir tres defeitos de documentacao: README desatualizado, escapes
+   literais \u00XX em docs/DECISOES.md e docs/07_API.md ainda dizendo que o
+   cabecalho Idempotency-Key era obrigatorio. Nenhuma decisao, contrato de
+   API ou codigo foi alterado.
+
+2. PRE-CONDICOES E LEITURA OBRIGATORIA
+   - Branch conferida antes de qualquer alteracao: m-044-postgres.
+   - git status --short --branch antes de comecar: arvore limpa. As mudancas
+     da missao anterior ja estavam commitadas por Renato (02c2d71, VS_13).
+   - Documentos lidos: AGENTS.md, docs/00_PROCESSO_E_MISSOES.md,
+     STATUS_DO_PROJETO.md, docs/DECISOES.md, Relatorio_0.77.txt e
+     Relatorio_0.78.txt.
+   - Codigo lido somente para conferir o comportamento real:
+     backend/app/api/v1/endpoints/checkout.py e
+     backend/app/services/order.py.
+   - backend/.env nao foi lido, copiado, exibido ou alterado.
+   - Nenhuma pre-condicao falhou. O codigo confirmou a descricao da missao
+     sobre a Idempotency-Key opcional.
+
+3. ARQUIVOS ALTERADOS
+   - README.md: status, duas secoes novas, rotas e paragrafo de documentacao.
+   - docs/DECISOES.md: conversao dos escapes literais \u00XX.
+   - docs/07_API.md: Idempotency-Key opcional no mapa, na secao 4 e no
+     contrato do checkout.
+   - Relatorio_0.79.txt: este relatorio.
+   Nenhum outro arquivo foi alterado. Nenhum arquivo de backend, frontend,
+   migrations, testes, STATUS_DO_PROJETO.md, .env ou outra doc foi tocado.
+
+4. README - TRECHOS APLICADOS
+   a) Linha de status substituida.
+      Antes: "Fase 1 (Fundacao) em andamento. M-001 a M-004 concluidas."
+      Depois: "em homologacao (Fase 8). Catalogo, carrinho, checkout, pedidos,
+      estoque e painel administrativo implementados; autenticacao com sessoes
+      no servidor e auditoria. Veja STATUS_DO_PROJETO.md para o estado
+      detalhado e os arquivos Relatorio_0.N.txt para o historico de cada
+      missao."
+   b) Secao nova "O que ja funciona" inserida logo depois de "Visao geral",
+      com os 8 itens aprovados: catalogo; carrinho/checkout com snapshot e
+      debito atomico; checkout idempotente validado em PostgreSQL real com
+      requisicoes simultaneas; cupons; estoque por variacao; painel protegido
+      com Argon2id, sessoes, papeis, CSRF e auditoria; consultas, CSV,
+      health/readiness e correlation ID; Alembic com 155 testes de backend e
+      18 testes de frontend.
+   c) Secao nova "O que ainda nao esta pronto" inserida depois de "O que ja
+      funciona", com os 4 itens aprovados: Mercado Pago pendente, reserva
+      temporaria pendente, compra completa/revisao de seguranca e
+      hospedagem/dominio/HTTPS.
+   d) Frase das rotas substituida por: "As rotas sao / (loja publica),
+      /admin/login e /admin (painel protegido por login, com sessao no
+      servidor)."
+   e) Frase das decisoes substituida por: "Decisoes registradas em
+      docs/DECISOES.md, incluindo autenticacao e sessoes (D-01), ORM e
+      migrations (D-02), cancelamento e reembolso (D-06) e as regras de
+      producao, reserva, frete e aprovacao do cliente (D-13 a D-19)."
+   Confirmado: o README nao afirma Kafka/Outbox, nao afirma pagamento
+   funcionando e nao cita numeros alem de 155 e 18.
+
+5. docs/DECISOES.md - CONTAGEM E CONVERSAO
+   - Antes: 61 linhas com a sequencia literal \u00XX (187 ocorrencias).
+   - Codigos encontrados: c3 (1), e1 (23), e3 (67), e7 (51), e9 (6),
+     ea (4), ed (9), f3 (18), f5 (1), fa (7). Todos no intervalo Latin-1,
+     sem ambiguidade.
+   - Conversao feita por substituicao direta de \u00XX pelo caractere
+     correspondente, preservando quebras de linha e o restante do texto.
+   - Depois: 0 linhas com \u00XX e 0 ocorrencias.
+   - Verificacao de integridade: o conteudo convertido e exatamente igual ao
+     texto original decodificado; nenhuma palavra, decisao ou formatacao
+     mudou.
+   - Ressalva: a linha 158 (D-13) ainda tem 8 ocorrencias de \u2192 (seta),
+     que NAO seguem o padrao \u00XX autorizado. Foram deixadas como estao e
+     estao listadas na secao 8. Fora isso, nao ha outro \uXXXX no arquivo.
+
+6. docs/07_API.md - IDEMPOTENCY-KEY OPCIONAL
+   Comportamento confirmado no codigo real, somente leitura:
+   - checkout.py:16 declara idempotency_key como Header(default=None,
+     alias="Idempotency-Key"), portanto opcional.
+   - order.py:131-148 normaliza a chave: None segue o checkout comum; vazio
+     ou invalido retorna 422 INVALID_IDEMPOTENCY_KEY.
+   - order.py:38-42 e 150-163: mesma chave encontra o pedido existente e o
+     devolve, sem criar outro pedido e sem novo debito.
+   - order.py:116-122: fallback de IntegrityError tambem devolve o pedido da
+     mesma chave.
+   - Relatorio_0.78 confirma que o frontend envia a chave em cada tentativa.
+   Alteracoes aplicadas:
+   - Mapa de rotas: "(exige chave de idempotencia)" passou a
+     "(Idempotency-Key opcional)".
+   - Secao 4: texto agora diz cabecalho opcional com valor UUID, mesma chave
+     devolve o mesmo pedido sem duplicar venda nem debito, chave vazia ou
+     invalida retorna 422 INVALID_IDEMPOTENCY_KEY, sem cabecalho o
+     comportamento e o checkout comum e o frontend envia a chave em cada
+     tentativa.
+   - Contrato do checkout (M-024): nova subsecao "Idempotencia do checkout
+     (M-045)" com os mesmos pontos, sem alterar o restante do contrato.
+
+7. VERIFICACOES EXECUTADAS
+   - Leitura do codigo real do checkout e do servico de pedidos: confirmou a
+     descricao da missao.
+   - Contagem de escapes antes/depois por script somente de leitura/escrita
+     restrita ao proprio docs/DECISOES.md: 61 -> 0.
+   - git diff --check: exit 0, sem erros de whitespace.
+   - git status apos as alteracoes: apenas README.md, docs/DECISOES.md e
+     docs/07_API.md modificados, alem deste relatorio novo.
+   - Nenhum teste automatizado foi executado: a missao e exclusivamente
+     documental e nao alterou codigo.
+   - Observacao: o Git avisa que docs/07_API.md e docs/DECISOES.md estao com
+     CRLF na copia de trabalho e serao normalizados para LF (o
+     .gitattributes define eol=lf). O diff nao mostra mudanca de conteudo por
+     causa disso e git diff --check passou.
+
+8. DIVERGENCIAS ENCONTRADAS
+   - docs/DECISOES.md, linha 158 (D-13): 8 ocorrencias de \u2192 (seta) fora
+     do padrao \u00XX. Nao foram convertidas porque a missao autorizou apenas
+     \u00XX; recomenda-se correcao em missao documental futura.
+   - docs/07_API.md, mapa de rotas: a linha ainda diz
+     POST /api/v1/store/orders, mas o codigo real usa
+     POST /api/v1/store/checkout (confirmado em checkout.py). Divergencia
+     anterior a esta missao; nao foi corrigida para nao ampliar o escopo.
+   - README.md, secao "Testes": ainda diz que "A suite de concorrencia com
+     PostgreSQL real esta prevista para a Fase 4". A validacao real ja
+     ocorreu (Relatorio_0.77) e o frontend ja tem 18 testes. Texto fora dos
+     trechos aprovados; nao foi alterado.
+   - Nenhuma divergencia entre o comportamento de idempotencia descrito na
+     missao e o codigo real.
+
+9. O QUE NAO FOI FEITO
+   - Nenhum codigo, teste, migration, SQL, Alembic, servidor ou banco.
+   - Nenhuma decisao nova e nenhuma alteracao de conteudo em DECISOES.md
+     alem dos escapes.
+   - STATUS_DO_PROJETO.md nao foi atualizado: a missao restringiu os arquivos
+     permitidos a README.md, docs/DECISOES.md, docs/07_API.md e este
+     relatorio. O fechamento de status fica para o Renato ou para missao
+     autorizada.
+   - Nenhum commit, push ou merge.
+   - Nao foi executada revisao humana.
+
+10. SEGURANCA
+    - Nenhuma URL de banco, usuario, senha, token ou segredo foi lido ou
+      exibido.
+    - backend/.env nao foi acessado.
+    - Nenhuma Skill foi ativada ou executada; nenhuma ferramenta foi
+      instalada.
+
+11. CRITERIOS DE ACEITE
+    - [x] README sem "Fase 1", sem "/admin sem autenticacao" e sem "so D-01,
+          D-02 e D-12", com as duas secoes novas e os numeros 155/18.
+    - [x] README sem afirmar Kafka/Outbox nem pagamento funcionando.
+    - [x] docs/DECISOES.md sem sequencias literais \u00XX (61 -> 0), conteudo
+          intacto. Ressalva registrada para os \u2192 da linha 158.
+    - [x] docs/07_API.md dizendo Idempotency-Key opcional, conforme o codigo.
+    - [x] Somente os arquivos permitidos alterados; nenhum commit/push/merge.
+    - [ ] Revisao humana (pendente, por definicao do processo).
+
+12. COMO VERIFICAR
+    - grep -n "Fase 1\|ainda sem autenticacao\|D-01, D-02 e D-12" README.md
+      (esperado: nenhum resultado)
+    - grep -n "155 testes\|18 testes" README.md
+    - grep -n "Idempotency-Key" docs/07_API.md
+      (esperado: opcional; 422 INVALID_IDEMPOTENCY_KEY)
+    - Script de contagem de \u00XX em docs/DECISOES.md
+      (esperado: 0 linhas)
+    - git diff --check
+    - git status --short --branch
+
+13. GIT
+    Branch: m-044-postgres
+    Commits: nenhum (commit e do Renato)
+    Push/merge: nenhum
+    Alteracoes fora do escopo: nenhuma.
+
+14. PROXIMA MISSAO SUGERIDA
+    - Revisao humana desta missao e do Relatorio_0.79.txt.
+    - Missao documental futura para corrigir os \u2192 da linha 158 de
+      docs/DECISOES.md e a rota desatualizada do mapa em docs/07_API.md.
+    - Revisar o paragrafo de testes do README (concorrencia/PostgreSQL) em
+      missao autorizada, se o PO quiser.
+    - Atualizar STATUS_DO_PROJETO.md quando o Renato autorizar.
+    - Aprovacao formal da D-11 e prosseguimento das pendencias da Fase 8
+      (Mercado Pago, webhook, frete, backups e compra completa).

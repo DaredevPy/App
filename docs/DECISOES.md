@@ -137,110 +137,110 @@ liberação e baixa após pagamento não faz parte desta missão documental.
 - Observação: a questão sobre `store_id` nas tabelas comerciais continua pendente e foi registrada separadamente acima.
 
 
-### D-06. Pol\u00edtica de cancelamento e reembolso
+### D-06. Política de cancelamento e reembolso
 - Data: 2026-12-08
 - Status: aprovada.
-- Decis\u00e3o:
+- Decisão:
   - Pronta entrega, antes do envio: reembolso total.
-  - Pronta entrega, depois de entregue: arrependimento em at\u00e9 7 dias do recebimento com devolu\u00e7\u00e3o. Defeito ou erro da loja: frete de volta por conta da loja. Arrependimento puro: frete de volta por conta do cliente.
-  - Personalizado, antes da produ\u00e7\u00e3o: reembolso total.
-  - Personalizado, com produ\u00e7\u00e3o j\u00e1 iniciada: sem reembolso.
-  - Pe\u00e7a j\u00e1 aprovada nas fotos: sem cancelamento.
-- Justificativa: distinguir pronta entrega de produto personalizado e proteger o trabalho j\u00e1 iniciado/aprovado, mantendo direito do cliente antes da produ\u00e7\u00e3o e em casos de defeito/erro da loja.
-- Alternativas descartadas: n\u00e3o registradas na consolida\u00e7\u00e3o.
+  - Pronta entrega, depois de entregue: arrependimento em até 7 dias do recebimento com devolução. Defeito ou erro da loja: frete de volta por conta da loja. Arrependimento puro: frete de volta por conta do cliente.
+  - Personalizado, antes da produção: reembolso total.
+  - Personalizado, com produção já iniciada: sem reembolso.
+  - Peça já aprovada nas fotos: sem cancelamento.
+- Justificativa: distinguir pronta entrega de produto personalizado e proteger o trabalho já iniciado/aprovado, mantendo direito do cliente antes da produção e em casos de defeito/erro da loja.
+- Alternativas descartadas: não registradas na consolidação.
 - Aprovado por: Renato (2026-12-08).
 - Documentos atualizados: `03_REGRAS_DE_NEGOCIO.md`, `05_MODELO_DE_DADOS.md`, `07_API.md`, `STATUS_DO_PROJETO.md`.
-- Ressalva: o texto oficial da pol\u00edtica de cancelamento para a loja depende de avalia\u00e7\u00e3o jur\u00eddica antes de publica\u00e7\u00e3o. Esta decis\u00e3o registra a regra de neg\u00f3cio aprovada; n\u00e3o substitui revis\u00e3o legal.
+- Ressalva: o texto oficial da política de cancelamento para a loja depende de avaliação jurídica antes de publicação. Esta decisão registra a regra de negócio aprovada; não substitui revisão legal.
 
-### D-13. Etapas de produ\u00e7\u00e3o do pedido
+### D-13. Etapas de produção do pedido
 - Data: 2026-12-08
 - Status: aprovada.
-- Decis\u00e3o: sequ\u00eancia mantida: Aguardando pagamento \u2192 Pagamento confirmado \u2192 Aguardando in\u00edcio da produ\u00e7\u00e3o \u2192 Em produ\u00e7\u00e3o \u2192 Aguardando aprova\u00e7\u00e3o do cliente (quando aplic\u00e1vel) \u2192 Produ\u00e7\u00e3o conclu\u00edda \u2192 Preparando envio \u2192 Enviado \u2192 Entregue; mais cancelado e expirado.
-- Justificativa: cobrir o fluxo completo de pronta entrega e personalizado, incluindo aprova\u00e7\u00e3o do cliente quando aplic\u00e1vel.
-- Alternativas descartadas: n\u00e3o registradas na consolida\u00e7\u00e3o.
+- Decisão: sequência mantida: Aguardando pagamento → Pagamento confirmado → Aguardando início da produção → Em produção → Aguardando aprovação do cliente (quando aplicável) → Produção concluída → Preparando envio → Enviado → Entregue; mais cancelado e expirado.
+- Justificativa: cobrir o fluxo completo de pronta entrega e personalizado, incluindo aprovação do cliente quando aplicável.
+- Alternativas descartadas: não registradas na consolidação.
 - Aprovado por: Renato (2026-12-08).
 - Documentos atualizados: `03_REGRAS_DE_NEGOCIO.md`, `05_MODELO_DE_DADOS.md`, `07_API.md`, `STATUS_DO_PROJETO.md`.
-- Observa\u00e7\u00e3o: esta decis\u00e3o registra as etapas aprovadas; a formaliza\u00e7\u00e3o da m\u00e1quina de estados/transi\u00e7\u00f5es (D-11) continua pendente de aprova\u00e7\u00e3o formal.
+- Observação: esta decisão registra as etapas aprovadas; a formalização da máquina de estados/transições (D-11) continua pendente de aprovação formal.
 
-### D-14. Frete por tabela de regi\u00e3o
+### D-14. Frete por tabela de região
 - Data: 2026-12-08
 - Status: aprovada.
-- Decis\u00e3o:
-  - Tabela pr\u00e9-definida por regi\u00e3o, valores somados na cobran\u00e7a no checkout.
-  - Tabela configur\u00e1vel via card no front-end do admin (editar valor e prazo, ligar/desligar regi\u00e3o, adicionar/remover regi\u00e3o, sem c\u00f3digo e sem deploy).
+- Decisão:
+  - Tabela pré-definida por região, valores somados na cobrança no checkout.
+  - Tabela configurável via card no front-end do admin (editar valor e prazo, ligar/desligar região, adicionar/remover região, sem código e sem deploy).
   - Pedido fechado guarda o valor do frete dele (snapshot).
-  - Regra de frete gr\u00e1tis configur\u00e1vel (limite \u00fanico no mesmo card).
-  - CEP fora da tabela cai em "frete a consultar" e trava o checkout at\u00e9 a loja informar o valor.
-  - Prazo de transporte separado do prazo de fabrica\u00e7\u00e3o.
-  - Valor registrado no pedido; composi\u00e7\u00e3o do custo registrada internamente.
-- Justificativa: dar controle operacional ao lojista sem deploy, com previsibilidade de cobran\u00e7a e hist\u00f3rico preservado no pedido.
-- Alternativas descartadas: c\u00e1lculo autom\u00e1tico por provedor como \u00fanica fonte (provedor continua pendente em D-04).
+  - Regra de frete grátis configurável (limite único no mesmo card).
+  - CEP fora da tabela cai em "frete a consultar" e trava o checkout até a loja informar o valor.
+  - Prazo de transporte separado do prazo de fabricação.
+  - Valor registrado no pedido; composição do custo registrada internamente.
+- Justificativa: dar controle operacional ao lojista sem deploy, com previsibilidade de cobrança e histórico preservado no pedido.
+- Alternativas descartadas: cálculo automático por provedor como única fonte (provedor continua pendente em D-04).
 - Aprovado por: Renato (2026-12-08).
 - Documentos atualizados: `03_REGRAS_DE_NEGOCIO.md`, `05_MODELO_DE_DADOS.md`, `07_API.md`, `STATUS_DO_PROJETO.md`.
 
-### D-15. Prorroga\u00e7\u00e3o da reserva de estoque
+### D-15. Prorrogação da reserva de estoque
 - Data: 2026-12-08
 - Status: aprovada.
-- Decis\u00e3o:
-  - Pix e cart\u00e3o: 15 min iniciais + 1 prorroga\u00e7\u00e3o de 15 min (s\u00f3 se o cliente j\u00e1 iniciou o pagamento).
-  - Boleto n\u00e3o segura estoque (reserva s\u00f3 ap\u00f3s compensa\u00e7\u00e3o).
-  - No m\u00e1ximo 1 prorroga\u00e7\u00e3o por pedido.
-- Justificativa: reduzir perda de venda por expira\u00e7\u00e3o durante pagamento j\u00e1 iniciado, sem segurar estoque indefinidamente; boleto tem compensa\u00e7\u00e3o lenta.
-- Alternativas descartadas: n\u00e3o registradas na consolida\u00e7\u00e3o.
+- Decisão:
+  - Pix e cartão: 15 min iniciais + 1 prorrogação de 15 min (só se o cliente já iniciou o pagamento).
+  - Boleto não segura estoque (reserva só após compensação).
+  - No máximo 1 prorrogação por pedido.
+- Justificativa: reduzir perda de venda por expiração durante pagamento já iniciado, sem segurar estoque indefinidamente; boleto tem compensação lenta.
+- Alternativas descartadas: não registradas na consolidação.
 - Aprovado por: Renato (2026-12-08).
 - Documentos atualizados: `03_REGRAS_DE_NEGOCIO.md`, `05_MODELO_DE_DADOS.md`, `07_API.md`, `STATUS_DO_PROJETO.md`.
-- Observa\u00e7\u00e3o: complementa D-05. O limite m\u00e1ximo geral da prorroga\u00e7\u00e3o de capacidade (regras operacionais al\u00e9m do pedido) continua pendente.
+- Observação: complementa D-05. O limite máximo geral da prorrogação de capacidade (regras operacionais além do pedido) continua pendente.
 
-### D-16. Aprova\u00e7\u00e3o da pe\u00e7a personalizada
+### D-16. Aprovação da peça personalizada
 - Data: 2026-12-08
 - Status: aprovada.
-- Decis\u00e3o:
-  - Pagamento TOTAL antes do in\u00edcio da produ\u00e7\u00e3o (nada de sinal parcial).
-  - Produ\u00e7\u00e3o s\u00f3 come\u00e7a com pagamento confirmado.
-  - Loja envia fotos da pe\u00e7a pronta; 1 rodada de ajustes gr\u00e1tis; 3 dias para o cliente responder; sem aprova\u00e7\u00e3o autom\u00e1tica.
-  - Se n\u00e3o responder, a loja chama no WhatsApp e o pedido fica parado em "aguardando aprova\u00e7\u00e3o".
-- Justificativa: evitar produ\u00e7\u00e3o sem pagamento e dar chance objetiva de ajuste sem travar indefinidamente sem registro.
-- Alternativas descartadas: sinal parcial; aprova\u00e7\u00e3o autom\u00e1tica por prazo.
+- Decisão:
+  - Pagamento TOTAL antes do início da produção (nada de sinal parcial).
+  - Produção só começa com pagamento confirmado.
+  - Loja envia fotos da peça pronta; 1 rodada de ajustes grátis; 3 dias para o cliente responder; sem aprovação automática.
+  - Se não responder, a loja chama no WhatsApp e o pedido fica parado em "aguardando aprovação".
+- Justificativa: evitar produção sem pagamento e dar chance objetiva de ajuste sem travar indefinidamente sem registro.
+- Alternativas descartadas: sinal parcial; aprovação automática por prazo.
 - Aprovado por: Renato (2026-12-08).
 - Documentos atualizados: `03_REGRAS_DE_NEGOCIO.md`, `05_MODELO_DE_DADOS.md`, `07_API.md`, `STATUS_DO_PROJETO.md`.
 
-### D-17. C\u00f3digo p\u00fablico de consulta do pedido
+### D-17. Código público de consulta do pedido
 - Data: 2026-12-08
 - Status: aprovada.
-- Decis\u00e3o:
-  - C\u00f3digo aleat\u00f3rio de 8 caracteres (letras e n\u00fameros), nada de sequ\u00eancia.
-  - V\u00e1lido at\u00e9 90 dias depois da entrega.
-  - Limite de 5 tentativas erradas por hora por IP, depois bloqueio tempor\u00e1rio.
-  - Mostra s\u00f3 c\u00f3digo, produto, status, \u00faltima atualiza\u00e7\u00e3o e recados importantes (sem dados pessoais).
-- Justificativa: permitir consulta p\u00fablica sem expor dados pessoais e sem c\u00f3digo adivinh\u00e1vel.
-- Alternativas descartadas: sequ\u00eancia num\u00e9rica; consulta sem limite de tentativas.
+- Decisão:
+  - Código aleatório de 8 caracteres (letras e números), nada de sequência.
+  - Válido até 90 dias depois da entrega.
+  - Limite de 5 tentativas erradas por hora por IP, depois bloqueio temporário.
+  - Mostra só código, produto, status, última atualização e recados importantes (sem dados pessoais).
+- Justificativa: permitir consulta pública sem expor dados pessoais e sem código adivinhável.
+- Alternativas descartadas: sequência numérica; consulta sem limite de tentativas.
 - Aprovado por: Renato (2026-12-08).
 - Documentos atualizados: `03_REGRAS_DE_NEGOCIO.md`, `05_MODELO_DE_DADOS.md`, `07_API.md`, `STATUS_DO_PROJETO.md`.
 
 ### D-18. WhatsApp: eventos e consentimento
 - Data: 2026-12-08
 - Status: aprovada.
-- Decis\u00e3o:
-  - Eventos: pagamento confirmado; produ\u00e7\u00e3o conclu\u00edda e pe\u00e7a aguardando aprova\u00e7\u00e3o (com link das fotos); pedido enviado; pedido entregue; problema (a loja pode chamar).
+- Decisão:
+  - Eventos: pagamento confirmado; produção concluída e peça aguardando aprovação (com link das fotos); pedido enviado; pedido entregue; problema (a loja pode chamar).
   - Opt-in no checkout registrado com data, hora e texto aceito.
-  - Sa\u00edda respondendo "SAIR" ou na p\u00e1gina de consulta.
-  - Canal s\u00f3 para atualiza\u00e7\u00e3o de pedido e resolu\u00e7\u00e3o de problema, nada de propaganda.
-  - Mecanismo de envio (manual x autom\u00e1tico): N\u00c3O decidido.
-- Justificativa: dar transpar\u00eancia ao cliente com consentimento registrado e canal restrito ao pedido.
+  - Saída respondendo "SAIR" ou na página de consulta.
+  - Canal só para atualização de pedido e resolução de problema, nada de propaganda.
+  - Mecanismo de envio (manual x automático): NÃO decidido.
+- Justificativa: dar transparência ao cliente com consentimento registrado e canal restrito ao pedido.
 - Alternativas descartadas: envio sem opt-in; uso do canal para propaganda.
 - Aprovado por: Renato (2026-12-08).
 - Documentos atualizados: `03_REGRAS_DE_NEGOCIO.md`, `05_MODELO_DE_DADOS.md`, `07_API.md`, `STATUS_DO_PROJETO.md`.
 
-### D-19. Hist\u00f3rico, privacidade e reten\u00e7\u00e3o
+### D-19. Histórico, privacidade e retenção
 - Data: 2026-12-08
 - Status: aprovada.
-- Decis\u00e3o:
-  - Pedidos e notas fiscais guardados por 5 anos (obriga\u00e7\u00e3o fiscal), depois anonimizados.
-  - Cliente pode pedir exclus\u00e3o dos dados dele a qualquer momento (mantendo s\u00f3 o registro fiscal anonimizado).
-  - Hist\u00f3rico vis\u00edvel ao cliente na consulta p\u00fablica (sem dados pessoais) e completo no admin.
+- Decisão:
+  - Pedidos e notas fiscais guardados por 5 anos (obrigação fiscal), depois anonimizados.
+  - Cliente pode pedir exclusão dos dados dele a qualquer momento (mantendo só o registro fiscal anonimizado).
+  - Histórico visível ao cliente na consulta pública (sem dados pessoais) e completo no admin.
   - Auditoria registra quem mexeu em pedido e estoque.
-- Justificativa: cumprir necessidade fiscal e privacidade, com hist\u00f3rico operacional e trilha de auditoria.
-- Alternativas descartadas: n\u00e3o registradas na consolida\u00e7\u00e3o.
+- Justificativa: cumprir necessidade fiscal e privacidade, com histórico operacional e trilha de auditoria.
+- Alternativas descartadas: não registradas na consolidação.
 - Aprovado por: Renato (2026-12-08).
 - Documentos atualizados: `03_REGRAS_DE_NEGOCIO.md`, `05_MODELO_DE_DADOS.md`, `07_API.md`, `STATUS_DO_PROJETO.md`.
 ## Modelo de registro

@@ -1,0 +1,122 @@
+RELATORIO 0.80
+=====================================================
+Missao: Correcao dos 3 residuos de documentacao antes do merge (Missao 2.1)
+Fase: 8 - Homologacao
+Inicio: 2026-12-13
+Conclusao: 2026-12-13
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisao humana ainda nao realizada)
+Status final: CONCLUIDA
+
+1. OBJETIVO
+   Corrigir os 3 defeitos restantes registrados no Relatorio_0.79.txt:
+   (1) os 8 escapes literais \u2192 da linha 158 de docs/DECISOES.md,
+   (2) a rota POST /api/v1/store/orders no mapa de docs/07_API.md e
+   (3) o paragrafo da secao "Testes" do README, que ainda dizia que a
+   suite de concorrencia com PostgreSQL real estava prevista para a Fase 4.
+   Nenhum codigo, decisao, contrato, banco ou teste foi alterado.
+
+2. PRE-CONDICOES E LEITURA OBRIGATORIA
+   - AGENTS.md e Relatorio_0.79.txt lidos antes de qualquer acao.
+   - Branch conferida: m-044-postgres.
+   - git status --short --branch no inicio:
+       M README.md
+       M docs/07_API.md
+       M docs/DECISOES.md
+       ?? Relatorio_0.79.txt
+     Exatamente o estado esperado pela missao (alteracoes da Missao 2 ainda
+     nao commitadas). Nenhum outro arquivo alterado. Nada foi revertido,
+     apagado ou commitado.
+   - Rota conferida somente leitura no codigo:
+     backend/app/api/v1/endpoints/checkout.py define
+     APIRouter(prefix="/store") e @router.post("/checkout"); main.py inclui o
+     router com prefix="/api/v1". Rota real: POST /api/v1/store/checkout.
+   - backend/.env nao foi lido, copiado, exibido ou alterado.
+
+3. CORRECOES APLICADAS
+
+   3.1 docs/DECISOES.md, linha 158 (D-13)
+   Antes: 8 ocorrencias literais de \u2192 (seta) entre as etapas de producao.
+   Depois: 8 caracteres de seta -> (U+2192) reais.
+   Nenhuma outra alteracao no arquivo. O restante do texto, os acentos e a
+   formatacao foram preservados.
+
+   3.2 docs/07_API.md, mapa de rotas
+   Antes: | POST | `/api/v1/store/orders` | Cria pedido (Idempotency-Key opcional) |
+   Depois: | POST | `/api/v1/store/checkout` | Cria pedido (Idempotency-Key opcional) |
+   Varredura no mesmo arquivo: a unica ocorrencia da rota errada era essa.
+   As ocorrencias de /api/v1/store/orders/{id} (linhas 35 e 283) sao GET de
+   consulta e estao corretas; nao foram alteradas. A rota de checkout na
+   linha 267 ja estava correta. Nenhuma outra mudanca de contrato.
+
+   3.3 README.md, secao "Testes" (linha 128)
+   Antes (trecho final): "A suite de concorrencia com PostgreSQL real esta
+   prevista para a Fase 4."
+   Depois: "A validacao em PostgreSQL real ja foi executada (Relatorio 0.77):
+   migrations, 155 testes de backend e concorrencia HTTP com a mesma
+   `Idempotency-Key`. O frontend tem 18 testes (Relatorio 0.78)."
+   Tom mantido; sem mencao a Kafka/Outbox ou pagamento funcionando; sem
+   numeros alem de 155 e 18.
+
+4. VERIFICACOES EXECUTADAS
+   - Contagem de escapes em docs/DECISOES.md (leitura UTF-8):
+       linhas com \uXXXX = 0; ocorrencias = 0.
+       linha 158: 8 setas U+2192, sem "\\u", sem caractere U+FFFD.
+       Codepoints conferidos: a-cedilha, e-circunflexo, a-til, i-agudo,
+       a-agudo presentes corretamente.
+   - docs/07_API.md: nenhuma ocorrencia de POST /api/v1/store/orders;
+     POST /api/v1/store/checkout presente no mapa e na secao 4.
+   - README.md: sem "Fase 4"; com "155 testes" e "18 testes"; cita
+     Relatorio 0.77 e Relatorio 0.78; sem Kafka/Outbox.
+   - git diff --check: exit 0, sem erros de whitespace.
+   - git status apos as alteracoes: apenas README.md, docs/07_API.md e
+     docs/DECISOES.md modificados, alem de Relatorio_0.79.txt (nao rastreado,
+     preservado) e este Relatorio_0.80.txt (novo).
+   - Observacao: o Git avisa que docs/07_API.md e docs/DECISOES.md estao com
+     CRLF na copia de trabalho e serao normalizados para LF (.gitattributes
+     usa eol=lf). Sem impacto de conteudo; git diff --check passou.
+   - Nenhum teste automatizado foi executado: a missao e exclusivamente
+     documental.
+
+5. DIVERGENCIAS
+   - Nenhuma nova. Os 3 defeitos registrados no Relatorio_0.79 foram
+     corrigidos. Nao foi identificada outra ocorrencia da rota errada no
+     docs/07_API.md.
+
+6. O QUE NAO FOI FEITO
+   - Nenhum codigo, teste, migration, SQL, Alembic, servidor ou banco.
+   - Nenhum arquivo alem de README.md, docs/DECISOES.md, docs/07_API.md,
+     Relatorio_0.80.txt (e Relatorio_0.79.txt preservado) foi tocado.
+   - Nenhuma decisao nova e nenhuma mudanca de conteudo alem das 3 correcoes.
+   - Nenhum commit, push ou merge (commit e do Renato).
+   - STATUS_DO_PROJETO.md nao foi alterado (fora do escopo permitido).
+   - Revisao humana pendente, por definicao do processo.
+
+7. SEGURANCA
+   - Nenhuma URL de banco, usuario, senha, token ou segredo foi lido ou
+     exibido.
+   - backend/.env nao foi acessado.
+   - Nenhuma Skill foi ativada ou executada; nenhuma ferramenta foi
+     instalada.
+
+8. CRITERIOS DE ACEITE
+   - [x] docs/DECISOES.md sem nenhuma sequencia literal \uXXXX.
+   - [x] docs/07_API.md sem POST /api/v1/store/orders; rota real
+         /api/v1/store/checkout no mapa.
+   - [x] README sem "prevista para a Fase 4" e com a validacao em PostgreSQL
+         real registrada.
+   - [x] Somente os arquivos permitidos alterados; nenhum commit/push/merge.
+   - [ ] Revisao humana (pendente, por definicao do processo).
+
+9. GIT
+   Branch: m-044-postgres
+   Commits: nenhum (commit e do Renato)
+   Push/merge: nenhum
+   Alteracoes fora do escopo: nenhuma.
+
+10. PROXIMA MISSAO SUGERIDA
+    - Revisao humana desta missao e do Relatorio_0.80.txt.
+    - Commit dos arquivos permitidos pelo Renato e merge para master.
+    - Atualizar STATUS_DO_PROJETO.md em missao autorizada.
+    - Aprovacao formal da D-11 e prosseguimento das pendencias da Fase 8
+      (Mercado Pago, webhook, frete, backups e compra completa).

@@ -2,7 +2,7 @@
 
 Plataforma de loja virtual para pequenas empresas e comerciantes, com catálogo, estoque, pedidos e pagamentos.
 
-> **Status:** Fase 1 (Fundação) em andamento. M-001 a M-004 concluídas. Veja `STATUS_DO_PROJETO.md` e os arquivos `Relatorio_0.N.txt` para o estado detalhado.
+> **Status:** em homologação (Fase 8). Catálogo, carrinho, checkout, pedidos, estoque e painel administrativo implementados; autenticação com sessões no servidor e auditoria. Veja `STATUS_DO_PROJETO.md` para o estado detalhado e os arquivos `Relatorio_0.N.txt` para o histórico de cada missão.
 
 ## Visão geral
 
@@ -10,6 +10,24 @@ Plataforma de loja virtual para pequenas empresas e comerciantes, com catálogo,
 - **Monetização:** mensalidade fixa.
 - **Acesso:** por subdomínio da plataforma (ex.: `minhaloja.plataforma.com.br`).
 - **Duas interfaces, um backend:** loja pública (visitante compra sem cadastro) e painel administrativo protegido.
+
+## O que já funciona
+
+- Catálogo público com categorias, produtos, variações, filtros, busca e paginação
+- Carrinho validado no backend e checkout como visitante, com pedido registrado com snapshot dos itens e débito atômico de estoque
+- Checkout idempotente: o frontend envia uma chave de idempotência e repetir a mesma compra devolve o mesmo pedido, sem duplicar a venda nem o débito de estoque, validado em PostgreSQL real com requisições simultâneas
+- Cupons de desconto com cálculo no backend
+- Estoque por variação, com movimentações manuais e alerta de estoque baixo
+- Painel administrativo protegido: login com Argon2id, sessões no servidor, papéis de acesso, CSRF e auditoria de ações e leituras administrativas
+- Consulta de pedidos (pública e administrativa), exportações CSV, health/readiness do banco e correlation ID nos logs
+- Migrations versionadas com Alembic e suíte de testes automatizados (155 testes de backend com pytest em PostgreSQL real e 18 testes de frontend com Flutter Test)
+
+## O que ainda não está pronto
+
+- Pagamento real: a integração com o Mercado Pago ainda não foi concluída
+- Reserva temporária de estoque durante o pagamento (decisão aprovada, código pendente)
+- Compra completa em homologação e revisão de segurança final
+- Hospedagem, domínio e HTTPS
 
 ## Stack
 
@@ -92,7 +110,7 @@ flutter pub get
 flutter run -d chrome
 ```
 
-As rotas iniciais são `/` (loja), `/admin/login` e `/admin` (painel, ainda sem autenticação).
+As rotas são / (loja pública), /admin/login e /admin (painel protegido por login, com sessão no servidor).
 
 ## Testes
 
@@ -107,7 +125,7 @@ flutter test
 flutter analyze
 ```
 
-Os testes de banco do backend usam SQLite por padrão apenas para verificação local. Para usar PostgreSQL real, defina `TEST_DATABASE_URL` com a URL de um banco exclusivo de teste antes de rodar o pytest. A suíte de concorrência com PostgreSQL real está prevista para a Fase 4.
+Os testes de banco do backend usam SQLite por padrão apenas para verificação local. Para usar PostgreSQL real, defina `TEST_DATABASE_URL` com a URL de um banco exclusivo de teste antes de rodar o pytest. A validação em PostgreSQL real já foi executada (Relatório 0.77): migrations, 155 testes de backend e concorrência HTTP com a mesma `Idempotency-Key`. O frontend tem 18 testes (Relatório 0.78).
 
 ## Variáveis de ambiente
 
@@ -115,7 +133,7 @@ Lista completa em `.env.example`: `APP_ENV`, `DEBUG`, `BACKEND_URL`, `FRONTEND_U
 
 ## Documentação
 
-Comece por `AGENTS.md`, depois `docs/00_PROCESSO_E_MISSOES.md`, `STATUS_DO_PROJETO.md`, `docs/DECISOES.md` e os documentos de `docs/` ligados à missão. Decisões já tomadas: D-01, D-02 e D-12. As demais seguem pendentes.
+Comece por `AGENTS.md`, depois `docs/00_PROCESSO_E_MISSOES.md`, `STATUS_DO_PROJETO.md`, `docs/DECISOES.md` e os documentos de `docs/` ligados à missão. Decisões registradas em docs/DECISOES.md, incluindo autenticação e sessões (D-01), ORM e migrations (D-02), cancelamento e reembolso (D-06) e as regras de produção, reserva, frete e aprovação do cliente (D-13 a D-19).
 
 ## Fluxo de trabalho
 
