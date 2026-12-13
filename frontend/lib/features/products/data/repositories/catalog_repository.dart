@@ -30,12 +30,14 @@ class CatalogRepository {
   }
 
   Future<CheckoutResponse> checkout({
+    required String idempotencyKey,
     required String customerName,
     required String customerEmail,
     required List<CartItemPayload> items,
     String? couponCode,
   }) {
     return _client.checkout(
+      idempotencyKey: idempotencyKey,
       customerName: customerName,
       customerEmail: customerEmail,
       items: items,

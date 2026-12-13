@@ -113,6 +113,7 @@ class ApiClient {
   }
 
   Future<CheckoutResponse> checkout({
+    required String idempotencyKey,
     required String customerName,
     required String customerEmail,
     required List<CartItemPayload> items,
@@ -120,7 +121,10 @@ class ApiClient {
   }) async {
     final response = await _client.post(
       _uri('/store/checkout'),
-      headers: const {'Content-Type': 'application/json'},
+      headers: {
+        'Content-Type': 'application/json',
+        'Idempotency-Key': idempotencyKey,
+      },
       body: jsonEncode({
         'customer_name': customerName.trim(),
         'customer_email': customerEmail.trim().toLowerCase(),

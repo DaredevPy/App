@@ -1,0 +1,195 @@
+RELATORIO 0.78
+=====================================================
+Missao: Frontend enviar Idempotency-Key no checkout (M-045 no cliente)
+Fase: 8 - Homologacao
+Inicio: 2026-12-13
+Conclusao: 2026-12-13
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisao humana ainda nao realizada)
+Status final: CONCLUIDA COM RESSALVAS
+
+1. OBJETIVO
+   Fazer o checkout Flutter Web enviar o header Idempotency-Key com um UUID v4
+   gerado no cliente, sem dependencia nova, com ciclo de vida correto: retry da
+   mesma compra reutiliza a chave, mudanca no conteudo gera chave nova e
+   sucesso descarta a chave.
+
+2. PRE-CONDICOES E LEITURA OBRIGATORIA
+   - Branch conferida antes de qualquer alteracao: m-044-postgres
+     (git branch --show-current).
+   - git status --short --branch antes de comecar: sem alteracao nao commitada
+     fora do esperado. As mudancas documentais da missao anterior ja estavam
+     commitadas por Renato (f2aa6a3).
+   - Documentos lidos: AGENTS.md, docs/00_PROCESSO_E_MISSOES.md,
+     STATUS_DO_PROJETO.md, docs/DECISOES.md, Relatorio_0.75.txt e
+     Relatorio_0.77.txt.
+   - Codigo real inspecionado antes de alterar: api_client.dart,
+     catalog_repository.dart, cart_page.dart, cart_store.dart, cart_line.dart,
+     order.dart, app.dart, router.dart, pubspec.yaml, widget_test.dart.
+   - backend/.env nao foi lido, copiado, exibido ou alterado.
+   - O contexto da missao conferiu com o codigo real. Nenhuma pre-condicao
+     falhou e nenhuma divergencia mudou o escopo.
+
+3. ARQUIVOS CRIADOS OU ALTERADOS
+   Criados:
+     frontend/lib/core/idempotency_key.dart
+     frontend/lib/core/checkout_idempotency.dart
+     frontend/test/core/idempotency_key_test.dart
+     frontend/test/core/checkout_idempotency_test.dart
+     frontend/test/core/api_client_checkout_test.dart
+     frontend/test/cart_idempotency_test.dart
+     Relatorio_0.78.txt (este relatorio)
+   Alterados:
+     frontend/lib/core/network/api_client.dart
+     frontend/lib/features/products/data/repositories/catalog_repository.dart
+     frontend/lib/features/cart/presentation/pages/cart_page.dart
+   Nenhum arquivo de backend/, migrations, docs/DECISOES.md, docs/07_API.md,
+   pubspec.yaml ou .env foi alterado.
+
+4. GERADOR DE UUID v4 SEM DEPENDENCIA
+   frontend/lib/core/idempotency_key.dart usa dart:math com Random.secure(),
+   sem pacote novo no pubspec.yaml.
+   - Gera 16 bytes aleatorios.
+   - Forca versao 4: byte[6] = (byte[6] & 0x0f) | 0x40.
+   - Forca variante RFC 4122: byte[8] = (byte[8] & 0x3f) | 0x80.
+   - Formata 8-4-4-4-12 em hexadecimal minusculo.
+   Formato resultante: xxxxxxxx-xxxx-4xxx-[89ab]xxx-xxxxxxxxxxxx.
+
+5. CICLO DE VIDA DA CHAVE
+   A deteccao de mudanca usa uma impressao digital (fingerprint) do conteudo
+   efetivamente enviado ao backend, montada em CartPage._checkoutFingerprint():
+     - nome do cliente (trim);
+     - e-mail do cliente (trim + minusculo);
+     - cupom (trim + maiusculo, vazio vira null);
+     - itens do carrinho como variantId:quantidade, ordenados.
+   O estado fica em frontend/lib/core/checkout_idempotency.dart, classe
+   CheckoutIdempotencyKey, usada pela CartPage:
+     - keyFor(fingerprint): se ja existe chave para a mesma fingerprint,
+       devolve a MESMA chave; caso contrario gera chave nova e guarda.
+     - clear(): descarta chave e fingerprint.
+   Na CartPage:
+     - _checkout() chama _idempotency.keyFor(_checkoutFingerprint()) antes do
+       POST. Retry sem mudanca de conteudo reutiliza a chave; mudanca de itens,
+       quantidade, nome, e-mail ou cupom muda a fingerprint e forca chave nova.
+     - apos sucesso, widget.cart.clear() e _idempotency.clear() descartam a
+       chave junto com a limpeza do carrinho.
+   A extracao para uma classe pequena em core/ foi decisao tecnica de
+   testabilidade; a CartPage continua sendo o ponto que monta a fingerprint e
+   dispara o checkout. Nao houve mudanca de contrato nem de comportamento
+   visivel.
+
+6. ENVIO DO HEADER
+   ApiClient.checkout agora exige idempotencyKey e envia no POST
+   /store/checkout:
+     headers: {
+       'Content-Type': 'application/json',
+       'Idempotency-Key': idempotencyKey,
+     }
+   CatalogRepository.checkout recebe idempotencyKey e repassa sem alterar.
+   Nenhum outro endpoint mudou. A chave nao e gravada em log, tela ou mensagem
+   de erro; os erros continuam usando apenas o codigo/mensagem da API.
+
+7. TESTES CRIADOS
+   frontend/test/core/idempotency_key_test.dart (3 testes):
+     - formato UUID v4 minusculo por expressao regular;
+     - duas chamadas geram chaves diferentes;
+     - versao 4 e variante [89ab] preservadas em 50 chamadas.
+   frontend/test/core/checkout_idempotency_test.dart (3 testes):
+     - mesma fingerprint reutiliza a chave;
+     - fingerprint diferente gera chave nova;
+     - clear() descarta a chave (prova do descarte apos sucesso).
+   frontend/test/core/api_client_checkout_test.dart (2 testes):
+     - ApiClient.checkout envia exatamente a Idempotency-Key recebida e mantem
+       Content-Type application/json, usando MockClient de package:http/testing.dart,
+       sem rede e sem backend;
+     - erro da API propaga ApiException sem expor a chave na mensagem.
+   frontend/test/cart_idempotency_test.dart (1 teste de widget):
+     - preenche nome/e-mail, tenta o checkout e falha (HTTP 500);
+     - repete sem mudar nada: a mesma chave e enviada;
+     - muda o nome: chave nova;
+     - incrementa a quantidade: outra chave nova.
+     O teste usa MockClient e registra o header real de cada requisicao; nao
+     toca em rede, banco ou backend.
+
+8. RESULTADOS REAIS DOS COMANDOS
+   Executado em frontend/:
+
+   flutter analyze
+     Saida: "Analyzing frontend..." / "No issues found! (ran in 8.5s)"
+     Exit 0. (Aviso de nova versao do Flutter disponivel e apenas informativo.)
+
+   flutter test
+     Saida final: "+18: All tests passed!"
+     Duracao observada: cerca de 20 s.
+     Distribuicao: 9 testes anteriores de widget_test.dart + 9 testes novos
+     (3 gerador, 3 ciclo de vida, 2 ApiClient, 1 widget de carrinho).
+     Nenhum teste falhou e nenhum teste foi pulado.
+
+9. DIVERGENCIAS ENCONTRADAS
+   - O contexto da missao descrevia o ciclo de vida diretamente na CartPage.
+     A implementacao manteve a CartPage como ponto de uso, mas extraiu o estado
+     chave/fingerprint para frontend/lib/core/checkout_idempotency.dart, o que
+     e permitido pelo criterio "a forma de detectar mudanca fica a seu
+     criterio tecnico". O comportamento pedido foi mantido e testado.
+   - docs/07_API.md continua desatualizado sobre a Idempotency-Key opcional
+     (divergencia ja registrada no Relatorio_0.77). Fora do escopo desta missao;
+     nao foi alterado.
+   - Nenhuma outra divergencia entre documentacao e codigo que afetasse a
+     missao foi encontrada.
+
+10. O QUE NAO FOI FEITO
+    - Nenhuma alteracao no backend, migrations, SQL, Alembic, uvicorn ou banco.
+    - Nenhuma alteracao em pagamento, frete, estados de pedido ou TTL da chave.
+    - Nenhuma dependencia nova no pubspec.yaml.
+    - Nenhuma alteracao de contrato da API nem de docs/07_API.md ou decisoes.
+    - Nenhum commit, push ou merge.
+    - Nao foi executada compra completa em homologacao com backend real; os
+      testes usam MockClient. A validacao HTTP real da M-045 foi feita no
+      Relatorio_0.77, no backend.
+    - Revisao humana pendente.
+
+11. SEGURANCA
+    - A chave de idempotencia nao vai para log, tela ou mensagem de erro.
+    - Nenhuma URL de banco, usuario, senha, token ou segredo foi impresso em
+      codigo, teste, log ou neste relatorio.
+    - backend/.env nao foi lido nem alterado.
+    - Nenhuma Skill foi ativada ou executada; nenhuma ferramenta foi instalada.
+
+12. CRITERIOS DE ACEITE
+    - [x] Checkout do frontend envia Idempotency-Key UUID v4 valido.
+    - [x] Retry da mesma compra reutiliza a mesma chave (teste de unidade e de
+          widget).
+    - [x] Mudanca no conteudo da compra gera chave nova (nome e quantidade
+          cobertos no teste de widget; itens, e-mail e cupom entram na mesma
+          fingerprint).
+    - [x] Sucesso descarta a chave (clear() coberto por teste de unidade e
+          chamado no caminho de sucesso da CartPage).
+    - [x] Testes novos passam; flutter analyze e flutter test com saida real
+          registrada.
+    - [x] Nenhum arquivo fora do escopo alterado; nenhum commit/push/merge.
+    - [x] Nenhum segredo, URL de banco ou token exposto.
+
+13. COMO VERIFICAR
+    - cd frontend
+    - flutter analyze
+    - flutter test
+    - Conferir em frontend/lib/features/cart/presentation/pages/cart_page.dart
+      o uso de _idempotency.keyFor(_checkoutFingerprint()) e _idempotency.clear()
+      apos sucesso.
+    - Conferir em frontend/lib/core/network/api_client.dart o header
+      Idempotency-Key no POST /store/checkout.
+
+14. GIT
+    Branch: m-044-postgres
+    Commits: nenhum (commit e do Renato)
+    Push/merge: nenhum
+    Alteracoes fora do escopo: nenhuma. Apenas os arquivos de frontend listados
+    na secao 3 e este relatorio.
+
+15. PROXIMA MISSAO SUGERIDA
+    - Revisao humana desta missao e do Relatorio_0.78.txt.
+    - Atualizar docs/07_API.md para refletir a Idempotency-Key opcional, quando
+      o PO autorizar documentacao.
+    - Aprovacao formal da D-11 (maquina de estados do pedido).
+    - Depois das decisoes correspondentes: Mercado Pago em testes, webhook
+      idempotente, frete, backups/restauracao e compra completa em homologacao.

@@ -1,6 +1,9 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
 import '../../../../app/router.dart';
+import '../../../../core/checkout_idempotency.dart';
 import '../../../checkout/presentation/pages/order_confirmation_page.dart';
 import '../../../products/data/models/catalog_product.dart';
 import '../../../products/data/models/catalog_variant.dart';
@@ -26,6 +29,22 @@ class _CartPageState extends State<CartPage> {
   String? _error;
   bool _validating = false;
   bool _checkingOut = false;
+  final CheckoutIdempotencyKey _idempotency = CheckoutIdempotencyKey();
+
+  String _checkoutFingerprint() {
+    final items = widget.cart
+        .toPayload()
+        .map((item) => '${item.variantId}:${item.quantity}')
+        .toList()
+      ..sort();
+    final coupon = _couponController.text.trim().toUpperCase();
+    return jsonEncode({
+      'customer_name': _nameController.text.trim(),
+      'customer_email': _emailController.text.trim().toLowerCase(),
+      'coupon_code': coupon.isEmpty ? null : coupon,
+      'items': items,
+    });
+  }
 
   Future<void> _validate() async {
     setState(() {
@@ -53,12 +72,14 @@ class _CartPageState extends State<CartPage> {
   }
 
   Future<void> _checkout() async {
+    final idempotencyKey = _idempotency.keyFor(_checkoutFingerprint());
     setState(() {
       _checkingOut = true;
       _error = null;
     });
     try {
       final result = await widget.repository.checkout(
+        idempotencyKey: idempotencyKey,
         customerName: _nameController.text,
         customerEmail: _emailController.text,
         items: widget.cart.toPayload(),
@@ -66,6 +87,7 @@ class _CartPageState extends State<CartPage> {
       );
       if (!mounted) return;
       widget.cart.clear();
+      _idempotency.clear();
       setState(() {
         _validation = null;
         _checkingOut = false;
