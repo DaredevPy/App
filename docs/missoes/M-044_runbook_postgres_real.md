@@ -5,8 +5,9 @@ M-044 sem expor credenciais, sem usar banco incorreto e sem alterar código.
 
 **Estado deste runbook:** preparado em 2026-11-27 e posteriormente corrigido
 em 2026-11-27; a data não implica que preparação e correção ocorreram no mesmo
-instante. **Nenhum comando abaixo foi executado.** A execução depende de
-aprovação do Product Owner e do fornecimento das URLs de teste.
+instante. **Executado em 2026-12-13** com autorização do Product Owner;
+evidência em `Relatorio_0.77.txt`. O texto abaixo permanece como registro do
+procedimento planejado.
 
 ## 1. Papel das variáveis e bancos
 

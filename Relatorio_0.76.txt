@@ -1,0 +1,112 @@
+﻿RELATORIO 0.76
+=====================================================
+Missao: Validacao da M-045 em PostgreSQL real (idempotencia do checkout)
+Fase: 8 - Homologacao
+Inicio: 2026-12-10
+Conclusao: 2026-12-10
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisao humana ainda nao realizada)
+Status final: NAO CONCLUIDA
+
+1. OBJETIVO
+   Provar - ou refutar com evidencia - em PostgreSQL real que a idempotencia da M-045 funciona: migration aplica/reverte, os 6 testes de idempotencia passam, e duas requisicoes HTTP realmente simultaneas com a mesma chave criam um so pedido e debitam o estoque uma so vez.
+
+2. CONTEXTO E PRE-CHECKS (somente leitura, sem exposicao de segredos)
+   - Branch atual confirmada: m-044-postgres (git branch --show-current). Nenhum commit/push/merge realizado.
+   - Estado do Git observado no inicio desta sessao: "## m-044-postgres...origin/m-044-postgres" e "?? Relatorio_0.76.txt" (arquivo de relatorio ja existia como nao rastreado antes desta atualizacao; conteudo anterior era de tentativa previa e foi substituido por este registro factual da sessao atual).
+   - Arquivos lidos antes de qualquer acao: AGENTS.md, docs/00_PROCESSO_E_MISSOES.md, STATUS_DO_PROJETO.md, docs/DECISOES.md, Relatorio_0.75.txt, docs/missoes/M-044_runbook_postgres_real.md. Tambem lidos (somente leitura): backend/tests/conftest.py, backend/app/api/v1/endpoints/checkout.py, backend/app/services/order.py, backend/app/models/order.py, backend/app/db/migrations/env.py, backend/app/core/config.py.
+   - Confirmacao do numero do relatorio: Relatorio_0.75.txt existe; proximo numero livre = 0.76 (Relatorio_0.76.txt ja existia nao rastreado).
+   - Verificacao de variaveis de ambiente da sessao (apenas presenca/forma, SEM imprimir valores):
+       TEST_DATABASE_URL: PRESENTE. esquema=postgresql+psycopg2; host=localhost; porta=5433; nome do banco=loja_test_suite; usuario presente; senha presente; query string ausente.
+       DATABASE_URL: PRESENTE. esquema=postgresql+psycopg2; host=localhost; porta=5433; nome do banco=loja_test_migrations; usuario presente; senha presente; query string ausente.
+       APP_ENV: test.
+       SECRET_KEY: nao definida como variavel de processo da sessao (valor nao exibido/nao registrado).
+   - Observacao tecnica local (sem conexao a banco, sem expor segredo): import de Settings carregou configuracao (secret_key presente via configuracao carregada; app_env=test; esquema de banco postgresql+psycopg2). Nenhuma URL/senha/usuario foi impressa.
+   - Presenca de arquivo de ambiente local: backend/.env EXISTE (detectado por nome; conteudo NAO lido, NAO copiado, NAO exibido). Diverge do estado registrado no runbook M-044 secao 6 ("backend/.env nao existia" em 2026-11-27) e aciona checklist secao 2 item 9 (parar e verificar precedencia; presenca e mudanca fora do escopo).
+   - Nomes observados (localhost:5433 / loja_test_suite, loja_test_migrations) nao correspondem a "BancoLoja" nem ao padrao "ecommerce" do .env.example. Isso NAO substitui confirmacao do PO.
+   - Nenhuma URL completa, usuario, senha, token ou parametro sensivel foi solicitado, lido, exibido ou registrado.
+
+3. CHECKLIST RUNBOOK M-044 SECAO 2 (resultado)
+   - Item 1-3 (frente/variavel/alias): mapeamento declarado e entendido:
+       Frente 1 = Alembic / DATABASE_URL / TEST_DB_MIGRATIONS.
+       Frente 2 = pytest / TEST_DATABASE_URL / TEST_DB_SUITE.
+       Frente 3 = concorrencia HTTP real / banco exclusivo de teste ja migrado para 0011 (nao BancoLoja), conforme missao.
+     Nenhuma frente executada devido aos bloqueios abaixo.
+   - Item 4 (confirmacao do PO): NAO SATISFEITO. Nao houve confirmacao explicita do PO nesta execucao de que TEST_DB_SUITE e TEST_DB_MIGRATIONS sao dois bancos distintos, exclusivos de teste, vazios/sem dados reais/importantes e sem uso por outro processo.
+   - Item 5/6 (destino confirmado localmente pelo PO; identidade da URL): NAO SATISFEITO. Componentes nao secretos foram conferidos localmente apenas para verificar forma (host/porta/nome/esquema) e ausencia de nomes proibidos obvios; porem o PO nao confirmou localmente nesta sessao o mapeamento alias -> destino real. O runbook exige confirmacao do PO; aparencia/nome nao comprova identidade/seguranca do banco. Sem essa confirmacao, nao e autorizado prosseguir.
+   - Item 7 (nomes proibidos): sem indicio de "BancoLoja"/"ecommerce"/producao pelos nomes observados; confirmacao final depende do PO.
+   - Item 8 (ambiente): APP_ENV=test confirmado. SESSION_COOKIE_SECURE nao foi alterado por esta missao.
+   - Item 9 (backend/.env presente): BLOQUEIO/DIVERGENCIA. backend/.env existe; runbook manda parar e verificar precedencia. Conteudo nao foi lido.
+   - Item 10 (variavel efetivamente consumida): forma/esquema compatíveis (postgresql+psycopg2) verificados localmente sem expor segredo; porem nao executado porque itens 4/5/6/9 nao satisfeitos.
+   - Item 11 (isolamento frente 1/pytest sem paralelismo): pytest.ini nao configura xdist (confirmado por leitura previa do projeto em missoes anteriores; nao usar -n). Nao executado.
+   - Item 12 (TEST_DB_MIGRATIONS vazio/sem tabelas da aplicacao): NAO CONFIRMAVEL sem autorizacao/confirmacao do PO e sem inspecao de banco autorizada. Nao executado.
+   - Item 13 (saida sem segredos): respeitado; nenhum comando de banco/pytest/uvicorn executado.
+
+   Decisao de seguranca: conforme missao/runbook ("Se nao houver confirmacao do PO sobre o destino, ou se houver qualquer divergencia, PARE e consulte o PO. Nao prossiga \"com cuidado extra\""), a execucao foi interrompida antes da Frente 1.
+
+4. O QUE FOI VALIDADO EM CADA FRENTE
+
+   FRENTE 1 - Migration em PostgreSQL real (Alembic; variavel DATABASE_URL; alias TEST_DB_MIGRATIONS)
+   - Status: NAO EXECUTADA.
+   - Motivo: pre-condicoes obrigatorias do runbook M-044 secao 2 nao satisfeitas (itens 4, 5/6 e 9). Nenhuma confirmacao do PO sobre destino/alias; backend/.env presente (divergencia).
+   - Comandos executados: nenhum (nenhum alembic/psql/python/sql executado).
+   - Banco (alias): TEST_DB_MIGRATIONS (nao usado). Host/porta/nome observados localmente (sem URL): localhost:5433 / loja_test_migrations.
+   - Evidencias: nao ha (frente nao executada).
+
+   FRENTE 2 - Testes de idempotencia em PostgreSQL real (pytest; variavel TEST_DATABASE_URL; alias TEST_DB_SUITE)
+   - Status: NAO EXECUTADA.
+   - Motivo: bloqueio anterior (mesma sessao); frente 1 nao autorizada/executada; pre-condicoes da secao 2 nao satisfeitas.
+   - Comandos executados: nenhum (nenhum pytest executado).
+   - Banco (alias): TEST_DB_SUITE (nao usado). Host/porta/nome observados localmente (sem URL): localhost:5433 / loja_test_suite.
+   - Evidencias: nao ha (frente nao executada).
+
+   FRENTE 3 - Concorrencia real por HTTP com a mesma chave
+   - Status: NAO EXECUTADA.
+   - Motivo: depende das frentes anteriores e de banco exclusivo de teste confirmado/migrado para 0011; pre-condicoes nao satisfeitas.
+   - Comandos executados: nenhum (nenhum uvicorn/curl/python de disparo HTTP executado).
+   - Banco: nenhum usado.
+   - Evidencias: nao ha (frente nao executada).
+
+5. COMANDOS EXECUTADOS (sem URL/segredos)
+   - git status --short --branch (leitura de estado)
+   - git branch --show-current (confirmacao de branch)
+   - Listagem de arquivos/relatorios (Get-ChildItem/Select-Object)
+   - Leitura de arquivos obrigatorios e de codigo (Get-Content / tool read)
+   - Verificacao de presenca de variaveis de ambiente por nome (apenas True/False/presente-ausente)
+   - Verificacao local de forma da URL por parse seguro em Python (exibiu apenas scheme/host/port/dbname/flags booleanas; nao exibiu URL/usuario/senha/query)
+   - Verificacao de existencia de backend/.env por nome
+   - Import local de app.core.config.get_settings para confirmar carregamento sem imprimir segredo (nao conectou banco)
+   Nenhum comando alembic, pytest, uvicorn, psql, SQL, DDL, DML ou conexao deliberada a banco foi executado.
+
+6. DIVERGENCIAS / BLOQUEIOS
+   - BLOQUEIO (item 4/5/6): falta confirmacao explicita do PO de que os aliases TEST_DB_SUITE e TEST_DB_MIGRATIONS mapeiam para os bancos de teste corretos, distintos, exclusivos, vazios/sem dados reais e sem uso por outro processo. Sem essa confirmacao, nao prosseguir.
+   - DIVERGENCIA (item 9): backend/.env existe no workspace, diferente do estado "nao existia" registrado no runbook M-044 (2026-11-27). Runbook exige parar e verificar precedencia. Conteudo nao lido.
+   - LIMITACAO: nao foi possivel confirmar "banco vazio/sem tabelas da aplicacao" para TEST_DB_MIGRATIONS nem ausencia de uso por outro processo sem autorizacao/confirmacao do PO.
+   - Nenhuma falha de codigo foi encontrada/executada; portanto nenhuma correcao foi tentada.
+
+7. O QUE NAO FOI FEITO (conforme escopo/seguranca)
+   - Nao alterei codigo da aplicacao (backend/app/), migrations existentes, testes existentes, frontend, docs/07_API.md, STATUS_DO_PROJETO.md ou docs/DECISOES.md.
+   - Nao executei alembic upgrade --sql.
+   - Nao usei BancoLoja.
+   - Nao rodei pytest, alembic, uvicorn ou qualquer SQL.
+   - Nao fiz commit, push ou merge.
+   - Nao apaguei backend/test_backend.db.
+   - Nao solicitei nem expus senhas/URLs completas/usuarios/tokens.
+
+8. CRITERIOS DE ACEITACAO DA MISSAO
+   - Frente 1 (upgrade head->0011, check, downgrade -1->0010, upgrade head->0011 em PostgreSQL real): NAO ATENDIDO (nao executado por bloqueio).
+   - Frente 2 (6 testes de idempotencia passam em PostgreSQL real; suite completa registrada): NAO ATENDIDO (nao executado por bloqueio).
+   - Frente 3 (duas requisicoes HTTP simultaneas, mesma chave -> 1 pedido, mesmo id, estoque debitado 1 vez, token da 2a resposta 200; token da 1a resposta registrado): NAO ATENDIDO (nao executado por bloqueio).
+   - Nenhum arquivo fora da lista permitida alterado: ATENDIDO (apenas Relatorio_0.76.txt atualizado; nenhum codigo/teste/migration/doc de produto alterado).
+   - Nenhum commit/push/merge: ATENDIDO.
+   - Banco BancoLoja nao acessado: ATENDIDO.
+   - Relatorio Relatorio_0.76.txt entregue com as tres frentes separadas: ATENDIDO.
+
+9. PENDENCIAS / PROXIMO PASSO (aguardando PO)
+   Para prosseguir, o PO precisa confirmar explicitamente no chat (sem colar URL/senha/usuario/token):
+   1) TEST_DB_SUITE (variavel TEST_DATABASE_URL) e TEST_DB_MIGRATIONS (variavel DATABASE_URL) sao bancos distintos, exclusivos de teste, vazios/sem dados reais/importantes e sem uso por outro processo; e o mapeamento alias -> destino (host/porta/nome) foi confirmado localmente pelo PO nesta sessao.
+   2) Como tratar a presenca de backend/.env: autoriza prosseguir considerando que as variaveis de processo da sessao prevalecem para os comandos, ou deseja interromper ate tratar o arquivo? (nao lerei/exibirei o conteudo).
+   3) Confirmacao para executar as 3 frentes na ordem: Frente 1 Alembic em TEST_DB_MIGRATIONS (DATABASE_URL), Frente 2 pytest em TEST_DB_SUITE (TEST_DATABASE_URL, sem -n), Frente 3 uvicorn+HTTP simultaneo contra um banco exclusivo de teste ja migrado para 0011 (nao BancoLoja), com APP_ENV=test.
+
+10. ESTADO FINAL
+    Validacao NAO executada por bloqueio de seguranca/pre-condicao. Nenhuma evidencia PostgreSQL inventada; nenhum substituto SQLite usado. Pronto para revisao humana.

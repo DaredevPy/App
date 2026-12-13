@@ -89,6 +89,8 @@ O backend usa SQLite em `test_backend.db` para verificação local rápida. Para
 
 Verificação final do bloco M-032 a M-041: 145 testes backend passando, 9 testes frontend passando, `flutter analyze` sem problemas e Alembic na revisão `0010 (head)` sem novas operações de upgrade.
 
+Verificação em 2026-12-13 (M-044/M-045), em PostgreSQL real e sem xdist: suíte backend com **155 passed** em 169,94 s usando `TEST_DATABASE_URL` (`TEST_DB_SUITE`); migrations validadas em banco separado com `DATABASE_URL` (`TEST_DB_MIGRATIONS`): `upgrade head` → `0011`, `check` sem novas operações, `downgrade -1` → `0010` e `upgrade head` → `0011`; concorrência HTTP real com a mesma `Idempotency-Key` criou 1 pedido, mesmo id, 1 débito de estoque e token da 2ª resposta válido. Evidência em `Relatorio_0.77.txt`.
+
 Integração contínua (CI) executando a suíte a cada alteração **(a definir)**.
 
 ## 11. Dados de teste

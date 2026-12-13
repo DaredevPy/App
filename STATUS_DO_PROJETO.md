@@ -1,6 +1,6 @@
 # Status do Projeto
 
-> Atualizado em: 03/12/2026
+> Atualizado em: 13/12/2026
 > Fase atual: **8. Homologação**
 > Referência do estado real: Git e código. Se este arquivo divergir do repositório, o repositório vence. Corrija este arquivo.
 
@@ -9,9 +9,11 @@ Legenda: `[x]` pronto · `[~]` em andamento ou aguardando revisão · `[ ]` não
 ## Resumo
 
 Fase 1 concluída. Fase 2 concluída com autenticação, sessões, proteção administrativa e auditoria. Bloco M-032 a M-041 concluído: busca/paginação, auditoria de leitura, exportações CSV, readiness do banco, correlation ID e documentação operacional. M-042 preparou o pacote de revisão humana. M-043 concluiu a higiene do repositório: arquivo de processo movido para `docs/00_PROCESSO_E_MISSOES.md`, raiz corrigida para `App/` no `AGENTS.md`, `.gitattributes` com `eol=lf` e Argon2id leve apenas nos testes. Verificação em 26/11/2026: 146 testes backend e 9 testes frontend passando; `flutter analyze` sem problemas; `git diff --check` sem erros e sem aviso LF/CRLF. Tempo do pytest caiu de 264,23 s para 197,09 s. Alembic 0010 estava sem divergências na verificação anterior.
- Ainda sem revisão humana e sem PostgreSQL real neste ambiente. Branch `m-043-higiene` com commits `b307100` (T-1), `0bbd408` (T-2), `4272556` (T-3), `5c48a0e` (T-4) e commit final de fechamento.
+ Ainda sem revisão humana. PostgreSQL real foi validado em 2026-12-13 (M-044/M-045, ver `Relatorio_0.77.txt`). O histórico da M-043 permanece no branch `m-043-higiene` com commits `b307100` (T-1), `0bbd408` (T-2), `4272556` (T-3), `5c48a0e` (T-4) e commit final de fechamento; o trabalho atual está no branch `m-044-postgres`.
 
 **Atualização documental (2026-12-08):** as 8 pendências de negócio da Loja Estática foram decididas por Renato e formalizadas nesta missão documental (D-06, D-13, D-14, D-15, D-16, D-17, D-18, D-19). Nenhum código, teste, migration ou SQL foi executado. D-11 continua pendente de aprovação formal (as etapas foram registradas em D-13, mas a máquina de transições não).
+
+**Validação em PostgreSQL real (2026-12-13):** o Product Owner confirmou `TEST_DB_SUITE` e `TEST_DB_MIGRATIONS` como bancos distintos, exclusivos de teste, sem dados reais e sem uso por outro processo, e autorizou as 3 frentes. Resultado real: migrations `0011` aplicadas/revertidas em `TEST_DB_MIGRATIONS` (`upgrade head` → `0011`, `check` sem novas operações, `downgrade -1` → `0010`, `upgrade head` → `0011`); suíte backend com **155 passed** em PostgreSQL real em 169,94 s; concorrência HTTP real com a mesma `Idempotency-Key` criou **1 pedido**, mesmo id, **1 débito de estoque** e token da 2ª resposta válido. Evidência em `Relatorio_0.77.txt`. Nenhum código, teste, migration ou decisão foi alterado; revisão humana pendente.
 
 ## Fase 1. Fundação
 
@@ -84,7 +86,8 @@ Fase 1 concluída. Fase 2 concluída com autenticação, sessões, proteção ad
 
 - [x] Pacote de revisão humana preparado (M-042)
 - [x] Higiene do repositório (M-043)
-- [ ] Testes completos
+- [x] Validação M-044/M-045 em PostgreSQL real (migrations, suíte backend e concorrência HTTP)
+- [~] Testes completos: backend em PostgreSQL real validado (155 testes); frontend e compra completa pendentes
 - [ ] Revisão de segurança
 - [ ] Backups e teste de restauração (D-09)
 - [ ] Hospedagem (D-07), domínio, subdomínio e HTTPS
@@ -97,10 +100,11 @@ D-01, D-02, D-05, D-06, D-12 (modelo de chaves/dinheiro), D-13, D-14, D-15, D-16
 
 ## Próxima missão sugerida
 
-1. M-044 - rodar a suíte em PostgreSQL real, conforme pendência registrada em `Relatorio_0.42.txt` e `docs/08_TESTES.md`.
-2. Revisão humana do pacote M-042/M-043 e das decisões formalizadas em 2026-12-08.
+1. Revisão humana do pacote M-042/M-043, das decisões formalizadas em 2026-12-08 e do `Relatorio_0.77.txt`.
+2. Frontend: enviar `Idempotency-Key` (UUID) em cada tentativa de checkout.
 3. Aprovação formal da D-11 (máquina de estados/transições), após revisão da proposta em `docs/11_ESTADOS_E_CICLO_DO_PEDIDO.md`.
 4. Definições pendentes: avaliação jurídica do texto oficial da D-06; mecanismo de envio do WhatsApp (D-18); limite máximo geral da prorrogação de capacidade (D-15).
+5. Depois das decisões correspondentes: Mercado Pago em testes, webhook idempotente, frete, backups/restauração e compra completa em homologação.
 
 ## Histórico de relatórios
 
@@ -151,3 +155,6 @@ D-01, D-02, D-05, D-06, D-12 (modelo de chaves/dinheiro), D-13, D-14, D-15, D-16
 | Relatorio_0.43.txt | M-043 - Higiene do repositório | 2026-11-26 |
 | Relatorio_0.72.txt | M-072 - Proposta de estados e ciclo de vida do pedido (D-11) | 2026-12-02 |
 | Relatorio_0.72A.txt | M-072A - Refinamento da proposta de estados e ciclo de vida do pedido | 2026-12-03 |
+| Relatorio_0.75.txt | M-045 - Idempotência no checkout | 2026-12-09 |
+| Relatorio_0.76.txt | Validação da M-045 em PostgreSQL real (tentativa bloqueada) | 2026-12-10 |
+| Relatorio_0.77.txt | Validação da M-045 em PostgreSQL real (3 frentes concluídas) | 2026-12-13 |

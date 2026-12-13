@@ -1,7 +1,7 @@
 # M-044. Verificação em PostgreSQL real: suíte de testes e migrations
 
 Fase: 8 — Homologação
-Estado: Proposta — aguardando aprovação do Product Owner e fornecimento das URLs de teste
+Estado: Executada em 2026-12-13 — 3 frentes concluídas; evidência em `Relatorio_0.77.txt`. O texto abaixo permanece como registro da preparação.
 Depende de: M-043 concluída; aprovação desta ficha e do runbook; dois databases exclusivos de teste
 Preparação autorizada em: 2026-11-27 (somente ficha e runbook; nenhuma execução)
 

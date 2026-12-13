@@ -1,0 +1,221 @@
+RELATORIO 0.77
+=====================================================
+Missao: Validacao da M-045 em PostgreSQL real (idempotencia do checkout) - 3 frentes
+Fase: 8 - Homologacao
+Inicio: 2026-12-13
+Conclusao: 2026-12-13
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisao humana ainda nao realizada)
+Status final: CONCLUIDA COM RESSALVAS
+
+Observacao de historico: o Relatorio_0.76.txt registrou a tentativa anterior,
+bloqueada por falta de confirmacao do Product Owner. Ele foi preservado sem
+reescrita. Este Relatorio_0.77.txt registra a execucao autorizada e concluida
+das mesmas 3 frentes.
+
+1. OBJETIVO
+   Provar, com evidencia real em PostgreSQL, que (1) as migrations evoluem e
+   revertem corretamente, (2) a suite do backend passa e (3) duas requisicoes
+   HTTP realmente simultaneas com a mesma Idempotency-Key criam um so pedido e
+   debitam o estoque uma so vez.
+
+2. CONTEXTO E AUTORIZACAO DO PRODUCT OWNER
+   - O PO confirmou explicitamente os aliases TEST_DB_SUITE e TEST_DB_MIGRATIONS,
+     em PostgreSQL local na porta 5433, como bancos distintos, distintos do
+     BancoLoja, exclusivos de teste, sem dados reais ou de producao e sem uso
+     por outro processo.
+   - O PO confirmou que as variaveis de ambiente da sessao prevalecem sobre o
+     backend/.env e autorizou executar as 3 frentes na ordem.
+   - backend/.env existe no workspace, mas nao foi lido, copiado, exibido ou
+     alterado. Para os comandos, as variaveis de processo foram usadas e um
+     SECRET_KEY exclusivamente de teste foi definido no processo, sem depender
+     do valor do arquivo.
+   - Branch observada: m-044-postgres. Nenhum commit, push ou merge foi feito.
+
+3. PRE-CHECKS (somente leitura, sem exposicao de segredos)
+   - Presenca e forma das variaveis, sem imprimir valores:
+       TEST_DATABASE_URL: PRESENTE; scheme=postgresql+psycopg2; host=localhost;
+         porta=5433; dbname conferido com o alias; usuario e senha presentes;
+         query string ausente.
+       DATABASE_URL: PRESENTE; scheme=postgresql+psycopg2; host=localhost;
+         porta=5433; dbname conferido com o alias; usuario e senha presentes;
+         query string ausente.
+       APP_ENV=test. SECRET_KEY nao estava na sessao; foi definido um valor
+         exclusivamente de teste no processo dos comandos.
+   - Driver real do projeto: psycopg2 2.9.12; Python 3.13.5.
+   - Identidade do destino por consulta somente de leitura
+     (SELECT current_database(), inet_server_port()):
+       TEST_DB_SUITE: current_database confere com o alias; porta 5433;
+         public_tables=0 antes da suite.
+       TEST_DB_MIGRATIONS: current_database confere com o alias; porta 5433;
+         public_tables=1 (apenas alembic_version, sem tabela de aplicacao e sem
+         revisao registrada).
+   - Nenhuma URL completa, usuario, senha, token ou query string foi impresso,
+     registrado em arquivo versionado ou compartilhado. As saidas dos comandos
+     foram sanitizadas.
+   - Risco conhecido preservado: nao existe guard automatico no codigo contra
+     banco incorreto (config.py, db/session.py e migrations/env.py nao validam
+     o nome do database). A protecao foi procedural, com confirmacao do PO e
+     conferencia local de host/porta/nome.
+
+4. FRENTE 1 - MIGRATIONS EM POSTGRESQL REAL
+   Frente: Alembic.
+   Variavel: DATABASE_URL.
+   Alias autorizado: TEST_DB_MIGRATIONS.
+   Comandos executados em backend/, sem URL em linha de comando:
+     python -m alembic current
+     python -m alembic upgrade head
+     python -m alembic current
+     python -m alembic check
+     python -m alembic downgrade -1
+     python -m alembic current
+     python -m alembic upgrade head
+     python -m alembic current
+   Resultados reais (todos com exit 0):
+     current antes: sem revisao registrada (alembic_version vazio)
+     upgrade head: sem erro
+     current apos upgrade: 0011 (head)
+     check: No new upgrade operations detected.
+     downgrade -1: sem erro
+     current apos downgrade: 0010
+     upgrade head final: sem erro
+     current final: 0011 (head)
+   Estado final verificado por consulta somente de leitura:
+     alembic_version=0011; 15 tabelas em public; orders.idempotency_key=yes;
+     indice uq_orders_idempotency_key=yes.
+   Observacao de estado: apos a frente 3, TEST_DB_MIGRATIONS permanece na
+   revisao 0011 com os dados sinteticos da corrida (1 pedido e estoque final 2).
+   Para repetir a frente 1 desde um banco vazio, e necessario limpar ou reverter
+   o banco exclusivo de teste antes do proximo upgrade head.
+   Nenhuma migration foi criada, editada ou corrigida nesta missao.
+
+5. FRENTE 2 - SUITE PYTEST EM POSTGRESQL REAL
+   Frente: suite pytest.
+   Variavel: TEST_DATABASE_URL.
+   Alias autorizado: TEST_DB_SUITE.
+   Isolamento: sem -n e sem xdist/PYTEST_ADDOPTS; DATABASE_URL do processo de
+   teste foi definida igual a TEST_DATABASE_URL, para que a suite nao pudesse
+   usar o banco da frente 1. O fallback SQLite de conftest.py:9 nao foi usado.
+   Comando focado:
+     python -m pytest tests/api/test_checkout_idempotency.py
+       tests/integration/test_checkout_idempotency_race.py -q
+   Resultado real: 6 passed, 1 warning, em 12,54 s.
+   Comando da suite completa:
+     python -m pytest -q
+   Resultado real: 155 passed, 1 warning, em 169,94 s (0:02:49); exit 0.
+   Warning observado: StarletteDeprecationWarning sobre httpx/httpx2.
+   Estado apos a suite: TEST_DB_SUITE com public_tables=0, consistente com o
+   drop_all das fixtures.
+   Esta frente nao valida migrations: o schema e criado por create_all e
+   removido por drop_all.
+
+6. FRENTE 3 - CONCORRENCIA HTTP REAL COM A MESMA CHAVE
+   Banco: TEST_DB_MIGRATIONS, ja migrado para 0011 pela frente 1. O BancoLoja
+   nao foi usado.
+   Procedimento:
+     - Semeado um produto/variacao novos com estoque inicial 4 no banco de
+       teste, sem reutilizar dados reais.
+     - uvicorn iniciado em 127.0.0.1 em porta livre, com APP_ENV=test,
+       DATABASE_URL=TEST_DB_MIGRATIONS e SECRET_KEY de teste.
+     - /api/v1/ready respondeu 200.
+     - Duas requisicoes POST /api/v1/store/checkout disparadas por duas threads
+       sincronizadas por barreira, com o mesmo corpo e a mesma
+       Idempotency-Key (UUID), quantidade 2.
+   Resultados reais:
+     Resposta 1: HTTP 201, 1700,1 ms, pedido 268678fb-f10a-4047-98e2-9db863d47a18,
+       total 5000 centavos.
+     Resposta 2: HTTP 201, 1706,1 ms, mesmo pedido
+       268678fb-f10a-4047-98e2-9db863d47a18, total 5000 centavos.
+     Mesmo order.id: sim.
+     Estado no banco: 1 pedido com a chave; estoque final 2 (inicial 4, debito
+       unico de 2); 1 movimento de saida; 1 pedido no total.
+     Token da resposta 2: GET /api/v1/store/orders/{id} -> 200.
+     Token da resposta 1: GET /api/v1/store/orders/{id} -> 404, consistente com
+       a rotacao de token documentada na M-045 (o replay atualiza o hash).
+     Os tokens nao foram exibidos; apenas impressao digital SHA-256 truncada.
+   Conclusao da frente: a corrida real criou um so pedido, debitou o estoque uma
+   so vez e manteve o token mais recente valido.
+
+7. O QUE NAO FOI EXECUTADO
+   - Frontend (flutter test/analyze) nao foi executado; fora do escopo desta
+     validacao.
+   - Compra completa em homologacao, Mercado Pago, webhook, frete e backup nao
+     foram executados; continuam pendentes na Fase 8.
+   - Nao foi feita revisao humana.
+   - Nao foi testada a mesma chave com payload diferente (pendencia ja
+     registrada na M-045, sem alteracao nesta missao).
+   - Nao foi definida politica de TTL/retencao de chaves (D-11/D-19).
+
+8. SEGURANCA E CREDENCIAIS
+   - Nenhuma URL completa, usuario, senha, token ou query string foi impresso
+     em relatorio, log, arquivo versionado ou conversa.
+   - backend/.env nao foi lido nem alterado. As variaveis de sessao tiveram
+     precedencia; para o SECRET_KEY foi usado valor exclusivamente de teste no
+     processo.
+   - O BancoLoja nao foi acessado.
+   - Nenhum comando usou alembic upgrade --sql.
+   - Nenhuma Skill foi ativada ou executada; nenhuma ferramenta foi instalada.
+
+9. CRITERIOS DE ACEITACAO
+   - [x] Aliases confirmados pelo PO como bancos distintos, exclusivos de teste,
+         sem dados reais/producao e sem uso por outro processo.
+   - [x] Confirmacao de que as variaveis de sessao prevalecem sobre backend/.env.
+   - [x] Frente 1 executada em TEST_DB_MIGRATIONS: upgrade head -> 0011,
+         check sem novas operacoes, downgrade -1 -> 0010, upgrade head -> 0011.
+   - [x] Frente 2 executada em TEST_DB_SUITE: 6 testes de idempotencia e suite
+         completa com 155 passed em PostgreSQL real.
+   - [x] Frente 3 executada: duas requisicoes HTTP simultaneas, mesma chave,
+         um pedido, mesmo id, estoque debitado uma vez, token da resposta 2
+         valido.
+   - [x] Nenhuma URL, usuario, senha ou token exposto.
+   - [x] Nenhum codigo, teste, migration, configuracao ou decisao alterado.
+   - [x] Nenhum commit, push ou merge.
+   - [ ] Revisao humana (pendente, por definicao do processo).
+
+10. ARQUIVOS CRIADOS OU ALTERADOS
+    - Relatorio_0.77.txt: este relatorio.
+    - STATUS_DO_PROJETO.md: atualizado no fechamento.
+    - docs/08_TESTES.md: registrada a evidencia em PostgreSQL real.
+    - docs/missoes/M-044_verificacao_postgres_real.md: estado atualizado para
+      executada, com ponteiro para este relatorio.
+    - docs/missoes/M-044_runbook_postgres_real.md: estado atualizado para
+      executado, com ponteiro para este relatorio.
+    - Nenhum arquivo de backend/app/, backend/tests/, migrations, frontend,
+      docs/DECISOES.md ou .env foi alterado.
+
+11. DIVERGENCIAS
+    - O runbook M-044 previa Relatorio_0.44.txt; a execucao efetiva foi
+      registrada em Relatorio_0.76.txt (tentativa bloqueada) e
+      Relatorio_0.77.txt (execucao concluida), mantendo o historico.
+    - O runbook M-044 registrava backend/.env ausente em 2026-11-27; ele existe
+      agora. O PO autorizou prosseguir com as variaveis de sessao prevalecendo.
+      O conteudo do arquivo nao foi lido.
+    - docs/07_API.md continua desatualizado sobre a Idempotency-Key (a M-045 a
+      tornou opcional); fora do escopo desta missao.
+
+12. COMO VERIFICAR
+    - cd backend
+    - Com DATABASE_URL apontando para um banco exclusivo de teste:
+        python -m alembic current
+        python -m alembic check
+    - Com TEST_DATABASE_URL apontando para outro banco exclusivo de teste:
+        python -m pytest tests/api/test_checkout_idempotency.py
+          tests/integration/test_checkout_idempotency_race.py -q
+        python -m pytest -q
+    - Concorrencia HTTP: subir uvicorn com DATABASE_URL no banco de teste ja
+      migrado, semear estoque e disparar dois POSTs simultaneos com a mesma
+      Idempotency-Key; conferir 1 pedido, 1 debito e token mais recente valido.
+
+13. GIT
+    Branch: m-044-postgres
+    Commits: nenhum (commit nao solicitado)
+    Push/merge: nenhum
+    Alteracoes fora do escopo: nenhuma. Relatorio_0.76.txt preservado.
+
+14. PROXIMA MISSAO SUGERIDA
+    - Revisao humana do pacote M-044/M-045 e deste relatorio.
+    - Frontend: enviar Idempotency-Key (UUID) em cada tentativa de checkout.
+    - Aprovacao formal da D-11 e definicao de politica de retencao/TTL das
+      chaves de idempotencia.
+    - Prosseguir com Mercado Pago, webhook, frete e backup somente apos as
+      decisoes pendentes correspondentes.
