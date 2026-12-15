@@ -1,8 +1,12 @@
-import hashlib
+﻿import hashlib
 import hmac
 import json
 import uuid
 from datetime import datetime, timedelta, timezone
+import threading
+
+_history_lock = threading.Lock()
+_history_last_ts: datetime | None = None
 
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
@@ -12,9 +16,16 @@ from app.core.exceptions import ApiError
 from app.core.security import generate_session_token, hash_token
 from app.models.order import Order
 from app.models.order_item import OrderItem
+from app.models.order_status_history import (
+    ALLOWED_ORDER_TRANSITIONS,
+    ORDER_STATUS_AGUARDANDO_PAGAMENTO,
+    ORDER_STATUSES,
+    OrderStatusHistory,
+)
 from app.repositories.audit import AuditRepository
 from app.repositories.coupon import CouponRepository
 from app.repositories.order import OrderRepository
+from app.repositories.order_status_history import OrderStatusHistoryRepository
 from app.repositories.product_variants import ProductVariantRepository
 from app.schemas.cart import CartValidationInput
 from app.schemas.order import (
@@ -22,6 +33,9 @@ from app.schemas.order import (
     CheckoutResponse,
     OrderItemResponse,
     OrderResponse,
+    OrderStatusHistoryResponse,
+    PublicOrderItemResponse,
+    PublicOrderResponse,
 )
 from app.services.cart import CartService
 from app.services.inventory import InventoryService
@@ -67,10 +81,21 @@ def _as_utc(value: datetime) -> datetime:
     return value.astimezone(timezone.utc)
 
 
+def _next_history_timestamp() -> datetime:
+    global _history_last_ts
+    now = datetime.now(timezone.utc)
+    with _history_lock:
+        if _history_last_ts is not None and now <= _history_last_ts:
+            now = _history_last_ts + timedelta(microseconds=1)
+        _history_last_ts = now
+    return now
+
+
 class OrderService:
     def __init__(self, db: Session) -> None:
         self.db = db
         self.orders = OrderRepository(db)
+        self.history = OrderStatusHistoryRepository(db)
         self.variants = ProductVariantRepository(db)
         self.inventory = InventoryService(db)
         self.coupons = CouponRepository(db)
@@ -107,6 +132,7 @@ class OrderService:
                     id=uuid.uuid4(),
                     customer_name=payload.customer_name.strip(),
                     customer_email=payload.customer_email.strip().lower(),
+                    status=ORDER_STATUS_AGUARDANDO_PAGAMENTO,
                     subtotal_cents=validation.subtotal_cents,
                     discount_cents=validation.discount_cents,
                     total_cents=validation.total_cents,
@@ -114,6 +140,19 @@ class OrderService:
                     idempotency_key=key,
                     idempotency_payload_hash=payload_hash,
                     access_token_hash=hash_token(access_token),
+                )
+            )
+            self.history.add(
+                OrderStatusHistory(
+                    id=uuid.uuid4(),
+                    order_id=order.id,
+                    from_status=None,
+                    to_status=ORDER_STATUS_AGUARDANDO_PAGAMENTO,
+                    actor_type="system",
+                    actor_id=None,
+                    actor_email=None,
+                    note=None,
+                    created_at=_next_history_timestamp(),
                 )
             )
 
@@ -158,6 +197,7 @@ class OrderService:
                     "order_id": str(order.id),
                     "total_cents": order.total_cents,
                     "coupon_code": order.coupon_code,
+                    "status": order.status,
                 },
             )
             self.db.commit()
@@ -305,18 +345,118 @@ class OrderService:
             )
         return order
 
+    def transition_status(
+        self,
+        order_id: uuid.UUID,
+        new_status: str,
+        *,
+        actor_id: uuid.UUID,
+        actor_email: str,
+        note: str | None = None,
+    ) -> Order:
+        target = new_status.strip().lower()
+        if target not in ORDER_STATUSES:
+            raise ApiError(
+                status_code=422,
+                code="INVALID_ORDER_STATUS",
+                message="Estado de pedido invalido.",
+            )
+
+        order = self.get(order_id)
+        current = order.status
+        allowed = ALLOWED_ORDER_TRANSITIONS.get(current, set())
+        if target not in allowed:
+            raise ApiError(
+                status_code=409,
+                code="INVALID_STATUS_TRANSITION",
+                message=(
+                    f"Transicao de estado invalida: de '{current}' para '{target}'."
+                ),
+                details={"from_status": current, "to_status": target},
+            )
+
+        clean_note = note.strip() if note is not None else None
+        if clean_note == "":
+            clean_note = None
+        try:
+            order.status = target
+            self.history.add(
+                OrderStatusHistory(
+                    id=uuid.uuid4(),
+                    order_id=order.id,
+                    from_status=current,
+                    to_status=target,
+                    actor_type="admin",
+                    actor_id=actor_id,
+                    actor_email=actor_email,
+                    note=clean_note,
+                    created_at=_next_history_timestamp(),
+                )
+            )
+            AuditRepository(self.db).record(
+                "ORDER_STATUS_CHANGED",
+                actor_id=actor_id,
+                actor_email=actor_email,
+                ip_address=None,
+                user_agent=None,
+                details={
+                    "order_id": str(order.id),
+                    "from_status": current,
+                    "to_status": target,
+                },
+            )
+            self.db.commit()
+            self.db.refresh(order)
+        except Exception:
+            self.db.rollback()
+            raise
+        return order
+
+    def list_status_history(self, order_id: uuid.UUID) -> list[OrderStatusHistory]:
+        self.get(order_id)
+        return self.history.list_by_order(order_id)
+
     def to_response(self, order: Order) -> OrderResponse:
         return OrderResponse(
             id=order.id,
             customer_name=order.customer_name,
             customer_email=order.customer_email,
+            status=order.status,
             subtotal_cents=order.subtotal_cents,
             discount_cents=order.discount_cents,
             total_cents=order.total_cents,
             coupon_code=order.coupon_code,
             created_at=order.created_at,
+            updated_at=order.updated_at,
             items=[
                 OrderItemResponse.model_validate(item)
                 for item in self.orders.list_items(order.id)
             ],
         )
+
+    def to_public_response(self, order: Order) -> PublicOrderResponse:
+        return PublicOrderResponse(
+            id=order.id,
+            status=order.status,
+            subtotal_cents=order.subtotal_cents,
+            discount_cents=order.discount_cents,
+            total_cents=order.total_cents,
+            coupon_code=order.coupon_code,
+            created_at=order.created_at,
+            updated_at=order.updated_at,
+            items=[
+                PublicOrderItemResponse.model_validate(item)
+                for item in self.orders.list_items(order.id)
+            ],
+        )
+
+    def to_history_response(
+        self, entry: OrderStatusHistory
+    ) -> OrderStatusHistoryResponse:
+        return OrderStatusHistoryResponse.model_validate(entry)
+
+
+
+
+
+

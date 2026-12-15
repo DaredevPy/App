@@ -1,4 +1,4 @@
-import uuid
+﻿import uuid
 from datetime import datetime
 
 from sqlalchemy import (
@@ -20,6 +20,7 @@ class Order(Base):
     __table_args__ = (
         UniqueConstraint("access_token_hash", name="uq_orders_access_token_hash"),
         Index("ix_orders_access_token_hash", "access_token_hash"),
+        Index("ix_orders_status", "status"),
         Index("uq_orders_idempotency_key", "idempotency_key", unique=True),
     )
 
@@ -28,6 +29,9 @@ class Order(Base):
     )
     customer_name: Mapped[str] = mapped_column(String(120))
     customer_email: Mapped[str] = mapped_column(String(254), index=True)
+    status: Mapped[str] = mapped_column(
+        String(40), nullable=False, server_default="aguardando_pagamento"
+    )
     subtotal_cents: Mapped[int] = mapped_column(Integer)
     discount_cents: Mapped[int] = mapped_column(Integer)
     total_cents: Mapped[int] = mapped_column(Integer)

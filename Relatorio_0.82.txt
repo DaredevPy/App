@@ -1,0 +1,127 @@
+Relatorio 0.82 - Missao 4 (D-11): Estados do pedido
+Data: 2026-12-15
+Branch: m-044-postgres
+Repo: C:\Loja_estatica\App (git repo)
+Status: CONCLUIDO (escopo da missao)
+
+1) Pre-condicoes e restricoes
+- git status limpo antes de iniciar: confirmado (branch m-044-postgres).
+- Execucao autonoma; sem novas decisoes de produto; sem frontend; sem Mercado Pago/webhook; sem reserva D-05; sem frete; sem e-mail/Outbox; sem WhatsApp; sem agendador; sem PostgreSQL real/BancoLoja; sem SQL manual; sem commit/push/merge.
+- Nenhum backend/.env lido/exposto. Nenhum TEST_DATABASE_URL/DATABASE_URL definido para os testes.
+- Branch atual preservada (m-044-postgres). Nenhum commit realizado.
+
+2) Maquina de estados (D-11, formalizada nesta missao)
+- Estados (snake_case): aguardando_pagamento (inicial), pagamento_confirmado, aguardando_inicio_producao, em_producao, aguardando_aprovacao_cliente, producao_concluida, preparando_envio, enviado, entregue (terminal), cancelado (terminal), expirado (terminal).
+- Transicoes validas:
+  - aguardando_pagamento -> pagamento_confirmado | cancelado | expirado
+  - pagamento_confirmado -> aguardando_inicio_producao | preparando_envio | cancelado (pronta entrega pula producao)
+  - aguardando_inicio_producao -> em_producao | cancelado
+  - em_producao -> aguardando_aprovacao_cliente | producao_concluida
+  - aguardando_aprovacao_cliente -> em_producao (ajuste) | producao_concluida
+  - producao_concluida -> preparando_envio
+  - preparando_envio -> enviado
+  - enviado -> entregue
+  - terminais -> nenhuma
+- Invalida: 409 INVALID_STATUS_TRANSITION com mensagem clara em PT (de/para), sem alterar status/historico.
+- Status inexistente no payload: 422 INVALID_ORDER_STATUS.
+- Cancelamento nesta missao apenas antes da producao; sem reembolso/estorno/CDC/estoque. expirado apenas a partir de aguardando_pagamento e apenas por acao manual do admin (sem scheduler).
+
+3) Implementacao
+- backend/app/models/order_status_history.py (NOVO): constantes de status, ORDER_STATUSES, ALLOWED_ORDER_TRANSITIONS, terminais e modelo OrderStatusHistory (order_id FK CASCADE, from_status nullable, to_status, actor_type, actor_id nullable, actor_email nullable, note nullable, created_at; indices por order_id e created_at).
+- backend/app/models/order.py: campo status (String(40), not null, default/server_default aguardando_pagamento, indexado ix_orders_status).
+- backend/app/models/__init__.py: exporta OrderStatusHistory.
+- backend/app/schemas/order.py: OrderResponse passou a incluir status e updated_at; PublicOrderResponse/PublicOrderItemResponse (consulta publica limitada); schemas de transicao/historico (OrderStatusTransitionInput, OrderStatusHistoryResponse, OrderStatusHistoryListResponse).
+- backend/app/repositories/order_status_history.py (NOVO): add/list_by_order.
+- backend/app/services/order.py: checkout cria pedido com status=aguardando_pagamento e grava historico inicial (from_status=None, to_status=aguardando_pagamento, actor_type=system) na mesma transacao; replay de idempotencia nao cria novo pedido/debito/historico nem muda status (mantem contrato existente); transition_status valida estado/transicao, aplica status+historico+auditoria ORDER_STATUS_CHANGED na mesma transacao; list_status_history; to_public_response limita exposicao publica.
+- backend/app/api/v1/endpoints/admin_orders.py: GET /admin/orders e /{id} incluem status/updated_at; POST /admin/orders/{id}/status (transicao, auth admin + CSRF existente); GET /admin/orders/{id}/status-history (auth admin).
+- backend/app/api/v1/endpoints/checkout.py: GET /store/orders/{id} passou a retornar PublicOrderResponse (status + updated_at + snapshot de itens/totais; sem nome/email/token/hash/nota/ator/historico).
+- backend/app/repositories/order.py: sem mudanca estrutural necessaria (listagens/itens mantidas).
+
+4) Migration (0013)
+- backend/app/db/migrations/versions/0013_order_status.py
+- upgrade(): adiciona orders.status (String(40), nullable=False, server_default='aguardando_pagamento'), cria indice ix_orders_status, backfill para aguardando_pagamento em linhas existentes, cria tabela order_status_history + indices ix_order_status_history_order_id/created_at.
+- downgrade(): remove indices/tabela de historico e depois indice/coluna status de orders (ordem inversa).
+- Backfill nao cria historico inventado para pedidos antigos (conforme missao).
+
+5) Testes / validacoes executadas (evidencia real)
+- Comandos focados (SQLite padrao dos testes, sem TEST_DATABASE_URL/DATABASE_URL):
+  cd C:\Loja_estatica\App\backend
+  python -m pytest tests/api/test_order_status.py tests/api/test_checkout.py tests/api/test_admin_orders.py tests/integration/test_order_service.py tests/integration/test_order_model.py -q
+  Resultado: 27 passed, 1 warning in 47.11s
+
+- Suite completa backend (SQLite padrao dos testes, sem TEST_DATABASE_URL/DATABASE_URL):
+  cd C:\Loja_estatica\App\backend
+  python -m pytest -q
+  Resultado: 174 passed, 1 warning in 302.48s (0:05:02)
+  Warning: FastAPI/Starlette TestClient deprec. httpx (ambiente), nao relacionado a missao.
+
+- Validacao da migration 0013 em SQLite temporario (sem PostgreSQL/BancoLoja):
+  cd C:\Loja_estatica\App\backend
+  $tmp = Join-Path $env:TEMP 'opencode\m082_order_status.db'
+  $env:DATABASE_URL = "sqlite:///$tmp"
+  python -m alembic upgrade head
+  python -m alembic current
+  python -m alembic check
+  python -m alembic downgrade -1
+  python -m alembic current
+  python -m alembic upgrade head
+  python -m alembic current
+  (remove tmp)
+  Resultado observado:
+    0013 (head)
+    No new upgrade operations detected.
+    0012
+    0013 (head)
+    TMP_REMOVED=True
+
+6) Cobertura dos criterios da missao
+- Nascimento do pedido em aguardando_pagamento + historico inicial: COBERTO (API + servico + modelo).
+- Caminho feliz ate entregue: COBERTO (test_order_status).
+- Pronta entrega (pula producao): COBERTO.
+- Com ajuste (aguardando_aprovacao_cliente -> em_producao -> aguardando_aprovacao_cliente -> producao_concluida): COBERTO.
+- Transicao invalida 409 e sem efeito colateral: COBERTO.
+- Estado inexistente 422: COBERTO.
+- Auth admin exigida (transicao/historico/listagem/detalhe): COBERTO (testes existentes + novos).
+- Historico registra de/para, ator, data/hora, nota: COBERTO.
+- Idempotencia nao duplica pedido nem historico: COBERTO (test_checkout_idempotency existente + novo teste de historico no replay).
+- Consulta publica mostra status/updated_at sem nota/ator/historico/dados internos: COBERTO.
+- Relatorios/CSV admin de pedidos: NAO havia endpoint/CSV de listagem de pedidos; relatorio de vendas existente permanece agregado por dia (sem coluna de pedido) e regra de faturamento inalterada. OrderResponse admin (listagem/detalhe) inclui status.
+
+7) Documentacao atualizada
+- docs/07_API.md: endpoints admin de status/historico, maquina de estados D-11, erros 409/422, consulta publica PublicOrderResponse.
+- docs/DECISOES.md: D-11 formalizada/aprovada (Missao 4, 2026-12-15) com estados/transicoes/regras.
+- STATUS_DO_PROJETO.md: atualizado para refletir Missao 4, suite 174 passed e referencia a este relatorio.
+- Este relatorio: Relatorio_0.82.txt (raiz do App).
+
+8) Arquivos alterados/criados (missao)
+- backend/app/models/order.py (M)
+- backend/app/models/order_status_history.py (A)
+- backend/app/models/__init__.py (M)
+- backend/app/schemas/order.py (M)
+- backend/app/repositories/order_status_history.py (A)
+- backend/app/repositories/order.py (sem mudanca funcional necessaria)
+- backend/app/services/order.py (M)
+- backend/app/api/v1/endpoints/admin_orders.py (M)
+- backend/app/api/v1/endpoints/checkout.py (M)
+- backend/app/db/migrations/versions/0013_order_status.py (A)
+- backend/tests/api/test_order_status.py (A)
+- backend/tests/api/test_admin_orders.py (M)
+- backend/tests/api/test_checkout.py (M)
+- backend/tests/integration/test_order_service.py (M)
+- backend/tests/integration/test_order_model.py (M)
+- docs/07_API.md (M)
+- docs/DECISOES.md (M)
+- STATUS_DO_PROJETO.md (M)
+- Relatorio_0.82.txt (A)
+
+9) Riscos / pendencias (fora do escopo)
+- Pagamento real (Mercado Pago/webhook) nao implementado; nenhuma transicao automatica por gateway.
+- Reserva de estoque / expiracao automatica (D-05/agendador) nao implementadas.
+- Reembolso, devolucao de estoque, CDC e cancelamento pos-producao dependem de decisoes futuras (D-06).
+- Relatorio de vendas permanece agregado (regra de faturamento inalterada); nao existe CSV de pedidos para incluir coluna de status.
+- Validacao foi em SQLite (padrao dos testes) e migration em SQLite temporario; nao foi usado PostgreSQL real/BancoLoja.
+
+10) Confirmacao final
+- Nao houve commit/push/merge.
+- Nao houve leitura de backend/.env.
+- Nao houve uso de PostgreSQL real/BancoLoja/SQL manual.

@@ -1,4 +1,4 @@
-import sys
+﻿import sys
 import uuid
 
 import pytest
@@ -14,6 +14,7 @@ from app.models.inventory import Inventory
 from app.models.inventory_movement import InventoryMovement
 from app.models.order import Order
 from app.models.order_item import OrderItem
+from app.models.order_status_history import OrderStatusHistory
 from app.models.product import Product
 from app.models.product_variant import ProductVariant
 from app.models.user import Role as UserRole, User, UserSession
@@ -28,6 +29,7 @@ def _release_fixture_resources(original_error: Exception | None) -> None:
         with SessionLocal() as db:
             try:
                 db.query(AuditEvent).delete()
+                db.query(OrderStatusHistory).delete()
                 db.query(OrderItem).delete()
                 db.query(Order).delete()
                 db.query(InventoryMovement).delete()
@@ -121,6 +123,7 @@ def test_checkout_is_public_and_returns_token(checkout_data) -> None:
     assert response.status_code == 201
     payload = response.json()
     assert payload["access_token"]
+    assert payload["order"]["status"] == "aguardando_pagamento"
     assert payload["order"]["subtotal_cents"] == 5000
     assert payload["order"]["discount_cents"] == 500
     assert payload["order"]["total_cents"] == 4500
@@ -128,6 +131,13 @@ def test_checkout_is_public_and_returns_token(checkout_data) -> None:
     with SessionLocal() as db:
         assert db.query(Inventory).one().quantity == 2
         assert db.query(Coupon).one().used_count == 1
+        order = db.query(Order).one()
+        assert order.status == "aguardando_pagamento"
+        history = db.query(OrderStatusHistory).order_by(OrderStatusHistory.created_at).all()
+        assert len(history) == 1
+        assert history[0].from_status is None
+        assert history[0].to_status == "aguardando_pagamento"
+        assert history[0].actor_type == "system"
 
 
 def test_checkout_rejects_invalid_customer(checkout_data) -> None:
@@ -172,8 +182,15 @@ def test_visitor_can_query_order_with_token(checkout_data) -> None:
     )
 
     assert response.status_code == 200
-    assert response.json()["id"] == order_id
-    assert response.json()["items"][0]["product_name"] == "Camiseta"
+    response_body = response.json()
+    assert response_body["id"] == order_id
+    assert response_body["status"] == "aguardando_pagamento"
+    assert response_body["updated_at"]
+    assert response_body["items"][0]["product_name"] == "Camiseta"
+    assert "customer_email" not in response_body
+    assert "customer_name" not in response_body
+    assert "access_token" not in response_body
+    assert "access_token_hash" not in response_body
 
 
 def test_visitor_query_rejects_wrong_or_missing_token(checkout_data) -> None:
@@ -188,3 +205,5 @@ def test_visitor_query_rejects_wrong_or_missing_token(checkout_data) -> None:
 
     assert wrong.status_code == 404
     assert missing.status_code == 422
+
+

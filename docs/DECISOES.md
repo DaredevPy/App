@@ -35,18 +35,24 @@
 - Status: pendente.
 
 ### D-11. Status do pedido e transições
-- Impacta: `03_REGRAS_DE_NEGOCIO.md`, `05_MODELO_DE_DADOS.md`, `07_API.md`, testes.
-- Proposta inicial em `03_REGRAS_DE_NEGOCIO.md`, seção 3.
-- Proposta detalhada em `11_ESTADOS_E_CICLO_DO_PEDIDO.md`, explicitamente
-  pendente de aprovação: versão 0.1 (M-072, 2026-12-02) e refinamento 0.2
-  (M-072A, 2026-12-03).
-- Abrange: estados do pedido, estados da tentativa de pagamento, situação de
-  conciliação financeira, transições permitidas e proibidas, reembolso e
-  chargeback, idempotência e retenção de chaves, eventos duplicados/fora de
-  ordem, coordenação com o provedor (Outbox) e conflito entre pagamento tardio e
-  expiração da reserva (D-05).
-- Status: pendente (proposta refinada apresentada; nenhuma transição aprovada).
-
+- Data: 2026-12-15 (Missão 4, formalização conforme decisão do PO)
+- Status: aprovada (máquina de estados do pedido, conforme abaixo). Webhook/pagamento automático, reserva D-05, agendador e reembolso continuam fora desta decisão/implementação.
+- Impacta: `03_REGRAS_DE_NEGOCIO.md`, `05_MODELO_DE_DADOS.md`, `07_API.md`, testes, migrations.
+- Estados (valor persistido em `snake_case`): `aguardando_pagamento` (inicial), `pagamento_confirmado`, `aguardando_inicio_producao`, `em_producao`, `aguardando_aprovacao_cliente` (quando aplicável), `producao_concluida`, `preparando_envio`, `enviado`, `entregue` (terminal), `cancelado` (terminal), `expirado` (terminal).
+- Transições válidas:
+  - `aguardando_pagamento` -> `pagamento_confirmado`, `cancelado`, `expirado`
+  - `pagamento_confirmado` -> `aguardando_inicio_producao`, `preparando_envio` (pronta entrega pula produção), `cancelado`
+  - `aguardando_inicio_producao` -> `em_producao`, `cancelado`
+  - `em_producao` -> `aguardando_aprovacao_cliente`, `producao_concluida`
+  - `aguardando_aprovacao_cliente` -> `em_producao` (rodada de ajuste), `producao_concluida`
+  - `producao_concluida` -> `preparando_envio`
+  - `preparando_envio` -> `enviado`
+  - `enviado` -> `entregue`
+  - `entregue`, `cancelado`, `expirado` -> nenhuma
+- Regras: qualquer outra transição é inválida (409 `INVALID_STATUS_TRANSITION`, sem efeito colateral). Estado inexistente no payload = 422. Toda transição grava histórico na mesma transação (de/para, ator admin, nota opcional, data/hora). Criação do pedido grava histórico inicial (`null` -> `aguardando_pagamento`, ator sistema). Cancelamento nesta missão só antes da produção e não devolve estoque nem dinheiro (reembolso/CDC pendentes, D-06). `expirado` só sai de `aguardando_pagamento` e só por ação manual do admin (sem agendador). Nenhuma transição é disparada por gateway/webhook/relógio nesta missão.
+- Backfill (migration 0013): pedidos antigos recebem `aguardando_pagamento` sem linha de histórico inventada (pagamento nunca confirmado por gateway).
+- Aprovado por: Product Owner (Renato), registrado na Missão 4 (2026-12-15).
+- Documentos atualizados: `docs/07_API.md`, `docs/DECISOES.md`, `STATUS_DO_PROJETO.md`.
 ### D-12. Propagação de `store_id` nas tabelas comerciais
 - Impacta: `05_MODELO_DE_DADOS.md`.
 - Perguntas: as tabelas de pedido, estoque e catálogo já carregam `store_id` ou isso entra em fase futura?

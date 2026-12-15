@@ -282,17 +282,60 @@ Registrar aqui, a cada missão, o contrato de cada endpoint criado: método, rot
 - Sem o cabeçalho, o comportamento é o checkout comum.
 - O frontend envia a chave em cada tentativa de compra.
 
-### Consulta pública do pedido (M-025)
+### Consulta pública do pedido (M-025 / Missão 4)
 
-- `GET /api/v1/store/orders/{id}` com cabeçalho obrigatório `X-Order-Token`; saída 200 `OrderResponse`.
-- Token é comparado como hash com `hmac.compare_digest`; nunca é aceito pela URL.
-- Token inválido ou pedido inexistente retorna 404 `ORDER_NOT_FOUND`; cabeçalho ausente retorna 422.
+- GET /api/v1/store/orders/{id} com cabe?alho obrigatório X-Order-Token; saída 200 PublicOrderResponse.
+- A resposta pública expõe: id, status, subtotal_cents, discount_cents, 	otal_cents, coupon_code, created_at, updated_at e items (snapshot: nome/SKU/cor/tamanho/pre?o/quantidade/total da linha).
+- A resposta pública **não** expõe customer_name, customer_email, token/hash, nota interna, ator nem hist?rico completo.
+- Token ? comparado como hash com hmac.compare_digest; nunca ? aceito pela URL.
+- Token inválido ou pedido inexistente retorna 404 ORDER_NOT_FOUND; cabeçalho ausente retorna 422.
+### Pedidos administrativos (M-026 / Miss?o 4)
 
-### Pedidos administrativos (M-026)
+- GET /api/v1/admin/orders: requer sess?o administrativa; lista pedidos mais recentes primeiro com items, 	otal, page e page_size. Cada item inclui status e updated_at.
+- GET /api/v1/admin/orders/{id}: requer sess?o administrativa; retorna OrderResponse (inclui status e updated_at).
+- POST /api/v1/admin/orders/{id}/status: requer sess?o administrativa e CSRF (X-CSRF-Token). Corpo {"status": "<estado>", "note": "opcional"}. Valida a transi??o na m?quina de estados (D-11), grava hist?rico e atualiza o pedido na mesma transa??o. Retorna 200 com OrderResponse atualizado.
+- GET /api/v1/admin/orders/{id}/status-history: requer sess?o administrativa; retorna {"items": [...]} em ordem cronol?gica. Cada item exp?e rom_status, 	o_status, ctor_type, ctor_email, 
+ote e created_at (sem expor ctor_id).
+- Hash do token de visitante nunca ? exposto nas respostas.
 
-- `GET /api/v1/admin/orders`: requer sessão administrativa; lista pedidos mais recentes primeiro com `items`, `total`, `page` e `page_size`.
-- `GET /api/v1/admin/orders/{id}`: requer sessão administrativa; retorna `OrderResponse`.
-- Hash do token de visitante nunca é exposto nas respostas.
+#### Estados do pedido (D-11, Miss?o 4)
+
+Valores persistidos em snake_case:
+
+- guardando_pagamento (estado inicial de todo pedido novo)
+- pagamento_confirmado
+- guardando_inicio_producao
+- em_producao
+- guardando_aprovacao_cliente (quando aplic?vel)
+- producao_concluida
+- preparando_envio
+- enviado
+- entregue (terminal)
+- cancelado (terminal)
+- expirado (terminal)
+
+Transi??es v?lidas:
+
+- guardando_pagamento -> pagamento_confirmado, cancelado, expirado
+- pagamento_confirmado -> guardando_inicio_producao, preparando_envio (pronta entrega pula produ??o), cancelado
+- guardando_inicio_producao -> em_producao, cancelado
+- em_producao -> guardando_aprovacao_cliente, producao_concluida
+- guardando_aprovacao_cliente -> em_producao (rodada de ajuste), producao_concluida
+- producao_concluida -> preparando_envio
+- preparando_envio -> enviado
+- enviado -> entregue
+- entregue, cancelado, expirado -> nenhuma (terminais)
+
+Regras:
+
+- Transi??o inv?lida retorna 409 INVALID_STATUS_TRANSITION, com mensagem clara em portugu?s informando estado de origem e destino tentado; nenhum estado/hist?rico ? gravado.
+- Estado inexistente no payload retorna 422 INVALID_ORDER_STATUS.
+- expirado s? sai de guardando_pagamento e, nesta miss?o, s? por a??o manual do admin (sem agendador/expira??o autom?tica).
+- Cancelamento nesta miss?o s? existe antes da produ??o (conforme transi??es acima). N?o h? reembolso, estorno de estoque nem l?gica de CDC; mudar para cancelado n?o devolve estoque nem dinheiro (miss?o futura, depende de D-06).
+- Toda transi??o grava hist?rico na mesma transa??o: pedido, estado anterior, estado novo, ator admin autenticado (id/e-mail no padr?o de auditoria), nota opcional e data/hora.
+- Cria??o do pedido grava a primeira linha de hist?rico (rom_status = null, 	o_status = aguardando_pagamento, ctor_type = system).
+- Replay de idempot?ncia n?o cria nova linha de hist?rico nem muda estado.
+- Pedidos antigos (anteriores ? migration 0013) recebem guardando_pagamento no backfill, sem linha de hist?rico inventada.
 
 ### Filtros e paginação (M-031)
 

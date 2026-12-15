@@ -1,4 +1,4 @@
-import uuid
+﻿import uuid
 
 import pytest
 
@@ -8,6 +8,7 @@ from app.models.category import Category
 from app.models.coupon import Coupon
 from app.models.inventory import Inventory
 from app.models.order import Order
+from app.models.order_status_history import OrderStatusHistory
 from app.models.product import Product
 from app.models.product_variant import ProductVariant
 from app.repositories.order import OrderRepository
@@ -71,6 +72,7 @@ def test_checkout_persists_snapshot_and_debits_stock(db_session) -> None:
 
     order = db_session.get(Order, result.order.id)
     assert order.customer_email == "cliente@example.com"
+    assert order.status == "aguardando_pagamento"
     assert order.subtotal_cents == 3980
     assert order.discount_cents == 398
     assert order.total_cents == 3582
@@ -84,6 +86,11 @@ def test_checkout_persists_snapshot_and_debits_stock(db_session) -> None:
     coupon = db_session.query(Coupon).filter_by(code="DEZ").one()
     assert coupon.used_count == 1
     assert db_session.query(AuditEvent).filter_by(event_type="ORDER_CREATED").count() == 1
+    history = db_session.query(OrderStatusHistory).filter_by(order_id=order.id).all()
+    assert len(history) == 1
+    assert history[0].from_status is None
+    assert history[0].to_status == "aguardando_pagamento"
+    assert history[0].actor_type == "system"
     assert result.access_token
 
 
@@ -98,6 +105,7 @@ def test_checkout_rolls_back_when_stock_is_insufficient(db_session) -> None:
     assert db_session.query(Order).count() == 0
     assert db_session.query(Inventory).one().quantity == 1
     assert db_session.query(Coupon).one().used_count == 0
+    assert db_session.query(OrderStatusHistory).count() == 0
 
 
 def test_checkout_rejects_unknown_coupon_without_side_effects(db_session) -> None:
@@ -109,3 +117,4 @@ def test_checkout_rejects_unknown_coupon_without_side_effects(db_session) -> Non
     assert error.value.code == "COUPON_NOT_FOUND"
     assert db_session.query(Order).count() == 0
     assert db_session.query(Inventory).one().quantity == 5
+    assert db_session.query(OrderStatusHistory).count() == 0

@@ -1,4 +1,4 @@
-import uuid
+﻿import uuid
 
 import pytest
 from fastapi.testclient import TestClient
@@ -15,6 +15,7 @@ from app.models.inventory_movement import InventoryMovement
 from app.models.login_attempt import LoginAttempt
 from app.models.order import Order
 from app.models.order_item import OrderItem
+from app.models.order_status_history import OrderStatusHistory
 from app.models.product import Product
 from app.models.product_variant import ProductVariant
 from app.models.user import Role, User, UserSession
@@ -30,6 +31,7 @@ def clean_db():
     yield
     with SessionLocal() as db:
         db.query(AuditEvent).delete()
+        db.query(OrderStatusHistory).delete()
         db.query(OrderItem).delete()
         db.query(Order).delete()
         db.query(InventoryMovement).delete()
@@ -138,12 +140,14 @@ def test_admin_lists_and_reads_order_snapshot(clean_db) -> None:
     assert body["total"] == 1
     assert body["items"][0]["id"] == order_id
     assert body["items"][0]["customer_email"] == "cliente@example.com"
+    assert body["items"][0]["status"] == "aguardando_pagamento"
     assert detail.status_code == 200
     body = detail.json()
     item = body["items"][0]
     assert item["variant_sku"] == "ADMIN-PEDIDO"
     assert item["product_name"] == "Camiseta"
     assert item["line_total_cents"] == 2000
+    assert body["status"] == "aguardando_pagamento"
     assert body["subtotal_cents"] == 2000
     assert body["discount_cents"] == 200
     assert body["total_cents"] == 1800

@@ -1,6 +1,6 @@
 # Status do Projeto
 
-> Atualizado em: 13/12/2026
+> Atualizado em: 15/12/2026
 > Fase atual: **8. Homologação**
 > Referência do estado real: Git e código. Se este arquivo divergir do repositório, o repositório vence. Corrija este arquivo.
 
@@ -16,6 +16,8 @@ Fase 1 concluída. Fase 2 concluída com autenticação, sessões, proteção ad
 **Validação em PostgreSQL real (2026-12-13):** o Product Owner confirmou `TEST_DB_SUITE` e `TEST_DB_MIGRATIONS` como bancos distintos, exclusivos de teste, sem dados reais e sem uso por outro processo, e autorizou as 3 frentes. Resultado real: migrations `0011` aplicadas/revertidas em `TEST_DB_MIGRATIONS` (`upgrade head` → `0011`, `check` sem novas operações, `downgrade -1` → `0010`, `upgrade head` → `0011`); suíte backend com **155 passed** em PostgreSQL real em 169,94 s; concorrência HTTP real com a mesma `Idempotency-Key` criou **1 pedido**, mesmo id, **1 débito de estoque** e token da 2ª resposta válido. Evidência em `Relatorio_0.77.txt`. Nenhum código, teste, migration ou decisão foi alterado; revisão humana pendente.
 
 **Endurecimento da idempotência (2026-12-13):** hash SHA-256 do payload canônico guardado em `orders.idempotency_payload_hash` (migration `0012`); mesma chave com payload diferente retorna 409 `IDEMPOTENCY_KEY_REUSED` sem novo pedido, débito ou rotação de token; pedidos antigos com hash nulo continuam com replay; a chave expira em 7 dias a partir de `orders.created_at`, com limpeza no uso e função de limpeza em lote. Suíte backend com **162 passed** no SQLite padrão; a validação em PostgreSQL real continua sendo a de 155 testes do `Relatorio_0.77.txt`. Evidência em `Relatorio_0.81.txt`.
+
+**Estados do pedido / D-11 (2026-12-15, Missão 4):** `orders.status` (`aguardando_pagamento` por padrão, indexado) + tabela `order_status_history` (de/para, ator, nota, created_at) via migration `0013_order_status` (backfill de pedidos antigos para `aguardando_pagamento` sem histórico inventado). Máquina de estados centralizada no serviço: transições válidas conforme D-11; inválida retorna 409 `INVALID_STATUS_TRANSITION` sem efeito colateral; estado inexistente 422. API admin (`POST /api/v1/admin/orders/{id}/status`, `GET /api/v1/admin/orders/{id}/status-history`) atrás da auth/CSRF existente. Consulta pública expõe `status` e `updated_at` sem dados internos. Cancelamento só antes da produção; sem reembolso/estorno/CDC/agendador/gateway nesta missão. Suíte backend: **174 passed** (SQLite padrão). Evidência em `Relatorio_0.82.txt`.
 
 ## Fase 1. Fundação
 
@@ -70,8 +72,8 @@ Fase 1 concluída. Fase 2 concluída com autenticação, sessões, proteção ad
 
 ## Fase 6. Comercial
 
-- [x] Pedidos com snapshot e checkout com débito atômico (M-022/M-024; status depende de D-11)
-- [~] Decisão D-11 (status do pedido): proposta em `docs/11_ESTADOS_E_CICLO_DO_PEDIDO.md`, refinada na M-072A, aguardando o Product Owner
+- [x] Pedidos com snapshot e checkout com débito atômico (M-022/M-024) e estados do pedido/histórico (D-11 / Missão 4)
+- [x] Decisão D-11 (status do pedido): formalizada na Missão 4 (2026-12-15) com máquina de estados, histórico, API admin e migration 0013; webhook/pagamento automático continuam pendentes
 - [ ] Mercado Pago em ambiente de testes
 - [ ] Webhook validado e idempotente
 - [x] Cupons com cálculo no backend e aplicação no carrinho (M-021)
@@ -100,14 +102,12 @@ Fase 1 concluída. Fase 2 concluída com autenticação, sessões, proteção ad
 ## Decisões pendentes que bloqueiam o próximo passo
 
 D-01, D-02, D-05, D-06, D-12 (modelo de chaves/dinheiro), D-13, D-14, D-15, D-16, D-17, D-18 e D-19 estão decididas (D-06 e D-13-D-19 formalizadas em 2026-12-08). Continuam pendentes: D-11 (status/transições formais do pedido, aprovação formal), avaliação jurídica do texto oficial da D-06, mecanismo de envio do WhatsApp (manual x automático, D-18), limite máximo geral da prorrogação de capacidade (D-15, além do pedido), D-03, D-04 (provedor de cálculo/transportadora), D-07, D-08, D-09, D-10 e o subitem de `store_id` nas tabelas comerciais (D-12). A criação do primeiro administrador ainda não tem decisão operacional; os testes criam o usuário diretamente no banco. Lista completa em `docs/DECISOES.md`.
+## Pr?xima miss?o sugerida
 
-## Próxima missão sugerida
-
-1. Revisão humana do pacote M-042/M-043, das decisões formalizadas em 2026-12-08 e dos relatórios `Relatorio_0.77.txt`, `Relatorio_0.78.txt` e `Relatorio_0.81.txt`.
-2. Missão futura para agendar a limpeza em lote das chaves de idempotência expiradas (nesta missão existe apenas a função testável, sem cron/agendador).
-3. Aprovação formal da D-11 (máquina de estados/transições), após revisão da proposta em `docs/11_ESTADOS_E_CICLO_DO_PEDIDO.md`.
-4. Definições pendentes: avaliação jurídica do texto oficial da D-06; mecanismo de envio do WhatsApp (D-18); limite máximo geral da prorrogação de capacidade (D-15).
-5. Depois das decisões correspondentes: Mercado Pago em testes, webhook idempotente, frete, backups/restauração e compra completa em homologação.
+1. Revisão humana da Missão 4 (D-11 / estados do pedido) e do `Relatorio_0.82.txt`, além do pacote M-042/M-043 e relatórios `0.77` a `0.81`.
+2. Miss?o futura para agendar a limpeza em lote das chaves de idempot?ncia expiradas (existe apenas a fun??o test?vel, sem cron/agendador).
+3. Defini??es pendentes: avalia??o jur?dica do texto oficial da D-06; mecanismo de envio do WhatsApp (D-18); limite m?ximo geral da prorroga??o de capacidade (D-15).
+4. Depois das decisões correspondentes: Mercado Pago em testes + webhook idempotente (respeitando D-11), reserva D-05, frete, backups/restauração e compra completa em homologação.
 
 ## Histórico de relatórios
 
@@ -165,3 +165,4 @@ D-01, D-02, D-05, D-06, D-12 (modelo de chaves/dinheiro), D-13, D-14, D-15, D-16
 | Relatorio_0.79.txt | Higiene de docs e README (escapes e Idempotency-Key opcional) | 2026-12-13 |
 | Relatorio_0.80.txt | Correção de resíduos de documentação antes do merge | 2026-12-13 |
 | Relatorio_0.81.txt | Missão 3 - Endurecimento da idempotência do checkout | 2026-12-13 |
+| Relatorio_0.82.txt | Missão 4 - Estados do pedido (D-11) | 2026-12-15 |

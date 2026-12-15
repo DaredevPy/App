@@ -1,10 +1,10 @@
-import uuid
+﻿import uuid
 
 from fastapi import APIRouter, Depends, Header
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
-from app.schemas.order import CheckoutInput, CheckoutResponse, OrderResponse
+from app.schemas.order import CheckoutInput, CheckoutResponse, PublicOrderResponse
 from app.services.order import OrderService
 
 router = APIRouter(prefix="/store", tags=["storefront"])
@@ -19,11 +19,12 @@ def checkout(
     return OrderService(db).checkout(payload, idempotency_key=idempotency_key)
 
 
-@router.get("/orders/{order_id}", response_model=OrderResponse)
+@router.get("/orders/{order_id}", response_model=PublicOrderResponse)
 def get_visitor_order(
     order_id: uuid.UUID,
     x_order_token: str = Header(alias="X-Order-Token"),
     db: Session = Depends(get_db),
-) -> OrderResponse:
-    order = OrderService(db).get_for_visitor(order_id, x_order_token)
-    return OrderService(db).to_response(order)
+) -> PublicOrderResponse:
+    service = OrderService(db)
+    order = service.get_for_visitor(order_id, x_order_token)
+    return service.to_public_response(order)

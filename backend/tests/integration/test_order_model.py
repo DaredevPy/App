@@ -1,4 +1,4 @@
-import uuid
+﻿import uuid
 
 import pytest
 from sqlalchemy.exc import IntegrityError
@@ -27,6 +27,7 @@ def test_order_stores_snapshot(db_session) -> None:
         id=uuid.uuid4(),
         customer_name="Cliente",
         customer_email="cliente@example.com",
+        status="aguardando_pagamento",
         subtotal_cents=2000,
         discount_cents=200,
         total_cents=1800,
@@ -55,6 +56,7 @@ def test_order_stores_snapshot(db_session) -> None:
     saved = db_session.get(Order, order.id)
     item = db_session.query(OrderItem).filter_by(order_id=order.id).one()
     assert saved.total_cents == 1800
+    assert saved.status == "aguardando_pagamento"
     assert item.product_name == "Produto"
     assert item.unit_price_cents == 1000
 
@@ -66,6 +68,7 @@ def test_access_token_hash_is_unique(db_session) -> None:
                 id=uuid.uuid4(),
                 customer_name="A",
                 customer_email="a@example.com",
+                status="aguardando_pagamento",
                 subtotal_cents=0,
                 discount_cents=0,
                 total_cents=0,
@@ -75,6 +78,7 @@ def test_access_token_hash_is_unique(db_session) -> None:
                 id=uuid.uuid4(),
                 customer_name="B",
                 customer_email="b@example.com",
+                status="aguardando_pagamento",
                 subtotal_cents=0,
                 discount_cents=0,
                 total_cents=0,

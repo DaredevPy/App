@@ -1,4 +1,4 @@
-import uuid
+﻿import uuid
 from datetime import date
 
 from fastapi import APIRouter, Depends, Query
@@ -7,7 +7,13 @@ from sqlalchemy.orm import Session
 from app.api.deps import AdminContext, get_current_admin
 from app.core.exceptions import ApiError
 from app.db.session import get_db
-from app.schemas.order import OrderListResponse, OrderResponse
+from app.schemas.order import (
+    OrderListResponse,
+    OrderResponse,
+    OrderStatusHistoryListResponse,
+    OrderStatusHistoryResponse,
+    OrderStatusTransitionInput,
+)
 from app.services.order import OrderService
 
 router = APIRouter(prefix="/admin/orders", tags=["orders"])
@@ -53,3 +59,36 @@ def get_order(
 ) -> OrderResponse:
     service = OrderService(db)
     return service.to_response(service.get(order_id))
+
+
+@router.post("/{order_id}/status", response_model=OrderResponse)
+def transition_order_status(
+    order_id: uuid.UUID,
+    payload: OrderStatusTransitionInput,
+    context: AdminContext = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+) -> OrderResponse:
+    service = OrderService(db)
+    order = service.transition_status(
+        order_id,
+        payload.status,
+        actor_id=context.user.id,
+        actor_email=context.user.email,
+        note=payload.note,
+    )
+    return service.to_response(order)
+
+
+@router.get(
+    "/{order_id}/status-history", response_model=OrderStatusHistoryListResponse
+)
+def list_order_status_history(
+    order_id: uuid.UUID,
+    context: AdminContext = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+) -> OrderStatusHistoryListResponse:
+    service = OrderService(db)
+    history = service.list_status_history(order_id)
+    return OrderStatusHistoryListResponse(
+        items=[service.to_history_response(entry) for entry in history]
+    )
