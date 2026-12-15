@@ -33,6 +33,9 @@ class Order(Base):
     total_cents: Mapped[int] = mapped_column(Integer)
     coupon_code: Mapped[str | None] = mapped_column(String(40), nullable=True)
     idempotency_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    idempotency_payload_hash: Mapped[str | None] = mapped_column(
+        String(64), nullable=True
+    )
     access_token_hash: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()

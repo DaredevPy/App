@@ -1,5 +1,6 @@
 import sys
 import uuid
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from fastapi.testclient import TestClient
@@ -97,6 +98,58 @@ def idempotency_checkout_data():
             )
             db.commit()
         yield str(variant_id)
+    finally:
+        active_error = sys.exc_info()[1]
+        _release_fixture_resources(
+            active_error if isinstance(active_error, Exception) else None
+        )
+
+
+@pytest.fixture
+def idempotency_multi_variant_data():
+    try:
+        Base.metadata.create_all(engine)
+        first_id = uuid.uuid4()
+        second_id = uuid.uuid4()
+        with SessionLocal() as db:
+            category = Category(id=uuid.uuid4(), name="Roupas", slug="roupas")
+            product = Product(
+                id=uuid.uuid4(), category_id=category.id, name="Camiseta"
+            )
+            first = ProductVariant(
+                id=first_id,
+                product_id=product.id,
+                sku="IDEMPOTENCIA-A",
+                price_cents=2500,
+                size="M",
+            )
+            second = ProductVariant(
+                id=second_id,
+                product_id=product.id,
+                sku="IDEMPOTENCIA-B",
+                price_cents=2500,
+                size="G",
+            )
+            db.add_all([category, product, first, second])
+            db.commit()
+            db.add_all(
+                [
+                    Inventory(
+                        id=uuid.uuid4(),
+                        variant_id=first_id,
+                        quantity=4,
+                        low_stock_threshold=1,
+                    ),
+                    Inventory(
+                        id=uuid.uuid4(),
+                        variant_id=second_id,
+                        quantity=4,
+                        low_stock_threshold=1,
+                    ),
+                ]
+            )
+            db.commit()
+        yield str(first_id), str(second_id)
     finally:
         active_error = sys.exc_info()[1]
         _release_fixture_resources(
@@ -202,3 +255,190 @@ def test_invalid_key_is_rejected(idempotency_checkout_data) -> None:
     with SessionLocal() as db:
         assert db.query(Order).count() == 0
         assert db.query(Inventory).one().quantity == 4
+
+
+def test_same_key_with_reordered_items_replays(
+    idempotency_multi_variant_data,
+) -> None:
+    first_id, second_id = idempotency_multi_variant_data
+    client = TestClient(create_app())
+    key = str(uuid.uuid4())
+    first_payload = {
+        "customer_name": "  Cliente Teste  ",
+        "customer_email": "Cliente@Example.com",
+        "items": [
+            {"variant_id": first_id, "quantity": 1},
+            {"variant_id": second_id, "quantity": 2},
+        ],
+        "coupon_code": None,
+    }
+    reordered_payload = {
+        "customer_name": "Cliente Teste",
+        "customer_email": "cliente@example.com",
+        "items": [
+            {"variant_id": second_id, "quantity": 2},
+            {"variant_id": first_id, "quantity": 1},
+        ],
+        "coupon_code": None,
+    }
+
+    first = post_checkout(client, first_payload, key)
+    second = post_checkout(client, reordered_payload, key)
+
+    assert first.status_code == 201
+    assert second.status_code == 201
+    assert first.json()["order"]["id"] == second.json()["order"]["id"]
+    with SessionLocal() as db:
+        assert db.query(Order).count() == 1
+        order = db.query(Order).one()
+        assert order.idempotency_payload_hash is not None
+        assert len(order.idempotency_payload_hash) == 64
+        assert all(
+            char in "0123456789abcdef"
+            for char in order.idempotency_payload_hash
+        )
+        quantities = {
+            row.variant_id: row.quantity for row in db.query(Inventory).all()
+        }
+        assert quantities[uuid.UUID(first_id)] == 3
+        assert quantities[uuid.UUID(second_id)] == 2
+        assert (
+            db.query(InventoryMovement).filter_by(movement_type="saida").count()
+            == 2
+        )
+
+
+def test_same_key_with_different_quantity_returns_conflict(
+    idempotency_checkout_data,
+) -> None:
+    client = TestClient(create_app())
+    key = str(uuid.uuid4())
+    original = body(idempotency_checkout_data)
+    changed = body(idempotency_checkout_data)
+    changed["items"] = [
+        {"variant_id": idempotency_checkout_data, "quantity": 1}
+    ]
+
+    first = post_checkout(client, original, key)
+    second = post_checkout(client, changed, key)
+
+    assert first.status_code == 201
+    assert second.status_code == 409
+    assert second.json()["error"]["code"] == "IDEMPOTENCY_KEY_REUSED"
+    with SessionLocal() as db:
+        assert db.query(Order).count() == 1
+        assert db.query(Inventory).one().quantity == 2
+        assert (
+            db.query(InventoryMovement).filter_by(movement_type="saida").count()
+            == 1
+        )
+        assert db.query(Coupon).one().used_count == 1
+
+    order_id = first.json()["order"]["id"]
+    lookup = client.get(
+        f"/api/v1/store/orders/{order_id}",
+        headers={"X-Order-Token": first.json()["access_token"]},
+    )
+    assert lookup.status_code == 200
+
+
+def test_same_key_with_different_email_returns_conflict(
+    idempotency_checkout_data,
+) -> None:
+    client = TestClient(create_app())
+    key = str(uuid.uuid4())
+    original = body(idempotency_checkout_data)
+    changed = body(idempotency_checkout_data)
+    changed["customer_email"] = "outro@example.com"
+
+    first = post_checkout(client, original, key)
+    second = post_checkout(client, changed, key)
+
+    assert first.status_code == 201
+    assert second.status_code == 409
+    assert second.json()["error"]["code"] == "IDEMPOTENCY_KEY_REUSED"
+    with SessionLocal() as db:
+        assert db.query(Order).count() == 1
+        assert db.query(Inventory).one().quantity == 2
+
+
+def test_legacy_order_without_payload_hash_replays(
+    idempotency_checkout_data,
+) -> None:
+    client = TestClient(create_app())
+    key = str(uuid.uuid4())
+    with SessionLocal() as db:
+        legacy = Order(
+            id=uuid.uuid4(),
+            customer_name="Cliente Antigo",
+            customer_email="antigo@example.com",
+            subtotal_cents=2500,
+            discount_cents=0,
+            total_cents=2500,
+            coupon_code=None,
+            idempotency_key=key,
+            idempotency_payload_hash=None,
+            access_token_hash=uuid.uuid4().hex + uuid.uuid4().hex,
+        )
+        db.add(legacy)
+        db.commit()
+        legacy_id = legacy.id
+
+    response = post_checkout(client, body(idempotency_checkout_data), key)
+
+    assert response.status_code == 201
+    assert response.json()["order"]["id"] == str(legacy_id)
+    assert response.json()["order"]["customer_name"] == "Cliente Antigo"
+    with SessionLocal() as db:
+        assert db.query(Order).count() == 1
+        assert db.query(Inventory).one().quantity == 4
+        assert db.query(InventoryMovement).count() == 0
+
+
+def test_expired_key_clears_old_order_and_creates_new_purchase(
+    idempotency_checkout_data,
+) -> None:
+    client = TestClient(create_app())
+    key = str(uuid.uuid4())
+    now = datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0)
+    old_created = now - timedelta(days=8)
+    with SessionLocal() as db:
+        old_order = Order(
+            id=uuid.uuid4(),
+            customer_name="Cliente Antigo",
+            customer_email="antigo@example.com",
+            subtotal_cents=2500,
+            discount_cents=0,
+            total_cents=2500,
+            coupon_code=None,
+            idempotency_key=key,
+            idempotency_payload_hash="a" * 64,
+            access_token_hash=uuid.uuid4().hex + uuid.uuid4().hex,
+            created_at=old_created,
+            updated_at=old_created,
+        )
+        db.add(old_order)
+        db.commit()
+        old_id = old_order.id
+
+    response = post_checkout(client, body(idempotency_checkout_data), key)
+
+    assert response.status_code == 201
+    new_id = response.json()["order"]["id"]
+    assert new_id != str(old_id)
+    with SessionLocal() as db:
+        old_order = db.get(Order, old_id)
+        assert old_order.idempotency_key is None
+        assert old_order.idempotency_payload_hash is None
+        assert old_order.customer_name == "Cliente Antigo"
+        assert old_order.total_cents == 2500
+        assert old_order.updated_at == old_created
+        new_order = db.get(Order, uuid.UUID(new_id))
+        assert new_order.idempotency_key == key
+        assert new_order.idempotency_payload_hash is not None
+        assert db.query(Order).count() == 2
+        assert db.query(Inventory).one().quantity == 2
+        assert (
+            db.query(InventoryMovement).filter_by(movement_type="saida").count()
+            == 1
+        )

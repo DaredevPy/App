@@ -1,7 +1,10 @@
+import hashlib
 import hmac
+import json
 import uuid
+from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -23,6 +26,46 @@ from app.schemas.order import (
 from app.services.cart import CartService
 from app.services.inventory import InventoryService
 
+IDEMPOTENCY_RETENTION = timedelta(days=7)
+
+
+def _canonical_payload(payload: CheckoutInput) -> dict[str, object]:
+    """Representacao canonica usada para detectar reuso da mesma chave."""
+    coupon_code = (
+        payload.coupon_code.strip().upper()
+        if payload.coupon_code is not None
+        else None
+    )
+    items = sorted(
+        (
+            {"variant_id": str(item.variant_id), "quantity": item.quantity}
+            for item in payload.items
+        ),
+        key=lambda item: item["variant_id"],
+    )
+    return {
+        "customer_name": payload.customer_name.strip(),
+        "customer_email": payload.customer_email.strip().lower(),
+        "coupon_code": coupon_code,
+        "items": items,
+    }
+
+
+def _payload_hash(payload: CheckoutInput) -> str:
+    serialized = json.dumps(
+        _canonical_payload(payload),
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+    )
+    return hashlib.sha256(serialized.encode("utf-8")).hexdigest()
+
+
+def _as_utc(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
 
 class OrderService:
     def __init__(self, db: Session) -> None:
@@ -36,10 +79,14 @@ class OrderService:
         self, payload: CheckoutInput, *, idempotency_key: str | None = None
     ) -> CheckoutResponse:
         key = self._normalize_idempotency_key(idempotency_key)
+        payload_hash = _payload_hash(payload) if key is not None else None
+
         if key is not None:
             existing = self._find_by_idempotency_key(key)
             if existing is not None:
-                return self._replay(existing)
+                replayed = self._replay_existing(existing, payload_hash)
+                if replayed is not None:
+                    return replayed
 
         if "@" not in payload.customer_email or "." not in payload.customer_email:
             raise ApiError(
@@ -65,6 +112,7 @@ class OrderService:
                     total_cents=validation.total_cents,
                     coupon_code=validation.coupon_code,
                     idempotency_key=key,
+                    idempotency_payload_hash=payload_hash,
                     access_token_hash=hash_token(access_token),
                 )
             )
@@ -118,7 +166,9 @@ class OrderService:
             if key is not None:
                 existing = self._find_by_idempotency_key(key)
                 if existing is not None:
-                    return self._replay(existing)
+                    replayed = self._replay_existing(existing, payload_hash)
+                    if replayed is not None:
+                        return replayed
             raise
         except Exception:
             self.db.rollback()
@@ -149,6 +199,69 @@ class OrderService:
 
     def _find_by_idempotency_key(self, key: str) -> Order | None:
         return self.db.scalar(select(Order).where(Order.idempotency_key == key))
+
+    def _replay_existing(
+        self, existing: Order, payload_hash: str | None
+    ) -> CheckoutResponse | None:
+        if self._is_key_expired(existing):
+            self._clear_idempotency(existing)
+            return None
+        self._ensure_same_payload(existing, payload_hash)
+        return self._replay(existing)
+
+    def _is_key_expired(self, order: Order) -> bool:
+        if order.created_at is None:
+            return False
+        expires_at = _as_utc(order.created_at) + IDEMPOTENCY_RETENTION
+        return datetime.now(timezone.utc) >= expires_at
+
+    def _clear_idempotency(self, order: Order) -> None:
+        # Mantem updated_at intacto: a limpeza nao altera outros campos do pedido.
+        self.db.execute(
+            update(Order)
+            .where(Order.id == order.id)
+            .values(
+                idempotency_key=None,
+                idempotency_payload_hash=None,
+                updated_at=Order.updated_at,
+            )
+            .execution_options(synchronize_session=False)
+        )
+
+    def _ensure_same_payload(
+        self, existing: Order, payload_hash: str | None
+    ) -> None:
+        stored_hash = existing.idempotency_payload_hash
+        if stored_hash is None or payload_hash is None:
+            # Pedido criado antes do hash: replay por compatibilidade.
+            return
+        if not hmac.compare_digest(stored_hash, payload_hash):
+            raise ApiError(
+                status_code=409,
+                code="IDEMPOTENCY_KEY_REUSED",
+                message=(
+                    "Esta chave de idempotencia ja foi usada em uma compra "
+                    "diferente. Use uma nova chave ou repita a compra original."
+                ),
+            )
+
+    def purge_expired_idempotency_keys(self) -> int:
+        cutoff = datetime.now(timezone.utc) - IDEMPOTENCY_RETENTION
+        result = self.db.execute(
+            update(Order)
+            .where(
+                Order.idempotency_key.is_not(None),
+                Order.created_at < cutoff,
+            )
+            .values(
+                idempotency_key=None,
+                idempotency_payload_hash=None,
+                updated_at=Order.updated_at,
+            )
+            .execution_options(synchronize_session=False)
+        )
+        self.db.commit()
+        return result.rowcount or 0
 
     def _replay(self, order: Order) -> CheckoutResponse:
         access_token = generate_session_token()

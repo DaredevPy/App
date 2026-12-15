@@ -15,6 +15,8 @@ Fase 1 concluída. Fase 2 concluída com autenticação, sessões, proteção ad
 
 **Validação em PostgreSQL real (2026-12-13):** o Product Owner confirmou `TEST_DB_SUITE` e `TEST_DB_MIGRATIONS` como bancos distintos, exclusivos de teste, sem dados reais e sem uso por outro processo, e autorizou as 3 frentes. Resultado real: migrations `0011` aplicadas/revertidas em `TEST_DB_MIGRATIONS` (`upgrade head` → `0011`, `check` sem novas operações, `downgrade -1` → `0010`, `upgrade head` → `0011`); suíte backend com **155 passed** em PostgreSQL real em 169,94 s; concorrência HTTP real com a mesma `Idempotency-Key` criou **1 pedido**, mesmo id, **1 débito de estoque** e token da 2ª resposta válido. Evidência em `Relatorio_0.77.txt`. Nenhum código, teste, migration ou decisão foi alterado; revisão humana pendente.
 
+**Endurecimento da idempotência (2026-12-13):** hash SHA-256 do payload canônico guardado em `orders.idempotency_payload_hash` (migration `0012`); mesma chave com payload diferente retorna 409 `IDEMPOTENCY_KEY_REUSED` sem novo pedido, débito ou rotação de token; pedidos antigos com hash nulo continuam com replay; a chave expira em 7 dias a partir de `orders.created_at`, com limpeza no uso e função de limpeza em lote. Suíte backend com **162 passed** no SQLite padrão; a validação em PostgreSQL real continua sendo a de 155 testes do `Relatorio_0.77.txt`. Evidência em `Relatorio_0.81.txt`.
+
 ## Fase 1. Fundação
 
 - [~] `AGENTS.md`, `CLAUDE.md`, `README.md`: criados, aguardando revisão; raiz real `App/` corrigida no `AGENTS.md` (M-043), README já correto
@@ -87,6 +89,7 @@ Fase 1 concluída. Fase 2 concluída com autenticação, sessões, proteção ad
 - [x] Pacote de revisão humana preparado (M-042)
 - [x] Higiene do repositório (M-043)
 - [x] Validação M-044/M-045 em PostgreSQL real (migrations, suíte backend e concorrência HTTP)
+- [x] Endurecimento da idempotência do checkout: hash do payload, 409 `IDEMPOTENCY_KEY_REUSED`, retenção de 7 dias e limpeza em lote (`Relatorio_0.81.txt`)
 - [~] Testes completos: backend em PostgreSQL real validado (155 testes); frontend e compra completa pendentes
 - [ ] Revisão de segurança
 - [ ] Backups e teste de restauração (D-09)
@@ -100,8 +103,8 @@ D-01, D-02, D-05, D-06, D-12 (modelo de chaves/dinheiro), D-13, D-14, D-15, D-16
 
 ## Próxima missão sugerida
 
-1. Revisão humana do pacote M-042/M-043, das decisões formalizadas em 2026-12-08 e do `Relatorio_0.77.txt`.
-2. Frontend: enviar `Idempotency-Key` (UUID) em cada tentativa de checkout.
+1. Revisão humana do pacote M-042/M-043, das decisões formalizadas em 2026-12-08 e dos relatórios `Relatorio_0.77.txt`, `Relatorio_0.78.txt` e `Relatorio_0.81.txt`.
+2. Missão futura para agendar a limpeza em lote das chaves de idempotência expiradas (nesta missão existe apenas a função testável, sem cron/agendador).
 3. Aprovação formal da D-11 (máquina de estados/transições), após revisão da proposta em `docs/11_ESTADOS_E_CICLO_DO_PEDIDO.md`.
 4. Definições pendentes: avaliação jurídica do texto oficial da D-06; mecanismo de envio do WhatsApp (D-18); limite máximo geral da prorrogação de capacidade (D-15).
 5. Depois das decisões correspondentes: Mercado Pago em testes, webhook idempotente, frete, backups/restauração e compra completa em homologação.
@@ -158,3 +161,7 @@ D-01, D-02, D-05, D-06, D-12 (modelo de chaves/dinheiro), D-13, D-14, D-15, D-16
 | Relatorio_0.75.txt | M-045 - Idempotência no checkout | 2026-12-09 |
 | Relatorio_0.76.txt | Validação da M-045 em PostgreSQL real (tentativa bloqueada) | 2026-12-10 |
 | Relatorio_0.77.txt | Validação da M-045 em PostgreSQL real (3 frentes concluídas) | 2026-12-13 |
+| Relatorio_0.78.txt | Frontend envia Idempotency-Key no checkout | 2026-12-13 |
+| Relatorio_0.79.txt | Higiene de docs e README (escapes e Idempotency-Key opcional) | 2026-12-13 |
+| Relatorio_0.80.txt | Correção de resíduos de documentação antes do merge | 2026-12-13 |
+| Relatorio_0.81.txt | Missão 3 - Endurecimento da idempotência do checkout | 2026-12-13 |

@@ -1,0 +1,198 @@
+RELATORIO 0.81
+=====================================================
+Missao: Missao 3 - Endurecimento da idempotencia do checkout
+Fase: 8 - Homologacao
+Inicio: 2026-12-13
+Conclusao: 2026-12-13
+Executado por: opencode/big-pickle (modelo big-pickle)
+Revisado por: pendente (revisao humana ainda nao realizada)
+Status final: CONCLUIDA
+
+1. OBJETIVO
+   Endurecer a idempotencia do checkout para distinguir replay legitimo de
+   reuso indevido da mesma Idempotency-Key, sem criar pedido nem debitar
+   estoque em caso de conflito. Entregas desta missao:
+   (1) hash SHA-256 do payload canonico guardado em orders;
+   (2) resposta 409 IDEMPOTENCY_KEY_REUSED quando a mesma chave chega com
+       conteudo diferente, sem rotacionar o token do pedido original;
+   (3) compatibilidade com pedidos antigos que nao possuem hash;
+   (4) retencao da chave por 7 dias a partir de orders.created_at;
+   (5) funcao de servico testavel de limpeza em lote das chaves expiradas;
+   (6) migration 0012, testes, documentacao e este relatorio.
+
+2. PRE-CONDICOES E LEITURA OBRIGATORIA
+   - Branch conferida: m-044-postgres.
+   - git status --short --branch no inicio: limpo, sem alteracoes pendentes.
+     Nada foi revertido, apagado ou commitado.
+   - Lidos antes de qualquer alteracao: AGENTS.md, STATUS_DO_PROJETO.md,
+     docs/00_PROCESSO_E_MISSOES.md, docs/07_API.md, docs/DECISOES.md,
+     Relatorio_0.75.txt, Relatorio_0.77.txt, Relatorio_0.78.txt,
+     Relatorio_0.80.txt e o codigo relevante de checkout, pedidos, estoque,
+     models, repositories, schemas, migrations 0011 e testes existentes.
+   - backend/.env nao foi lido, copiado, exibido ou alterado.
+   - As variaveis TEST_DATABASE_URL e DATABASE_URL estavam presentes no
+     ambiente do shell. Para cumprir a exigencia de SQLite padrao, elas foram
+     removidas apenas no escopo de cada comando de teste/validacao, sem
+     leitura, exibicao ou alteracao de seu conteudo.
+   - O codigo real encontrado (OrderService.checkout, model Order, migration
+     0011, testes de idempotencia) estava compativel com o contexto da missao.
+
+3. IMPLEMENTACAO
+
+   3.1 Modelo e migration 0012
+   - backend/app/models/order.py: nova coluna
+     idempotency_payload_hash: Mapped[str | None] = String(64), nullable.
+   - backend/app/db/migrations/versions/0012_idempotency_payload_hash.py:
+     revision "0012", down_revision "0011"; upgrade adiciona a coluna;
+     downgrade remove a coluna. Mesmo padrao de imports e estrutura da 0011.
+
+   3.2 Hash canonico do payload
+   - Em backend/app/services/order.py:
+     _canonical_payload monta customer_name (strip), customer_email
+     (strip + minusculas), coupon_code (strip + maiusculas ou nulo) e items
+     com variant_id como string e quantity, ordenados por variant_id.
+     _payload_hash serializa com json.dumps(sort_keys=True,
+     separators=(",", ":"), ensure_ascii=False) e aplica SHA-256 hex.
+   - O hash so e calculado quando a chave e valida, e e gravado no pedido
+     criado junto com idempotency_key.
+
+   3.3 Replay, conflito e compatibilidade
+   - _replay_existing centraliza o tratamento de um pedido existente com a
+     mesma chave: verifica expiracao, compara o hash e decide entre replay
+     ou conflito.
+   - _ensure_same_payload usa hmac.compare_digest. Hash armazenado nulo
+     (pedido antigo) mantem o replay por compatibilidade. Hash diferente
+     retorna 409 IDEMPOTENCY_KEY_REUSED com mensagem clara em portugues,
+     antes de qualquer novo pedido, debito ou rotacao de token.
+   - O mesmo tratamento foi aplicado no fallback de IntegrityError, para a
+     corrida de duas requisicoes com a mesma chave.
+
+   3.4 Retencao de 7 dias
+   - IDEMPOTENCY_RETENTION = timedelta(days=7); _is_key_expired compara
+     created_at (normalizado para UTC) com o instante atual.
+   - Chave expirada: _clear_idempotency zera idempotency_key e
+     idempotency_payload_hash do pedido antigo via UPDATE, preservando
+     created_at, updated_at e todos os outros campos. Em seguida o checkout
+     segue como compra nova, criando novo pedido e debitando estoque.
+
+   3.5 Limpeza em lote
+   - OrderService.purge_expired_idempotency_keys limpa chave e hash de todos
+     os pedidos com chave preenchida e created_at anterior ao corte de
+     7 dias, retorna a contagem de linhas afetadas e comita a transacao.
+   - Nao ha cron, agendador, comando de console ou configuracao de TTL.
+
+4. TESTES
+   - Testes focados (SQLite padrao):
+       python -m pytest tests/api/test_checkout_idempotency.py
+         tests/integration/test_checkout_idempotency_race.py
+         tests/integration/test_idempotency_retention.py -q
+     Resultado real: 13 passed, 1 warning, em 25,14 s.
+   - Suite completa (SQLite padrao):
+       python -m pytest -q
+     Resultado real: 162 passed, 1 warning, em 238,61 s (0:03:58).
+   - Testes novos de API em tests/api/test_checkout_idempotency.py:
+       test_same_key_with_reordered_items_replays
+       test_same_key_with_different_quantity_returns_conflict
+       test_same_key_with_different_email_returns_conflict
+       test_legacy_order_without_payload_hash_replays
+       test_expired_key_clears_old_order_and_creates_new_purchase
+   - Teste novo de corrida em
+     tests/integration/test_checkout_idempotency_race.py:
+       test_duplicate_insert_with_mismatched_hash_returns_conflict
+   - Teste novo de limpeza em
+     tests/integration/test_idempotency_retention.py:
+       test_purge_expired_idempotency_keys_clears_only_expired
+   - Cobertura verificada nos testes: hash de 64 caracteres hexadecimais;
+     replay com itens reordenados, nome com espacos e e-mail com caixa
+     diferente; 409 sem novo pedido, sem novo debito e sem rotacao de token;
+     replay de pedido legado com hash nulo; pedido expirado tem chave e hash
+     limpos, updated_at preservado e nova compra criada; limpeza em lote
+     afeta apenas chaves expiradas e retorna a contagem correta.
+
+5. MIGRATION 0012 EM SQLITE TEMPORARIO
+   - Banco descartavel em
+     C:\Users\Python\AppData\Local\Temp\opencode\m081_migration.db,
+     com guarda que confirmou DATABASE_URL iniciando por "sqlite".
+   - Saidas reais:
+       current apos upgrade head: 0012 (head)
+       alembic check: No new upgrade operations detected.
+       current apos downgrade -1: 0011
+       current apos novo upgrade head: 0012 (head)
+       arquivo temporario removido ao final.
+   - Nenhum PostgreSQL foi acessado.
+
+6. DOCUMENTACAO
+   - docs/07_API.md: secao 4 e secao de idempotencia atualizadas com hash
+     canonico, 409 IDEMPOTENCY_KEY_REUSED, compatibilidade de hash nulo,
+     retencao de 7 dias e lista de erros do checkout publico.
+   - STATUS_DO_PROJETO.md: resumo do endurecimento, item de checklist,
+     proxima missao sugerida e entradas dos relatorios 0.78 a 0.81.
+   - docs/DECISOES.md nao foi alterado.
+
+7. DIVERGENCIAS
+   - Nenhuma divergencia de codigo que alterasse a missao.
+   - Limitacao registrada: a migration 0012 e a suite foram validadas apenas
+     em SQLite, conforme autorizado. A validacao em PostgreSQL real continua
+     sendo a do Relatorio_0.77.txt, feita com a migration 0011 e 155 testes;
+     a 0012 e a suite de 162 testes ainda nao foram executadas em PostgreSQL.
+
+8. O QUE NAO FOI FEITO
+   - Nenhuma alteracao de frontend.
+   - Nenhum acesso a PostgreSQL real, BancoLoja, SQL manual, servidor ou rede.
+   - Nenhum servico externo, pagamento, frete, estado de pedido ou e-mail.
+   - Nenhum TTL configuravel, cron, agendador ou comando de limpeza.
+   - Nenhuma alteracao na rotacao de token do replay.
+   - Nenhuma decisao nova; nenhuma alteracao em docs/DECISOES.md.
+   - Nenhum commit, push ou merge (commit e do Renato).
+
+9. SEGURANCA
+   - Nenhuma URL de banco, usuario, senha, token ou segredo foi lido ou
+     exibido.
+   - backend/.env nao foi acessado.
+   - A comparacao de hash usa hmac.compare_digest.
+   - Os testes usam apenas chaves UUID e hashes sinteticos.
+   - Nenhuma Skill foi ativada ou executada; nenhuma ferramenta foi
+     instalada.
+
+10. CRITERIOS DE ACEITE
+    - [x] Coluna idempotency_payload_hash String(64) nullable em orders.
+    - [x] Migration 0012 no padrao da 0011, validada em SQLite temporario.
+    - [x] Hash SHA-256 canonico conforme a regra aprovada.
+    - [x] Mesma chave e mesmo hash: replay sem novo pedido nem debito.
+    - [x] Mesma chave e hash diferente: 409 IDEMPOTENCY_KEY_REUSED sem novo
+          pedido, sem debito e sem rotacionar token.
+    - [x] Pedido antigo com hash nulo continua com replay.
+    - [x] Chave expira em 7 dias; pedido antigo tem chave e hash limpos e
+          demais campos preservados; compra segue como nova.
+    - [x] Funcao de limpeza em lote testavel, sem agendador.
+    - [x] Testes focados (13 passed) e suite completa (162 passed) no SQLite.
+    - [x] docs/07_API.md e STATUS_DO_PROJETO.md atualizados.
+    - [x] Relatorio_0.81.txt gerado.
+    - [ ] Revisao humana (pendente, por definicao do processo).
+
+11. GIT
+    Branch: m-044-postgres
+    Arquivos modificados:
+      STATUS_DO_PROJETO.md
+      backend/app/models/order.py
+      backend/app/services/order.py
+      backend/tests/api/test_checkout_idempotency.py
+      backend/tests/integration/test_checkout_idempotency_race.py
+      docs/07_API.md
+    Arquivos novos:
+      backend/app/db/migrations/versions/0012_idempotency_payload_hash.py
+      backend/tests/integration/test_idempotency_retention.py
+      Relatorio_0.81.txt
+    Commits: nenhum (commit e do Renato)
+    Push/merge: nenhum
+    git diff --check: exit 0, sem erros de whitespace.
+    Alteracoes fora do escopo: nenhuma.
+
+12. PROXIMA MISSAO SUGERIDA
+    - Revisao humana desta missao e dos Relatorios 0.78, 0.79, 0.80 e 0.81.
+    - Missao futura para agendar a limpeza em lote das chaves expiradas
+      (nesta missao existe apenas a funcao testavel).
+    - Validacao da migration 0012 e da suite de 162 testes em PostgreSQL real,
+      se autorizada pelo Product Owner.
+    - Aprovacao formal da D-11 e prosseguimento das pendencias da Fase 8
+      (Mercado Pago, webhook, frete, backups e compra completa).

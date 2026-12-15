@@ -60,7 +60,7 @@
 
 - Cliente envia itens (variação e quantidade), dados do cliente, modalidade de entrega e cupom opcional.
 - O cliente **não** envia preço, desconto, frete nem total. Se enviar, o backend ignora.
-- Cabeçalho `Idempotency-Key` **opcional**, com valor UUID. A mesma chave devolve o mesmo pedido, sem duplicar a venda nem o débito de estoque. Chave vazia ou inválida retorna 422 `INVALID_IDEMPOTENCY_KEY`. Sem o cabeçalho, o comportamento é o checkout comum. O frontend envia a chave em cada tentativa de compra.
+- Cabeçalho `Idempotency-Key` **opcional**, com valor UUID. A mesma chave com o mesmo conteúdo devolve o mesmo pedido, sem duplicar a venda nem o débito de estoque. A mesma chave com conteúdo diferente retorna 409 `IDEMPOTENCY_KEY_REUSED`, sem criar pedido nem debitar estoque. Chave vazia ou inválida retorna 422 `INVALID_IDEMPOTENCY_KEY`. Sem o cabeçalho, o comportamento é o checkout comum. O frontend envia a chave em cada tentativa de compra.
 - Resposta traz o pedido pendente e os dados para iniciar o pagamento.
 - A resposta atual não expõe status. A proposta de estados e transições está em
   `11_ESTADOS_E_CICLO_DO_PEDIDO.md` (D-11 pendente) e não foi implementada.
@@ -267,13 +267,17 @@ Registrar aqui, a cada missão, o contrato de cada endpoint criado: método, rot
 - `POST /api/v1/store/checkout`: corpo `{customer_name, customer_email, items, coupon_code?}`; sem sessão e sem CSRF.
 - Saída 201 com `order` (snapshot e totais) e `access_token` de consulta do visitante.
 - Valores são recalculados no backend; estoque é debitado na mesma transação; cupom é contabilizado.
-- Erros: 422 `INVALID_EMAIL`, 409 `CART_UNAVAILABLE`, 404 `COUPON_NOT_FOUND`.
+- Erros: 422 `INVALID_EMAIL`, 409 `CART_UNAVAILABLE`, 409 `IDEMPOTENCY_KEY_REUSED`, 404 `COUPON_NOT_FOUND`.
 - Nenhum status de pedido é definido nesta missão (D-11 pendente).
 
-### Idempotência do checkout (M-045)
+### Idempotência do checkout (M-045 e endurecimento posterior)
 
 - Cabeçalho `Idempotency-Key` opcional, com valor UUID.
-- A mesma chave devolve o mesmo pedido, sem duplicar a venda nem o débito de estoque.
+- O backend guarda um hash SHA-256 do payload canônico: nome sem espaços nas pontas, e-mail sem espaços e em minúsculas, cupom sem espaços e em maiúsculas (ou nulo) e itens ordenados por variação.
+- A mesma chave com o mesmo hash devolve o mesmo pedido, sem duplicar a venda nem o débito de estoque.
+- A mesma chave com hash diferente retorna 409 `IDEMPOTENCY_KEY_REUSED`, sem novo pedido, sem débito e sem rotacionar o token do pedido original.
+- Pedidos criados antes do hash (hash nulo) continuam aceitando replay da mesma chave, por compatibilidade.
+- A chave vale por 7 dias a partir de `orders.created_at`. Depois disso, o próximo checkout com a mesma chave limpa a chave e o hash do pedido antigo e segue como compra nova; o pedido antigo não é alterado em outros campos nem apagado.
 - Chave vazia ou inválida retorna 422 `INVALID_IDEMPOTENCY_KEY`.
 - Sem o cabeçalho, o comportamento é o checkout comum.
 - O frontend envia a chave em cada tentativa de compra.
