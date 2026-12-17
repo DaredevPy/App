@@ -108,6 +108,14 @@ Validação 2026-12-17 (Relatorio_0.85.txt, branch m-044-postgres, PostgreSQL re
 - Frente 4 (somente leitura): `updated_at` tem `onupdate=func.now()` e transições com commit, mas sem teste específico de avanço; consulta pública exige `X-Order-Token` (404 token errado, 422 ausente); Flutter espera `customer_name`, `customer_email` e `items[].id`, ausentes na `PublicOrderResponse`, e não consome `status`/`updated_at`.
 - Nenhum commit/push/merge; BancoLoja não acessado; nenhum segredo exposto; pronto para revisão humana.
 
+Validação 2026-12-17 (Relatorio_0.86.txt, branch m-044-postgres, topo 2482cb4, PostgreSQL real, sem xdist):
+- Preflight OK com árvore limpa, sem expor segredo: APP_ENV=test; DATABASE_URL -> localhost:5433/loja_test_migrations; TEST_DATABASE_URL -> localhost:5433/loja_test_suite (bancos distintos, nenhum BancoLoja). backend/.env não lido.
+- Dia local: `backend/app/repositories/order.py` e `backend/app/services/report.py` passaram a filtrar/agrupar em America/Sao_Paulo, convertendo meia-noite local para instante UTC; novo teste em `test_admin_orders.py` prova que pedido às 22h locais (01h UTC do dia seguinte) entra no dia local 26 e não no 27.
+- Contrato Flutter: `order.dart`, `order_confirmation_page.dart` e fixtures de teste ajustadas à `PublicOrderResponse` mínima; API pública intacta. `flutter analyze`: No issues found; `flutter test`: 18 testes passando ("All tests passed!").
+- `updated_at`: novo teste em `test_order_status.py` prova avanço estrito em três transições seguidas, com instante inicial no passado para determinismo.
+- Frente 4 (loja_test_suite, TEST_DATABASE_URL): testes focados (9 arquivos, incluindo `test_admin_sales_report.py`) = **47 passed, 1 warning in 63.48s (0:01:03)**; suíte completa = **176 passed, 1 warning in 211.40s (0:03:31)** (174 + 2 testes novos).
+- Nenhum commit/push/merge; BancoLoja não acessado; nenhum segredo exposto; pronto para revisão humana.
+
 ## 11. Dados de teste
 
 - Fábricas ou fixtures para produtos, variações, cupons e pedidos.

@@ -318,6 +318,37 @@ def test_idempotency_replay_does_not_duplicate_history(clean_db) -> None:
     assert items[0]["to_status"] == "aguardando_pagamento"
 
 
+def test_updated_at_advances_on_every_status_transition(clean_db) -> None:
+    from datetime import datetime, timedelta, timezone
+
+    from app.db.session import SessionLocal
+    from app.models.order import Order
+
+    variant_id = seed(clean_db)
+    order_id = create_order(variant_id)["order"]["id"]
+    client = admin_client()
+
+    with SessionLocal() as db:
+        baseline = db.get(Order, uuid.UUID(order_id)).updated_at
+    assert baseline.tzinfo is not None
+
+    # Coloca o updated_at no passado para evitar dependencia da resolucao do relogio.
+    past = datetime.now(timezone.utc) - timedelta(days=1)
+    with SessionLocal() as db:
+        order = db.get(Order, uuid.UUID(order_id))
+        order.updated_at = past
+        db.commit()
+
+    previous = past
+    for status in ("pagamento_confirmado", "aguardando_inicio_producao", "em_producao"):
+        response = transition(client, order_id, status)
+        assert response.status_code == 200, response.json()
+        with SessionLocal() as db:
+            current = db.get(Order, uuid.UUID(order_id)).updated_at
+        assert current.astimezone(timezone.utc) > previous.astimezone(timezone.utc)
+        previous = current
+
+
 def test_public_order_exposes_status_and_updated_at_without_internal_fields(clean_db) -> None:
     variant_id = seed(clean_db)
     created = create_order(variant_id)

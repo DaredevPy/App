@@ -1,4 +1,6 @@
 ﻿import uuid
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi.testclient import TestClient
@@ -23,6 +25,7 @@ from app.models.user import Role, User, UserSession
 EMAIL = "admin@example.com"
 PASSWORD = "Senha@123"
 BASE_URL = "/api/v1/admin/orders"
+STORE_TIMEZONE = ZoneInfo("America/Sao_Paulo")
 
 
 @pytest.fixture
@@ -189,3 +192,44 @@ def test_admin_orders_support_pagination_and_email_filter(clean_db) -> None:
     assert filtered.json()["items"][0]["customer_email"] == "segundo@example.com"
     assert invalid.status_code == 422
     assert invalid.json()["error"]["code"] == "INVALID_DATE_RANGE"
+
+
+def test_admin_order_date_filter_uses_store_local_day(clean_db) -> None:
+    variant_id = seed(clean_db)
+    # 22h em America/Sao_Paulo = 01h do dia seguinte em UTC.
+    created_at = datetime(
+        2026, 11, 26, 22, 0, tzinfo=STORE_TIMEZONE
+    ).astimezone(timezone.utc)
+    with SessionLocal() as db:
+        db.add(
+            Order(
+                id=uuid.uuid4(),
+                customer_name="Cliente Local",
+                customer_email="local@example.com",
+                subtotal_cents=100,
+                discount_cents=0,
+                total_cents=100,
+                coupon_code=None,
+                access_token_hash=uuid.uuid4().hex + uuid.uuid4().hex,
+                created_at=created_at,
+                updated_at=created_at,
+            )
+        )
+        db.commit()
+        order_id = str(db.query(Order).one().id)
+
+    client = authenticated_client()
+    same_local_day = client.get(
+        BASE_URL, params={"start_date": "2026-11-26", "end_date": "2026-11-26"}
+    )
+    next_local_day = client.get(
+        BASE_URL, params={"start_date": "2026-11-27", "end_date": "2026-11-27"}
+    )
+
+    assert same_local_day.status_code == 200
+    assert same_local_day.json()["total"] == 1
+    assert same_local_day.json()["items"][0]["id"] == order_id
+    assert created_at.astimezone(STORE_TIMEZONE).date().isoformat() == "2026-11-26"
+    assert created_at.date().isoformat() == "2026-11-27"
+    assert next_local_day.status_code == 200
+    assert next_local_day.json()["total"] == 0

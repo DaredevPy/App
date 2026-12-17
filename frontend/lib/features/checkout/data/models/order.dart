@@ -1,5 +1,4 @@
 class ClientOrderItem {
-  final String id;
   final String productName;
   final String variantSku;
   final String? color;
@@ -9,7 +8,6 @@ class ClientOrderItem {
   final int lineTotalCents;
 
   const ClientOrderItem({
-    required this.id,
     required this.productName,
     required this.variantSku,
     required this.color,
@@ -21,7 +19,6 @@ class ClientOrderItem {
 
   factory ClientOrderItem.fromJson(Map<String, dynamic> json) {
     return ClientOrderItem(
-      id: json['id'] as String,
       productName: json['product_name'] as String,
       variantSku: json['variant_sku'] as String,
       color: json['color'] as String?,
@@ -35,24 +32,24 @@ class ClientOrderItem {
 
 class ClientOrder {
   final String id;
-  final String customerName;
-  final String customerEmail;
+  final String status;
   final int subtotalCents;
   final int discountCents;
   final int totalCents;
   final String? couponCode;
   final DateTime createdAt;
+  final DateTime updatedAt;
   final List<ClientOrderItem> items;
 
   const ClientOrder({
     required this.id,
-    required this.customerName,
-    required this.customerEmail,
+    required this.status,
     required this.subtotalCents,
     required this.discountCents,
     required this.totalCents,
     required this.couponCode,
     required this.createdAt,
+    required this.updatedAt,
     required this.items,
   });
 
@@ -60,13 +57,13 @@ class ClientOrder {
     final rawItems = json['items'] as List<dynamic>;
     return ClientOrder(
       id: json['id'] as String,
-      customerName: json['customer_name'] as String,
-      customerEmail: json['customer_email'] as String,
+      status: json['status'] as String,
       subtotalCents: json['subtotal_cents'] as int,
       discountCents: json['discount_cents'] as int,
       totalCents: json['total_cents'] as int,
       couponCode: json['coupon_code'] as String?,
       createdAt: DateTime.parse(json['created_at'] as String),
+      updatedAt: DateTime.parse(json['updated_at'] as String),
       items: rawItems
           .map((item) => ClientOrderItem.fromJson(item as Map<String, dynamic>))
           .toList(),

@@ -25,7 +25,7 @@ class FakeCatalogApi {
     final discount = coupon == 'DEZ' ? 199 : 0;
     final couponJson =
         coupon == null ? 'null' : '"${coupon.toUpperCase()}"';
-    return '{"id":"$orderId","customer_name":"Cliente Teste","customer_email":"cliente@example.com","subtotal_cents":${1990 * quantity},"discount_cents":$discount,"total_cents":${1990 * quantity - discount},"coupon_code":$couponJson,"created_at":"2026-11-26T12:00:00Z","items":[{"id":"55555555-5555-5555-5555-555555555555","product_name":"Camiseta Azul","variant_sku":"AZUL-P","color":"Azul","size":"P","unit_price_cents":1990,"quantity":$quantity,"line_total_cents":${1990 * quantity}}]}';
+    return '{"id":"$orderId","status":"aguardando_pagamento","subtotal_cents":${1990 * quantity},"discount_cents":$discount,"total_cents":${1990 * quantity - discount},"coupon_code":$couponJson,"created_at":"2026-11-26T12:00:00Z","updated_at":"2026-11-26T12:00:00Z","items":[{"product_name":"Camiseta Azul","variant_sku":"AZUL-P","color":"Azul","size":"P","unit_price_cents":1990,"quantity":$quantity,"line_total_cents":${1990 * quantity}}]}';
   }
 
   CatalogRepository get repository {
@@ -270,7 +270,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Confirmação do pedido'), findsOneWidget);
-    expect(find.text('Cliente: Cliente Teste'), findsOneWidget);
+    expect(find.text('Status: Aguardando pagamento'), findsOneWidget);
     expect(find.text('AZUL-P - 1 x R\$ 19,90'), findsOneWidget);
     expect(fake.orderTokens.single, 'token-de-teste');
   });

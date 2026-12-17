@@ -61,8 +61,9 @@ class _OrderConfirmationPageState extends State<OrderConfirmationPage> {
                 const Icon(Icons.check_circle, color: Colors.green, size: 48),
                 const SizedBox(height: 8),
                 Text('Pedido ${order.id} criado.'),
-                Text('Cliente: ${order.customerName}'),
-                Text('E-mail: ${order.customerEmail}'),
+                Text('Status: ${_statusLabel(order.status)}'),
+                Text('Criado em: ${_formatDateTime(order.createdAt)}'),
+                Text('Atualizado em: ${_formatDateTime(order.updatedAt)}'),
                 Text('Subtotal: ${_format(order.subtotalCents)}'),
                 Text('Desconto: ${_format(order.discountCents)}'),
                 Text('Total: ${_format(order.totalCents)}'),
@@ -98,5 +99,31 @@ class _OrderConfirmationPageState extends State<OrderConfirmationPage> {
     final reais = cents ~/ 100;
     final centavos = (cents % 100).toString().padLeft(2, '0');
     return 'R\$ $reais,$centavos';
+  }
+
+  String _statusLabel(String status) {
+    const labels = {
+      'aguardando_pagamento': 'Aguardando pagamento',
+      'pagamento_confirmado': 'Pagamento confirmado',
+      'aguardando_inicio_producao': 'Aguardando início da produção',
+      'em_producao': 'Em produção',
+      'aguardando_aprovacao_cliente': 'Aguardando aprovação do cliente',
+      'producao_concluida': 'Produção concluída',
+      'preparando_envio': 'Preparando envio',
+      'enviado': 'Enviado',
+      'entregue': 'Entregue',
+      'cancelado': 'Cancelado',
+    };
+    return labels[status] ?? status;
+  }
+
+  String _formatDateTime(DateTime value) {
+    final local = value.toLocal();
+    final day = local.day.toString().padLeft(2, '0');
+    final month = local.month.toString().padLeft(2, '0');
+    final year = local.year.toString().padLeft(4, '0');
+    final hour = local.hour.toString().padLeft(2, '0');
+    final minute = local.minute.toString().padLeft(2, '0');
+    return '$day/$month/$year $hour:$minute';
   }
 }

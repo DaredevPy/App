@@ -1,0 +1,204 @@
+RELATORIO 0.86
+=====================================================
+Missao: Fechar ressalvas do Relatorio 0.85 (dia local, contrato Flutter, updated_at)
+Fase: 8 - Homologacao / validacao
+Inicio: 2026-12-17
+Conclusao: 2026-12-17
+Executado por: opencode/big-pickle
+Revisado por: pendente (revisao humana)
+Status final: CONCLUIDO; AGUARDANDO REVISAO HUMANA
+
+1. OBJETIVO
+   Fechar as tres ressalvas do Relatorio_0.85: (1) filtro/relatorio por dia
+   em America/Sao_Paulo, com fronteira local convertida para instante UTC;
+   (2) contrato Flutter ajustado a PublicOrderResponse minima, sem expor
+   nome/e-mail na API publica; (3) teste novo provando avanco estrito de
+   updated_at a cada transicao de status. Revalidar backend em PostgreSQL
+   real e frontend com as ferramentas do projeto. Sem commit/push/merge.
+
+2. PREFLIGHT
+   Executado antes de qualquer pytest/Alembic/Flutter, no proprio terminal.
+   - git status --short --branch: "## m-044-postgres...origin/m-044-postgres"
+     (arvore limpa no inicio).
+   - git rev-parse --short HEAD: 2482cb4 (topo esperado VS_18 / Relatorio 0.85).
+   - Relatorio_0.86.txt nao existia antes da criacao.
+   - backend/.env nao foi lido, copiado, impresso ou alterado. Nenhuma URL
+     completa, usuario, senha ou token foi exposta.
+   - Variaveis de sessao: presenca verificada sem imprimir valores brutos;
+     apenas APP_ENV ("test"), host, porta e nome do banco via
+     sqlalchemy.engine.make_url e get_settings().database_url.
+   Saida real (sem segredos):
+     APP_ENV_present= True
+     APP_ENV_value= test
+     DATABASE_URL_present= True
+     TEST_DATABASE_URL_present= True
+     effective_database_url_host= localhost
+     effective_database_url_port= 5433
+     effective_database_url_db= loja_test_migrations
+     effective_test_database_url_host= localhost
+     effective_test_database_url_port= 5433
+     effective_test_database_url_db= loja_test_suite
+     databases_distinct= True
+     no_bancoloja= True
+     db_is_loja_test_migrations= True
+     test_is_loja_test_suite= True
+   Resultado: preflight PASSOU.
+
+3. DECISOES APLICADAS
+   - Dia de relatorio/filtro = dia local da loja, fuso America/Sao_Paulo.
+     A fronteira local (meia-noite local) e convertida para o instante UTC
+     correspondente na comparacao com created_at (timestamptz).
+   - Quem cede no contrato e o Flutter: PublicOrderResponse continua minima,
+     sem customer_name, customer_email, token, hash, nota, ator ou historico.
+   - Teste novo de updated_at e autorizado e esperado, com avanco estrito e
+     determinístico sem sleep longo.
+
+4. FRENTE 1 - DIA LOCAL NO FILTRO/RELATORIO DE PEDIDOS
+   4.1 Auditoria e mudancas
+       - backend/app/repositories/order.py: antes usava datetime.combine com
+         tzinfo=timezone.utc nas fronteiras de start_date/end_date, o que
+         deslocava o dia local. Agora define STORE_TIMEZONE = ZoneInfo(
+         "America/Sao_Paulo") e UTC = timezone.utc; constroi meia-noite local
+         de start_date e do dia seguinte a end_date com STORE_TIMEZONE e
+         compara Order.created_at >= local_start.astimezone(UTC) e
+         < local_end.astimezone(UTC). Nao foi criado sistema de configuracao;
+         apenas constante nomeada com o padrao aprovado.
+       - backend/app/services/report.py: agrupava e filtrava por
+         order.created_at.date() (dia UTC). Agora usa _local_day(created_at),
+         que normaliza naive para UTC quando necessario e converte para
+         America/Sao_Paulo antes de extrair a data; usado no filtro e no
+         agrupamento by_day. Sem essa mudanca, um pedido as 22h locais
+         apareceria no dia UTC seguinte no relatorio.
+       - Outros lugares auditados: backend/app/repositories/order.py::list_all
+         so ordena por created_at; backend/app/api/v1/endpoints/reports.py
+         apenas valida intervalo e delega ao servico; schemas/report.py usa
+         date como tipo de saida. Nenhuma mudanca necessaria nesses arquivos.
+       - backend/tests/api/test_admin_orders.py: novo teste de fronteira
+         test_admin_order_date_filter_uses_store_local_day. Pedido criado as
+         22h de 2026-11-26 em America/Sao_Paulo (01h de 2026-11-27 em UTC)
+         entra no filtro do dia local 26 e nao entra no dia local 27.
+         Assercoes adicionais confirmam as duas datas. Nenhuma assercao
+         existente foi enfraquecida.
+   4.2 Comando e saida real (teste novo isolado, PostgreSQL real):
+       cd backend
+       python -m pytest tests/api/test_admin_orders.py::test_admin_order_date_filter_uses_store_local_day -q
+       1 passed, 1 warning in 2.10s
+       Warning: StarletteDeprecationWarning (httpx/starlette TestClient).
+
+5. FRENTE 2 - CONTRATO FLUTTER X CONSULTA PUBLICA
+   5.1 Mudancas arquivo a arquivo
+       - frontend/lib/features/checkout/data/models/order.dart: ClientOrderItem
+         nao exige mais id; ClientOrder nao exige customerName/customerEmail e
+         passou a exigir status e updatedAt, que a PublicOrderResponse expoe.
+         O fromJson nao tenta mais ler customer_name/customer_email/items[].id.
+         CheckoutResponse continua usando o mesmo ClientOrder, compativel com
+         o payload de checkout da API.
+       - frontend/lib/features/checkout/presentation/pages/order_confirmation_page.dart:
+         removidas as linhas 'Cliente:' e 'E-mail:'; a tela agora mostra
+         status legivel, created_at e updated_at formatados, itens e totais.
+         Nenhum dado pessoal e inventado.
+       - frontend/test/core/api_client_checkout_test.dart: fixture de checkout
+         ajustada ao contrato real (status/updated_at, sem customer_name/
+         customer_email e sem items[].id).
+       - frontend/test/widget_test.dart: fixture de pedido ajustada da mesma
+         forma; assercao 'Cliente: Cliente Teste' substituida por
+         'Status: Aguardando pagamento'.
+       - PublicOrderResponse NAO foi alterada. Nenhum campo sensivel voltou.
+   5.2 Comandos e saidas reais (Flutter disponivel no ambiente)
+       cd frontend
+       flutter analyze
+       Saida: Analyzing frontend... / No issues found! (ran in 3.6s)
+       (Na primeira rodada, antes de ajustar as fixtures de teste, analyze
+       tambem nao tinha encontrado issues; flutter test encontrou 3 falhas
+       por contrato antigo nas fixtures/tela. Rodada final abaixo.)
+       flutter test
+       Saida final: 18 tests passed, "All tests passed!" em 00:13.
+       Comando executado de forma combinada: flutter analyze; flutter test.
+       3 falhas da primeira rodada (antes do ajuste das fixtures):
+       - core/api_client_checkout_test.dart: checkout envia a Idempotency-Key
+         recebida -> type 'Null' is not a subtype of type 'String' in type
+         cast em order.dart:60 (status ausente na fixture).
+       - widget_test.dart: checkout envia dados do cliente e limpa o carrinho
+         -> expected true, actual false (widget_test.dart:249), decorrente do
+         mesmo cast na resposta falsa.
+       - widget_test.dart: confirmacao consulta pedido pelo token -> nao
+         encontrava 'Cliente: Cliente Teste' (widget_test.dart:273), pois a
+         tela passou a exibir status. Todas corrigidas nas fixtures/assercoes
+       listadas acima; nenhuma assercao de producao foi enfraquecida.
+
+6. FRENTE 3 - TESTE DO AVANCO DE updated_at
+   - backend/tests/api/test_order_status.py: novo
+     test_updated_at_advances_on_every_status_transition. Cria pedido, guarda
+     updated_at, forca updated_at para 1 dia no passado via SessionLocal para
+     evitar dependencia da resolucao do relogio, executa tres transicoes
+     validas e continuas (pagamento_confirmado ->
+     aguardando_inicio_producao -> em_producao) e assere, apos cada uma,
+     current.astimezone(timezone.utc) > previous.astimezone(timezone.utc).
+     Avanco estrito, sem sleep, sem >=.
+   - Comando e saida real:
+       cd backend
+       python -m pytest tests/api/test_order_status.py::test_updated_at_advances_on_every_status_transition -q
+       1 passed, 1 warning in 2.70s
+       Warning: StarletteDeprecationWarning (httpx/starlette TestClient).
+
+7. FRENTE 4 - REVALIDACAO EM POSTGRESQL REAL
+   Banco loja_test_suite via TEST_DATABASE_URL, a partir de backend/, sem -n.
+   7.1 Testes focados (lista da missao + tests/api/test_admin_sales_report.py,
+       que cobre o servico de relatorio ajustado na Frente 1):
+       cd backend
+       python -m pytest tests/api/test_checkout_idempotency.py tests/api/test_order_status.py tests/api/test_checkout.py tests/api/test_admin_orders.py tests/api/test_admin_sales_report.py tests/integration/test_checkout_idempotency_race.py tests/integration/test_idempotency_retention.py tests/integration/test_order_service.py tests/integration/test_order_model.py -q
+       Saida:
+       ...............................................              [100%]
+       47 passed, 1 warning in 63.48s (0:01:03)
+       Warning: StarletteDeprecationWarning (httpx/starlette TestClient).
+   7.2 Suite completa:
+       cd backend
+       python -m pytest -q
+       Saida:
+       ........................................................................ [ 40%]
+       ........................................................................ [ 81%]
+       ................................                                         [100%]
+       176 passed, 1 warning in 211.40s (0:03:31)
+       Contagem: 174 do Relatorio_0.85 + 2 testes novos (fronteira local e
+       avanco de updated_at) = 176. Nenhum teste removido ou enfraquecido.
+       Warning: StarletteDeprecationWarning (httpx/starlette TestClient).
+
+8. LIMITACOES
+   - Fuso da loja e constante nomeada America/Sao_Paulo no codigo; nao foi
+     criado sistema de configuracao (decisao explicita da missao).
+   - O teste de updated_at usa updated_at no passado para ser deterministico;
+     isso nao altera regra de negocio, apenas evita granularidade do relogio.
+   - O warning de deprecacao do Starlette/httpx permanece, fora do escopo.
+   - Nenhum commit/push/merge; nenhuma migration; nenhum segredo exposto.
+
+9. ARQUIVOS ALTERADOS NESTA RODADA
+   - backend/app/repositories/order.py (fronteiras locais America/Sao_Paulo)
+   - backend/app/services/report.py (agrupamento/filtro por dia local)
+   - backend/tests/api/test_admin_orders.py (teste de fronteira das 22h)
+   - backend/tests/api/test_order_status.py (teste de avanco de updated_at)
+   - frontend/lib/features/checkout/data/models/order.dart (contrato publico)
+   - frontend/lib/features/checkout/presentation/pages/order_confirmation_page.dart
+     (exibicao sem nome/e-mail)
+   - frontend/test/core/api_client_checkout_test.dart (fixture do contrato)
+   - frontend/test/widget_test.dart (fixture e assercao do contrato)
+   - Relatorio_0.86.txt (criado)
+   - STATUS_DO_PROJETO.md (atualizado so para registrar o resultado)
+   - docs/08_TESTES.md (atualizado so para registrar o resultado)
+   Nenhum outro arquivo alterado. PublicOrderResponse intacta.
+
+10. CONFIRMACAO FINAL
+   - Preflight OK; BancoLoja NAO acessado; backend/.env nao lido/impresso.
+   - API publica continua minima, sem dado pessoal.
+   - Flutter sem exigir campos ausentes; flutter analyze e flutter test verdes.
+   - Avanco estrito de updated_at provado por teste novo.
+   - Focados e suite completa verdes em PostgreSQL real.
+   - Nenhum commit, push ou merge.
+
+11. PROXIMA MISSAO SUGERIDA
+   - Revisao humana do Relatorio_0.86.txt e das mudancas de fronteira local,
+     contrato Flutter e updated_at.
+   - Reserva D-05 somente depois desta revalidação ser aprovada pelo PO.
+
+12. ENCERRAMENTO
+   Missao concluida. Pronto para revisao humana; nenhuma acao adicional
+   executada apos este ponto.

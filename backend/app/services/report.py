@@ -1,10 +1,18 @@
 from collections import defaultdict
-from datetime import date
+from datetime import date, datetime, timezone
 
 from sqlalchemy.orm import Session
 
-from app.repositories.order import OrderRepository
+from app.repositories.order import STORE_TIMEZONE, OrderRepository
 from app.schemas.report import SalesByDay, SalesReportResponse
+
+UTC = timezone.utc
+
+
+def _local_day(created_at: datetime) -> date:
+    if created_at.tzinfo is None:
+        created_at = created_at.replace(tzinfo=UTC)
+    return created_at.astimezone(STORE_TIMEZONE).date()
 
 
 class ReportService:
@@ -17,8 +25,8 @@ class ReportService:
         orders = [
             order
             for order in self.orders.list_all()
-            if (start_date is None or order.created_at.date() >= start_date)
-            and (end_date is None or order.created_at.date() <= end_date)
+            if (start_date is None or _local_day(order.created_at) >= start_date)
+            and (end_date is None or _local_day(order.created_at) <= end_date)
         ]
         by_day: dict[object, dict[str, int]] = defaultdict(
             lambda: {"orders_count": 0, "revenue_cents": 0}
@@ -28,7 +36,7 @@ class ReportService:
         total_revenue_cents = 0
 
         for order in orders:
-            day = order.created_at.date()
+            day = _local_day(order.created_at)
             by_day[day]["orders_count"] += 1
             by_day[day]["revenue_cents"] += order.total_cents
             total_revenue_cents += order.total_cents

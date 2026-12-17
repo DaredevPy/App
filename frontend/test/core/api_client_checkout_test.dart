@@ -6,11 +6,11 @@ import 'package:loja_estatica/core/network/api_client.dart';
 import 'package:loja_estatica/features/cart/domain/cart_store.dart';
 
 const String checkoutResponse = '{"order":{"id":"44444444-4444-4444-4444-444444444444",'
-    '"customer_name":"Cliente Teste","customer_email":"cliente@example.com",'
+    '"status":"aguardando_pagamento",'
     '"subtotal_cents":1990,"discount_cents":0,"total_cents":1990,'
     '"coupon_code":null,"created_at":"2026-11-26T12:00:00Z",'
-    '"items":[{"id":"55555555-5555-5555-5555-555555555555",'
-    '"product_name":"Camiseta Azul","variant_sku":"AZUL-P","color":"Azul",'
+    '"updated_at":"2026-11-26T12:00:00Z",'
+    '"items":[{"product_name":"Camiseta Azul","variant_sku":"AZUL-P","color":"Azul",'
     '"size":"P","unit_price_cents":1990,"quantity":1,'
     '"line_total_cents":1990}]},"access_token":"token-de-teste"}';
 
