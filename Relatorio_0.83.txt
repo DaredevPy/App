@@ -1,0 +1,102 @@
+RELATORIO 0.83
+=====================================================
+Missao: Validacao PostgreSQL real - migrations 0012 e 0013 (3 frentes)
+Fase: 8 - Homologacao / validacao
+Inicio: 2026-12-15
+Conclusao: 2026-12-15 (interrompido no preflight)
+Executado por: opencode/big-pickle
+Revisado por: pendente (revisao humana)
+Status final: BLOQUEADO NO PREFLIGHT (nenhuma frente executada)
+
+1. OBJETIVO
+   Validar em PostgreSQL real: (Frente 1) migrations 0012+0013 (upgrade/check/
+   downgrade 0011/upgrade/check) no banco de migrations; (Frente 2) testes
+   focados + suite completa no banco de suite; (Frente 3) conferencia somente
+   leitura das ressalvas da Missao 4. Sem corrigir codigo/teste/migration.
+
+2. CONTEXTO
+   - Branch: m-044-postgres
+   - Commit: 7f1eb49 (VS_16)
+   - git status inicial: limpo (confirmado antes de qualquer acao)
+   - Relatorio_0.83.txt nao existia (confirmado).
+   - backend/.env existe no workspace (confirmado por presenca do arquivo),
+     mas NAO foi lido, copiado, impresso ou alterado. Nenhuma URL/usuario/
+     senha/token foi exposta.
+
+3. PREFLIGHT (primeiro passo, terminal proprio) - FALHOU
+   Comandos/inspecao (sem imprimir segredos/URL bruta; apenas presenca e
+   host/porta/banco parseados por sqlalchemy.engine.make_url):
+
+   Verificacao de variaveis de ambiente da sessao:
+     APP_ENV_present= False
+     APP_ENV_is_test= False
+     DATABASE_URL_present= False
+     TEST_DATABASE_URL_present= False
+     DATABASE_URL_target= None
+     TEST_DATABASE_URL_target= None
+
+   Resolucao efetiva por get_settings() (variaveis de ambiente prevalecem
+   sobre .env; como nao havia vars de sessao, a resolucao caiu no .env,
+   que nao foi lido/impresso diretamente):
+     get_settings().app_env= local
+     get_settings().database_url_target= {'host': 'localhost', 'port': 5433, 'database': 'BancoLoja'}
+     get_settings().test_database_url_target= NAO INSPECIONAVEL (Settings nao
+       expoe atributo test_database_url; tentativa de acesso gerou
+       AttributeError: 'Settings' object has no attribute 'test_database_url')
+
+   Checagens exigidas:
+     APP_ENV presente e == test: FALHOU (ausente / resolvido como local)
+     DATABASE_URL presente: FALHOU (ausente na sessao)
+     DATABASE_URL destino efetivo == localhost:5433/loja_test_migrations: FALHOU
+       (destino efetivo resolvido = localhost:5433/BancoLoja)
+     TEST_DATABASE_URL presente: FALHOU (ausente na sessao)
+     TEST_DATABASE_URL destino == localhost:5433/loja_test_suite: NAO COMPROVADO
+       (variavel ausente; Settings sem atributo dedicado)
+     Dois bancos distintos e nenhum BancoLoja: FALHOU (destino efetivo inclui
+       BancoLoja)
+     Branch atual m-044-postgres: OK
+     git status limpo: OK
+     Relatorio_0.83.txt nao existia: OK
+
+   Decisao de preflight: PARAR. Nenhuma frente executada. Nao foi feito
+   "cuidado extra", nao foi lido/impresso backend/.env, nao foi impresso env
+   bruto, nao foi executado Alembic/pytest/uvicorn/SQL.
+
+4. FRENTE 1 - MIGRATIONS 0012+0013 EM POSTGRESQL REAL
+   NAO EXECUTADA (bloqueada pelo preflight).
+
+5. FRENTE 2 - TESTES FOCADOS + SUITE COMPLETA EM POSTGRESQL REAL
+   NAO EXECUTADA (bloqueada pelo preflight).
+
+6. FRENTE 3 - CONFERENCIA SOMENTE LEITURA DAS RESSALVAS DA MISSAO 4
+   NAO EXECUTADA (bloqueada pelo preflight; missao exigia parar no preflight).
+
+7. DIVERGENCIAS / LIMITACOES
+   - O ambiente/sessao atual nao forneceu APP_ENV, DATABASE_URL e
+     TEST_DATABASE_URL conforme exigido pela missao.
+   - O destino efetivo resolvido por Settings apontou para BancoLoja
+     (localhost:5433), o que viola explicitamente a restricao da missao.
+   - A existencia de backend/.env nao foi tratada como bloqueio por si so;
+     o bloqueio foi o preflight nao comprovar os destinos exigidos.
+   - Nenhuma evidencia de migrations/testes PostgreSQL foi produzida nesta
+     execucao.
+
+8. ARQUIVOS ALTERADOS
+   - Relatorio_0.83.txt (criado)
+   - STATUS_DO_PROJETO.md (atualizado para registrar bloqueio do preflight)
+   - docs/08_TESTES.md (atualizado para registrar bloqueio do preflight)
+
+9. PROXIMA MISSAO SUGERIDA
+   - Reexecutar esta missao em sessao/terminal com APP_ENV=test,
+     DATABASE_URL apontando para localhost:5433/loja_test_migrations e
+     TEST_DATABASE_URL apontando para localhost:5433/loja_test_suite
+     (ambos distintos, sem BancoLoja), confirmando no preflight os destinos
+     efetivos antes de qualquer Alembic/pytest.
+   - Manter as mesmas 3 frentes e criterios de aceite do Relatorio 0.83.
+
+10. CONFIRMACAO FINAL
+   - BancoLoja NAO acessado (nenhum Alembic/pytest/SQL executado).
+   - Nenhum codigo/teste/migration/frontend alterado.
+   - Nenhum commit/push/merge.
+   - Nenhum segredo/URL completa/usuario/senha/token exposto.
+   - backend/.env nao lido/impresso.

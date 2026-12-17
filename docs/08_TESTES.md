@@ -93,6 +93,13 @@ Verificação em 2026-12-13 (M-044/M-045), em PostgreSQL real e sem xdist: suít
 
 Integração contínua (CI) executando a suíte a cada alteração **(a definir)**.
 
+Validação 2026-12-15 (Relatorio_0.84.txt, branch m-044-postgres, commit 7f1eb49, PostgreSQL real, sem xdist):
+- Preflight OK sem expor segredo: APP_ENV=test; DATABASE_URL -> localhost:5433/loja_test_migrations; TEST_DATABASE_URL -> localhost:5433/loja_test_suite (bancos distintos, nenhum BancoLoja). backend/.env não lido.
+- Frente 1 (loja_test_migrations, Alembic): current=0011 -> upgrade head -> 0013 (head) -> check "No new upgrade operations detected" -> downgrade 0011 (removeu orders.status, order_status_history, orders.idempotency_payload_hash; manteve idempotency_key) -> upgrade head -> 0013 (head) -> check OK. Inspeção read-only confirmou schema 0013 (status NOT NULL default aguardando_pagamento + ix_orders_status; idempotency_payload_hash VARCHAR(64) NULL; order_status_history com FK para orders e índices por order_id/created_at). Limitação: backfill observado em 1 pedido preexistente no banco de teste (status aguardando_pagamento, 0 históricos); não prova conjunto maior de pedidos antigos.
+- Frente 2 (loja_test_suite, TEST_DATABASE_URL): testes focados (8 arquivos, 40 testes) = 2 failed, 38 passed, 1 warning in 46.69s; suite completa NÃO executada (parada obrigatória por falha). Falhas: (1) tests/api/test_checkout_idempotency.py::test_expired_key_clears_old_order_and_creates_new_purchase - updated_at retornou datetime aware (-03:00) vs naive esperado; (2) tests/integration/test_idempotency_retention.py::test_purge_expired_idempotency_keys_clears_only_expired - limpeza em lote retornou 1, esperado 2.
+- Frente 3 (conferência read-only das ressalvas da Missão 4): NÃO executada por causa da falha na Frente 2.
+- Nenhum código/teste/migration/frontend alterado; nenhum commit/push/merge; BancoLoja não acessado.
+
 ## 11. Dados de teste
 
 - Fábricas ou fixtures para produtos, variações, cupons e pedidos.

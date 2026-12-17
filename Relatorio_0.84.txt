@@ -1,0 +1,221 @@
+﻿RELATORIO 0.84
+=====================================================
+Missao: Validacao PostgreSQL real - migrations 0012 e 0013 (3 frentes)
+Fase: 8 - Homologacao / validacao
+Inicio: 2026-12-15
+Conclusao: 2026-12-15 (interrompido na Frente 2 por falha)
+Executado por: opencode/big-pickle
+Revisado por: pendente (revisao humana)
+Status final: BLOQUEADO NA FRENTE 2 (2 testes falharam em PostgreSQL real)
+
+1. OBJETIVO
+   Provar ou refutar, com evidencia real em PostgreSQL, o comportamento das
+   migrations 0012/0013 e dos testes das Missoes 3 e 4 (idempotencia endurecida
+   e estados do pedido D-11). Sem corrigir codigo, testes, migrations ou
+   frontend. Sem commit/push/merge.
+
+2. CONTEXTO
+   - Branch: m-044-postgres
+   - Commit: 7f1eb49 (VS_16 estados do pedido D-11 com historico auditavel Relatorio 0.82)
+   - git status inicial: apenas "?? Relatorio_0.83.txt" (nao rastreado). Nenhum
+     outro arquivo modificado/rastreado fora isso.
+   - Relatorio_0.83.txt preservado (nao apagado/reescrito). Este e o
+     Relatorio_0.84.txt.
+   - backend/.env existe no workspace, mas NAO foi lido, copiado, impresso ou
+     alterado. Nenhuma URL completa, usuario, senha ou token foi exposta.
+
+3. PREFLIGHT (executado no proprio terminal, antes de qualquer Alembic/pytest)
+   Comandos de inspecao: apenas presenca booleana das variaveis de ambiente da
+   sessao e destino parseado por sqlalchemy.engine.make_url (somente host,
+   porta e nome do banco). Tambem confirmada a resolucao efetiva de
+   get_settings().database_url (parseada da mesma forma). Nenhum valor bruto,
+   URL completa, usuario, senha, query string ou env bruto foi impresso.
+
+   Resultado:
+     APP_ENV_present= True
+     APP_ENV_is_test= True
+     DATABASE_URL_present= True
+     TEST_DATABASE_URL_present= True
+     DATABASE_URL_target= {'host': 'localhost', 'port': 5433, 'database': 'loja_test_migrations'}
+     TEST_DATABASE_URL_target= {'host': 'localhost', 'port': 5433, 'database': 'loja_test_suite'}
+     settings.app_env= test
+     settings.database_url_target= {'host': 'localhost', 'port': 5433, 'database': 'loja_test_migrations'}
+
+   Checagens exigidas:
+     APP_ENV presente e == test: OK
+     DATABASE_URL presente; destino efetivo == localhost:5433/loja_test_migrations: OK
+     TEST_DATABASE_URL presente; destino == localhost:5433/loja_test_suite: OK
+     Dois bancos distintos e nenhum e BancoLoja: OK
+     Branch atual m-044-postgres: OK
+     git status mostra no maximo Relatorio_0.83.txt nao rastreado (+ este relatorio depois criado): OK
+     Relatorio_0.84.txt nao existia antes da criacao: OK
+
+   Decisao: preflight PASSOU. Frentes executadas em seguida.
+
+4. FRENTE 1 - MIGRATIONS 0012 + 0013 EM POSTGRESQL REAL
+   Banco: loja_test_migrations, via DATABASE_URL (destino comprovado no
+   preflight). Sem SQL manual de escrita, sem --sql.
+
+   4.1 Revisao inicial
+       Comando: python -m alembic current
+       Saida: 0011
+       Esperado pelo runbook/0.83: 0011. OK.
+
+   4.2 Upgrade
+       Comando: python -m alembic upgrade head
+       Saida: (sem saida, exit code 0)
+
+   4.3 Revisao apos upgrade
+       Comando: python -m alembic current
+       Saida: 0013 (head)
+
+   4.4 Check
+       Comando: python -m alembic check
+       Saida: No new upgrade operations detected.
+
+   4.5 Inspecao somente leitura do schema (SQLAlchemy inspector + SELECT
+       count/distribuicao somente leitura; sem SQL de escrita)
+       Evidencia:
+         orders_has_idempotency_payload_hash= True
+         orders.idempotency_payload_hash= {'type': 'VARCHAR(64)', 'nullable': True, 'default': None}
+         orders.status= {'type': 'VARCHAR(40)', 'nullable': False, 'default': "'aguardando_pagamento'::character varying"}
+         orders_status_index= [{'name': 'ix_orders_status', 'cols': ['status'], 'unique': False}]
+         orders_idemp_unique= [{'name': 'uq_orders_idempotency_key', 'cols': ['idempotency_key'], 'unique': True}]
+         has_order_status_history= True
+         order_status_history.columns= ['id', 'order_id', 'from_status', 'to_status', 'actor_type', 'actor_id', 'actor_email', 'note', 'created_at']
+         order_status_history.from_status= {'type': 'VARCHAR(40)', 'nullable': True, 'default': None}
+         order_status_history.to_status= {'type': 'VARCHAR(40)', 'nullable': False, 'default': None}
+         order_status_history.actor_type= {'type': 'VARCHAR(20)', 'nullable': False, 'default': None}
+         order_status_history.note= {'type': 'VARCHAR(500)', 'nullable': True, 'default': None}
+         order_status_history.created_at= {'type': 'TIMESTAMP', 'nullable': False, 'default': 'now()'}
+         order_status_history.indexes= [{'name': 'ix_order_status_history_created_at', 'cols': ['created_at'], 'unique': False}, {'name': 'ix_order_status_history_order_id', 'cols': ['order_id'], 'unique': False}]
+         order_status_history.fks= [{'cols': ['order_id'], 'referred_table': 'orders', 'referred_cols': ['id']}]
+         orders_count= 1
+         order_status_history_count= 0
+         orders_status_distribution= [('aguardando_pagamento', 1)]
+
+   4.6 Downgrade para 0011
+       Comando: python -m alembic downgrade 0011
+       Saida: (sem saida, exit code 0)
+
+   4.7 Inspecao apos downgrade (somente leitura)
+       Evidencia:
+         has_status= False
+         has_idempotency_payload_hash= False
+         has_order_status_history= False
+         orders_columns= ['id', 'customer_name', 'customer_email', 'subtotal_cents', 'discount_cents', 'total_cents', 'coupon_code', 'access_token_hash', 'created_at', 'updated_at', 'idempotency_key']
+         orders_indexes= ['ix_orders_access_token_hash', 'ix_orders_customer_email', 'uq_orders_access_token_hash', 'uq_orders_idempotency_key']
+       Confirmado: coluna status removida, tabela order_status_history removida,
+       coluna idempotency_payload_hash removida. Coluna idempotency_key (0011)
+       permaneceu.
+
+   4.8 Revisao apos downgrade
+       Comando: python -m alembic current
+       Saida: 0011
+
+   4.9 Upgrade final
+       Comando: python -m alembic upgrade head
+       Saida: (sem saida, exit code 0)
+
+   4.10 Revisao e check finais
+        Comando: python -m alembic current
+        Saida: 0013 (head)
+        Comando: python -m alembic check
+        Saida: No new upgrade operations detected.
+
+   Resultado Frente 1: PASSOU (0011 -> 0013 -> check -> downgrade 0011 ->
+   upgrade 0013 -> check), com schema inspecionado antes e depois do downgrade.
+
+   LIMITACAO (backfill): o banco loja_test_migrations continha 1 pedido
+   preexistente (orders_count=1) e, apos upgrade para 0013, a distribuicao
+   ficou ('aguardando_pagamento', 1) e order_status_history_count=0. Isso e
+   compativel com o backfill esperado (status default/backfill para
+   aguardando_pagamento e nenhum historico inventado), mas NAO constitui prova
+   isolada de "pedidos antigos de producao real" alem dessa unica linha
+   existente no banco de teste. Nao ha evidencia de multiplos pedidos
+   preexistentes com estados variados; a prova do backfill fica limitada ao
+   estado real observado.
+
+5. FRENTE 2 - TESTES FOCADOS + SUITE COMPLETA EM POSTGRESQL REAL
+   Banco: loja_test_suite, via TEST_DATABASE_URL (destino comprovado no
+   preflight). Sem paralelismo (-n nao usado). conftest usa create_all/drop_all
+   nesse banco de teste.
+
+   5.1 Testes focados
+       Comando (a partir de backend/):
+       python -m pytest tests/api/test_checkout_idempotency.py tests/api/test_order_status.py tests/api/test_checkout.py tests/api/test_admin_orders.py tests/integration/test_checkout_idempotency_race.py tests/integration/test_idempotency_retention.py tests/integration/test_order_service.py tests/integration/test_order_model.py -q
+
+       Resultado real: 2 failed, 38 passed, 1 warning in 46.69s
+       Exit code: 1
+
+       Falhas (evidencia):
+
+       [F1] tests/api/test_checkout_idempotency.py::test_expired_key_clears_old_order_and_creates_new_purchase
+            AssertionError:
+              assert datetime.datetime(2026, 12, 7, 23, 37, 14, tzinfo=datetime.timezone(datetime.timedelta(days=-1, seconds=75600))) == datetime.datetime(2026, 12, 7, 23, 37, 14)
+               +  where ... = <app.models.order.Order ...>.updated_at
+            Trecho do teste (linhas 403-435): cria pedido antigo com
+            created_at/updated_at naive UTC (now - 8 dias), executa checkout com
+            mesma chave expirada, espera updated_at preservado igual a old_created.
+            Em PostgreSQL real, updated_at retornou datetime aware com offset
+            local (-03:00), diferente do naive esperado pelo teste.
+
+       [F2] tests/integration/test_idempotency_retention.py::test_purge_expired_idempotency_keys_clears_only_expired
+            AssertionError: assert 1 == 2
+            (linha 70: assert cleared == 2)
+            O teste cria 2 pedidos com chave expirada (8 dias e 7 dias + 1s) e
+            espera que a limpeza em lote retorne 2. Em PostgreSQL real retornou 1.
+
+       Warning: StarletteDeprecationWarning (httpx/starlette TestClient), nao
+       relacionado a esta missao.
+
+   5.2 Suite completa
+       NAO EXECUTADA. Regra da missao: "Se algum teste falhar so em PostgreSQL,
+       registre a evidencia e pare. Nao corrija codigo nem teste nesta missao."
+
+   Resultado Frente 2: FALHOU (2 falhas nos testes focados; suite completa nao
+   executada).
+
+6. FRENTE 3 - CONFERENCIA SOMENTE LEITURA DAS RESSALVAS DA MISSAO 4
+   NAO EXECUTADA. A missao determinou parar na frente com falha ("pare naquela
+   frente, registre a falha com evidencia e nao corrija codigo"). A Frente 2
+   falhou; a execucao foi interrompida antes da Frente 3 e antes da suite
+   completa. Nenhum arquivo de codigo/teste/migration foi alterado.
+
+   Observacao objetiva (nao substitui a Frente 3): as tres perguntas da Frente 3
+   permanecem sem resposta formal com evidencia nesta rodada.
+
+7. DIVERGENCIAS / LIMITACOES
+   - Frente 2 falhou em PostgreSQL real com 2 testes de retencao de
+     idempotencia (comparacao naive/aware de datetime e contagem de limpeza).
+     Esses testes passaram no SQLite na Missao 3 (Relatorio 0.81: 162 passed).
+   - Suite completa em PostgreSQL real NAO foi executada por causa da falha.
+   - Frente 3 NAO foi executada por causa da parada obrigatoria.
+   - Backfill da 0013: comprovado apenas para 1 pedido preexistente no banco de
+     teste de migrations (status distribuido como aguardando_pagamento; 0
+     historicos). Nao havia conjunto maior de pedidos antigos.
+   - Nenhum codigo, teste, migration ou frontend foi alterado.
+
+8. ARQUIVOS ALTERADOS NESTA RODADA
+   - Relatorio_0.84.txt (criado)
+   - STATUS_DO_PROJETO.md (atualizado para registrar resultado desta validacao)
+   - docs/08_TESTES.md (atualizado para registrar resultado desta validacao)
+   Nenhum outro arquivo alterado.
+
+9. CONFIRMACAO FINAL
+   - BancoLoja NAO acessado (nenhum comando apontou para BancoLoja; preflight
+     comprovou destinos loja_test_migrations / loja_test_suite).
+   - Nenhum codigo/teste/migration/frontend alterado.
+   - Nenhum commit/push/merge.
+   - Nenhum segredo/URL completa/usuario/senha/token exposto.
+   - backend/.env nao lido/impresso.
+   - Nenhum uvicorn/SQL manual de escrita/alembic upgrade --sql executado.
+
+10. PROXIMA MISSAO SUGERIDA
+    - Revisao humana do Relatorio_0.84.txt.
+    - Investigar (em missao separada, com autorizacao) a incompatibilidade
+      naive/aware datetime nos testes/servico de retencao de idempotencia quando
+      executados em PostgreSQL real (TIMESTAMP vs timezone-aware), e porque a
+      limpeza em lote contou 1 em vez de 2.
+    - Reexecutar Frente 2 (focados + suite completa) e Frente 3 apos correcao
+      autorizada.
