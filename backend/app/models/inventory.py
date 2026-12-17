@@ -1,7 +1,15 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Integer, UniqueConstraint, Uuid, func
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Integer,
+    UniqueConstraint,
+    Uuid,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -9,7 +17,10 @@ from app.db.base import Base
 
 class Inventory(Base):
     __tablename__ = "inventory"
-    __table_args__ = (UniqueConstraint("variant_id", name="uq_inventory_variant_id"),)
+    __table_args__ = (
+        UniqueConstraint("variant_id", name="uq_inventory_variant_id"),
+        CheckConstraint("quantity >= 0", name="ck_inventory_quantity_non_negative"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4

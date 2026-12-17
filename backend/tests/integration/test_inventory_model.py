@@ -6,6 +6,7 @@ from sqlalchemy.exc import IntegrityError
 from app.core.exceptions import ApiError
 from app.models.category import Category
 from app.models.inventory import Inventory
+from app.models.stock_reservation import StockReservation
 from app.models.inventory_movement import InventoryMovement
 from app.models.product import Product
 from app.models.product_variant import ProductVariant

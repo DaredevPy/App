@@ -1,0 +1,248 @@
+RELATORIO 0.87
+=====================================================
+Missao: Reserva temporaria de estoque D-05
+Fase: 8 - Homologacao / validacao
+Inicio: 2026-12-17
+Conclusao: 2026-12-17
+Executado por: opencode/big-pickle
+Revisado por: pendente (revisao humana)
+Status final: CONCLUIDO; AGUARDANDO REVISAO HUMANA
+
+1. OBJETIVO
+   Implementar D-05 (reserva temporaria de estoque) conforme decisoes
+   aprovadas: tabela de reservas (nao coluna solta), checkout Pix/cartao
+   reserva 15 min sem debitar fisico, boleto sem reserva, conversao atomica
+   na confirmacao de pagamento com debito unico, liberacao em
+   cancelamento/expiracao do pedido, expiracao preguicosa no uso, prorrogacao
+   unica +15 min condicionada a sinal de pagamento iniciado (servico testavel,
+   sem endpoint publico), atomicidade/rollback integral e preservacao da
+   idempotencia. Migration 0014 sobe/desce/sobe no PostgreSQL real. Sem
+   commit/push/merge.
+
+2. PREFLIGHT (registrado sem expor segredo)
+   - git status --short --branch (inicio): "## m-044-postgres...origin/m-044-postgres"
+     (arvore limpa).
+   - git rev-parse --short HEAD: 8324302 (topo esperado VS_19 / Relatorio 0.86).
+   - Relatorio_0.87.txt nao existia antes da criacao.
+   - backend/.env NAO foi lido, copiado, impresso ou alterado. Nenhuma URL
+     completa, usuario, senha ou token foi exposta.
+   - Variaveis de sessao verificadas (apenas presenca/valor seguro/host/porta/
+     nome do banco via sqlalchemy.engine.make_url + get_settings().database_url):
+       APP_ENV_present= True
+       APP_ENV_value= test
+       DATABASE_URL_present= True
+       TEST_DATABASE_URL_present= True
+       effective_database_url_host= localhost
+       effective_database_url_port= 5433
+       effective_database_url_db= loja_test_migrations
+       effective_test_database_url_host= localhost
+       effective_test_database_url_port= 5433
+       effective_test_database_url_db= loja_test_suite
+       databases_distinct= True
+       no_bancoloja= True
+   - Resultado: preflight PASSOU. Nenhum BancoLoja.
+
+3. DECISOES APLICADAS (conforme prompt/PO)
+   - Reserva em tabela propria stock_reservations (pedido, item/variante,
+     quantidade, expires_at, estado, extended_at/payment_started_at, timestamps
+     UTC aware). Disponivel = fisico - soma reservas ativas nao expiradas.
+   - Checkout Pix/cartao (default pix) cria pedido aguardando_pagamento + reserva
+     ativa de 15 min, sem debitar fisico. Boleto cria pedido sem reserva.
+   - Campo minimo payment_method (pix|cartao|boleto) adicionado no pedido/schema
+     com default "pix" para compatibilidade retroativa (clientes/testes existentes
+     sem campo continuam validos). Validacao 422 INVALID_PAYMENT_METHOD para valor
+     invalido. Decisao de compatibilidade registrada aqui.
+   - Confirmacao (pagamento_confirmado): converte reservas ativas e debita
+     fisico uma vez na mesma transacao da transicao/historico. Se nao houver
+     reserva ativa (boleto ou expirada), debita do disponivel no momento com
+     UPDATE condicional atomico; sem estoque -> 409 INSUFFICIENT_STOCK sem
+     efeito colateral. Repetir confirmacao nao debita de novo (D-11 rejeita
+     transicao repetida).
+   - Cancelar/expirar pedido libera reservas ativas. Reserva convertida nunca
+     e liberada/devolve estoque nesta missao.
+   - Expiracao preguicosa: reserva vencida e marcada expirada no uso
+     (validacao carrinho/checkout, conversao, liberacao, consulta de
+     disponibilidade/resumo), sem agendador.
+   - Prorrogacao: +15 min, uma unica vez, somente com sinal de pagamento
+     iniciado; funcoes de servico testaveis mark_payment_started() e
+     extend_for_payment_started(); sem endpoint publico. Segunda prorrogacao
+     ou reserva expirada/convertida/liberada -> 409.
+   - Atomicidade: reserva verifica disponivel com row lock do estoque
+     (SELECT ... FOR UPDATE) e soma de reservas ativas na mesma transacao;
+     carrinho multi-item tudo-ou-nada (rollback integral em qualquer falha).
+   - Idempotencia preservada: replay mesma chave nao duplica reserva/pedido;
+     payload diferente continua 409 IDEMPOTENCY_KEY_REUSED.
+
+4. MODELAGEM E MIGRATION 0014
+   - backend/app/models/stock_reservation.py (novo): StockReservation com
+     FKs order_id (CASCADE), order_item_id (CASCADE), variant_id (RESTRICT),
+     quantity > 0, status fechado (ativa/convertida/liberada/expirada),
+     expires_at timestamptz NOT NULL, extended_at/payment_started_at NULL,
+     created_at/updated_at UTC aware server_default now(). Indices:
+     order_id, (variant_id,status), expires_at, order_item_id.
+   - backend/app/models/order.py: payment_method (String(20), default pix,
+     server_default pix) + constantes PAYMENT_METHOD_*.
+   - backend/app/models/inventory.py: CheckConstraint quantity >= 0
+     (ck_inventory_quantity_non_negative) adicionado ao modelo.
+   - backend/app/db/migrations/versions/0014_stock_reservations.py (nova):
+     upgrade adiciona orders.payment_method + check, check de inventory
+     quantity >= 0, cria stock_reservations (colunas/constraints/FKs/indices).
+     downgrade remove indices/tabela/constraints/coluna na ordem inversa.
+     Pedidos existentes nao ganham reserva inventada.
+   - Migration executada no banco loja_test_migrations (DATABASE_URL), sem
+     SQL manual de escrita, sem --sql:
+       alembic current -> 0013
+       alembic upgrade head -> (ok, 0014)
+       alembic check -> No new upgrade operations detected.
+     Inspecao read-only (SQLAlchemy inspect + pg_constraint): confirmou tabela
+     stock_reservations, colunas/tipos/nullable/defaults esperados, PK, 3 FKs
+     (orders CASCADE, order_items CASCADE, product_variants RESTRICT), 4 indices
+     (order_id, variant_status, expires_at, order_item_id) e checks
+     (quantity > 0, status valido, orders.payment_method valido,
+     inventory.quantity >= 0).
+       alembic downgrade 0013 -> ok; inspecao confirmou remocao de
+       stock_reservations, orders.payment_method e check de inventory.
+       alembic upgrade head -> ok; alembic check -> No new upgrade operations detected.
+       alembic current -> 0014 (head).
+
+5. CODIGO (arquivo a arquivo)
+   - backend/app/models/stock_reservation.py: novo modelo de reserva.
+   - backend/app/models/__init__.py: exporta StockReservation.
+   - backend/app/models/inventory.py: constraint quantity >= 0.
+   - backend/app/models/order.py: campo/constantes payment_method.
+   - backend/app/schemas/order.py: CheckoutInput.payment_method (default pix);
+     OrderResponse/PublicOrderResponse com payment_method e
+     reservation_expires_at (opcional, somente instante de expiracao).
+   - backend/app/services/stock_reservation.py (novo): StockReservationService
+     (expire_due_for_variant/order, active_reserved_quantity, available_quantity,
+     reserve_for_order, convert_for_order, debit_items_without_reservation,
+     release_for_order, mark_payment_started, extend_for_payment_started,
+     get_order_reservation_summary). UTC aware; sem replace(tzinfo=None).
+   - backend/app/services/cart.py: validacao de disponibilidade passa a considerar
+     fisico - reservas ativas nao expiradas (expiracao preguicosa no uso).
+   - backend/app/services/order.py: checkout valida payment_method; cria pedido
+     + itens; reserva apenas para pix/cartao; boleto sem reserva/debito.
+     transition_status converte+debita na confirmacao (ou debita sem reserva
+     quando nao ha ativa), libera em cancelado/expirado; mantem D-11/historico/
+     auditoria/commit atomico. to_response/to_public_response expoem resumo de
+     reserva (apenas expires_at).
+   - backend/app/api/v1/endpoints/*: sem mudanca de rota/endpoint publico novo.
+   - backend/tests/conftest.py: import app.models para metadata completa.
+   - backend/tests/api/test_checkout.py: ajuste para semantica D-05 (pix reserva
+     sem debitar fisico; payment_method/reservation_expires_at no payload).
+   - backend/tests/api/test_checkout_idempotency.py: ajustes para D-05
+     (fisico intacto, reservas criadas/nao duplicadas, sem saida de movimento
+     no checkout; conflito/replay preservados). Inclui import de
+     StockReservation na limpeza.
+   - backend/tests/integration/test_checkout_concurrency.py: ajuste esperado
+     para reserva (fisico intacto, 1 reserva ativa, 0 movimentos saida).
+   - backend/tests/integration/test_order_service.py: ajuste para reserva sem
+     debito fisico.
+   - backend/tests/api/test_admin_orders.py, backend/tests/api/test_order_status.py,
+     backend/tests/api/test_admin_coupons.py,
+     backend/tests/api/test_admin_sales_report.py,
+     backend/tests/integration/test_order_model.py,
+     backend/tests/integration/test_inventory_model.py: limpeza de
+     stock_reservations antes de order_items/orders para FK.
+   - backend/tests/integration/test_stock_reservation.py (novo): 11 testes
+     D-05 (ver Frente 3).
+
+6. FRENTE 3 - TESTES NOVOS (cobertura exigida)
+   Novos em backend/tests/integration/test_stock_reservation.py:
+   - test_pix_reserves_without_debiting_physical
+   - test_boleto_does_not_reserve_or_debit
+   - test_second_purchase_of_last_reserved_unit_gets_409_then_passes_after_expiry
+   - test_real_concurrency_two_checkouts_last_unit_one_reserves_other_409
+   - test_confirmation_converts_and_debits_once_repeat_does_not_debit
+   - test_cancel_releases_reservation_and_new_purchase_passes
+   - test_extension_once_only_with_payment_started (inclui sem pagamento
+     iniciado, segunda recusada, expirada nao prorroga)
+   - test_replay_idempotent_does_not_duplicate_reservation_and_conflict_has_no_side_effect
+   - test_cart_two_items_one_does_not_fit_rolls_back_all
+   - test_boleto_confirmed_without_reservation_debits_available
+   - test_boleto_confirmed_without_stock_fails_without_side_effect
+   Assercoes exatas; nenhuma assercao existente enfraquecida. Testes existentes
+   alterados apenas onde a semantica mudou por D-05 (checkout nao debita mais).
+
+7. FRENTE 4 - VALIDACAO
+   7.1 Migration (loja_test_migrations, DATABASE_URL): ver secao 4.
+   7.2 Testes focados (loja_test_suite, TEST_DATABASE_URL, backend/, sem -n):
+       Comando:
+       python -m pytest tests/api/test_checkout_idempotency.py tests/api/test_order_status.py tests/api/test_checkout.py tests/api/test_admin_orders.py tests/integration/test_checkout_idempotency_race.py tests/integration/test_idempotency_retention.py tests/integration/test_order_service.py tests/integration/test_order_model.py tests/integration/test_checkout_concurrency.py tests/integration/test_stock_reservation.py -q
+       Saida real:
+       54 passed, 1 warning in 88.71s (0:01:28)
+   7.3 Suite completa (loja_test_suite, TEST_DATABASE_URL, backend/, sem -n):
+       Comando:
+       python -m pytest -q
+       Saida real:
+       187 passed, 1 warning in 194.76s (0:03:14)
+       Esperado: 176 + 11 novos = 187. Confere.
+   7.4 Frontend (contrato de checkout nao quebrou; campos novos sao opcionais/
+       compativeis; front nao envia payment_method e segue aceitando resposta):
+       Comando (frontend/): flutter analyze; flutter test
+       Saida real:
+       Analyzing frontend... No issues found! (ran in 4.5s)
+       00:15 +18: All tests passed!
+   7.5 Warnings: 1 warning de deprecacao Starlette/httpx TestClient no backend
+       (ja conhecido, fora do escopo). Nenhum warning novo de codigo.
+
+8. LIMITACOES / RISCOS RESIDUAIS
+   - Sinal de pagamento iniciado/prorrogacao exposto apenas como servico
+     testavel (mark_payment_started / extend_for_payment_started), sem endpoint
+     publico, conforme decisao.
+   - Expiracao e preguicosa (no uso), sem agendador/cron.
+   - Reserva convertida nao devolve estoque em cancelamento pos-confirmacao
+     (D-06 futuro), conforme decisao.
+   - payment_method default "pix" para compatibilidade; clientes existentes
+     que nao enviarem o campo seguem como pix. Isso e compativel mas significa
+     que boleto so e usado quando explicitamente informado.
+   - O endpoint admin nao ganhou tela nova; resumo de reserva e exposto apenas
+     como reservation_expires_at no response existente (dado minimo).
+   - Nenhum teste de carga/concorrencia alem do cenario de 2 threads na ultima
+     unidade foi adicionado.
+
+9. ARQUIVOS ALTERADOS
+   Backend (codigo):
+   - backend/app/models/__init__.py
+   - backend/app/models/inventory.py
+   - backend/app/models/order.py
+   - backend/app/models/stock_reservation.py (novo)
+   - backend/app/schemas/order.py
+   - backend/app/services/cart.py
+   - backend/app/services/order.py
+   - backend/app/services/stock_reservation.py (novo)
+   - backend/app/db/migrations/versions/0014_stock_reservations.py (novo)
+   Testes:
+   - backend/tests/conftest.py
+   - backend/tests/api/test_admin_coupons.py
+   - backend/tests/api/test_admin_orders.py
+   - backend/tests/api/test_admin_sales_report.py
+   - backend/tests/api/test_checkout.py
+   - backend/tests/api/test_checkout_idempotency.py
+   - backend/tests/api/test_order_status.py
+   - backend/tests/integration/test_checkout_concurrency.py
+   - backend/tests/integration/test_inventory_model.py
+   - backend/tests/integration/test_order_model.py
+   - backend/tests/integration/test_order_service.py
+   - backend/tests/integration/test_stock_reservation.py (novo)
+   Documentacao/relatorio:
+   - Relatorio_0.87.txt (novo)
+   - STATUS_DO_PROJETO.md
+   - docs/08_TESTES.md
+   Nenhum outro arquivo. Nenhum endpoint publico novo. Nenhum frontend alterado.
+
+10. CONFIRMACAO FINAL
+   - BancoLoja NAO acessado. loja_test_migrations/loja_test_suite usados
+     conforme preflight.
+   - backend/.env nao lido/impresso. Nenhum segredo exposto.
+   - Nenhum commit, push ou merge. Nenhum SQL manual de escrita. Nenhum --sql.
+   - Nenhum uvicorn executado. Nenhum tzinfo arrancado.
+
+11. PROXIMA MISSAO SUGERIDA
+   - Revisao humana do Relatorio 0.87 e da implementacao D-05.
+   - Depois da aprovacao: e-mail/Outbox (somente apos aprovacao desta missao),
+     ou proximo item de homologacao definido pelo PO.
+
+12. ENCERRAMENTO
+   Missao concluida. Pronto para revisao humana; nenhuma acao adicional
+   executada apos este ponto.

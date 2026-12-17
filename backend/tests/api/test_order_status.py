@@ -1,4 +1,4 @@
-﻿import uuid
+import uuid
 
 import pytest
 from fastapi.testclient import TestClient
@@ -14,6 +14,7 @@ from app.models.inventory import Inventory
 from app.models.inventory_movement import InventoryMovement
 from app.models.login_attempt import LoginAttempt
 from app.models.order import Order
+from app.models.stock_reservation import StockReservation
 from app.models.order_item import OrderItem
 from app.models.order_status_history import OrderStatusHistory
 from app.models.product import Product
@@ -32,6 +33,7 @@ def clean_db():
     with SessionLocal() as db:
         db.query(AuditEvent).delete()
         db.query(OrderStatusHistory).delete()
+        db.query(StockReservation).delete()
         db.query(OrderItem).delete()
         db.query(Order).delete()
         db.query(InventoryMovement).delete()

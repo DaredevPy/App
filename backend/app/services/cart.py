@@ -1,12 +1,17 @@
 from collections import defaultdict
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import ApiError
 from app.models.product import Product
 from app.models.product_variant import ProductVariant
+from app.models.stock_reservation import (
+    RESERVATION_STATUS_ATIVA,
+    RESERVATION_STATUS_EXPIRADA,
+    StockReservation,
+)
 from app.repositories.inventory import InventoryRepository
 from app.schemas.cart import (
     CartValidationInput,
@@ -14,6 +19,7 @@ from app.schemas.cart import (
     ValidatedCartItemResponse,
 )
 from app.services.coupon import CouponService
+from app.services.stock_reservation import _utcnow
 
 
 class CartService:
@@ -53,7 +59,31 @@ class CartService:
                 continue
 
             stock = self.inventory.get_by_variant(variant_id)
-            if stock is None or stock.quantity < quantity:
+            physical = 0 if stock is None else stock.quantity
+            now = _utcnow()
+            # Lazy expiration on use: mark expired reservations so they stop counting.
+            self.db.execute(
+                update(StockReservation)
+                .where(
+                    StockReservation.variant_id == variant_id,
+                    StockReservation.status == RESERVATION_STATUS_ATIVA,
+                    StockReservation.expires_at <= now,
+                )
+                .values(status=RESERVATION_STATUS_EXPIRADA, updated_at=now)
+                .execution_options(synchronize_session=False)
+            )
+            reserved = int(
+                self.db.scalar(
+                    select(func.coalesce(func.sum(StockReservation.quantity), 0)).where(
+                        StockReservation.variant_id == variant_id,
+                        StockReservation.status == RESERVATION_STATUS_ATIVA,
+                        StockReservation.expires_at > now,
+                    )
+                )
+                or 0
+            )
+            available = physical - reserved
+            if stock is None or available < quantity:
                 errors.append({"variant_id": str(variant_id), "code": "INSUFFICIENT_STOCK"})
                 continue
 

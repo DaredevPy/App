@@ -15,6 +15,7 @@ from app.models.inventory import Inventory
 from app.models.inventory_movement import InventoryMovement
 from app.models.order import Order
 from app.models.order_item import OrderItem
+from app.models.stock_reservation import StockReservation
 from app.models.product import Product
 from app.models.product_variant import ProductVariant
 from app.models.user import Role as UserRole, User, UserSession
@@ -29,6 +30,7 @@ def _release_fixture_resources(original_error: Exception | None) -> None:
         with SessionLocal() as db:
             try:
                 db.query(AuditEvent).delete()
+                db.query(StockReservation).delete()
                 db.query(OrderItem).delete()
                 db.query(Order).delete()
                 db.query(InventoryMovement).delete()
@@ -174,6 +176,8 @@ def post_checkout(client: TestClient, payload: dict, key: str | None):
 def test_same_key_creates_one_order_and_debits_stock_once(
     idempotency_checkout_data,
 ) -> None:
+    from app.models.stock_reservation import StockReservation
+
     client = TestClient(create_app())
     key = str(uuid.uuid4())
     payload = body(idempotency_checkout_data)
@@ -187,8 +191,11 @@ def test_same_key_creates_one_order_and_debits_stock_once(
     with SessionLocal() as db:
         assert db.query(Order).count() == 1
         assert db.query(Order).one().idempotency_key == key
-        assert db.query(Inventory).one().quantity == 2
-        assert db.query(InventoryMovement).filter_by(movement_type="saida").count() == 1
+        # D-05: Pix reserva sem debitar fisico; replay nao duplica reserva.
+        assert db.query(Inventory).one().quantity == 4
+        assert db.query(StockReservation).count() == 1
+        assert db.query(StockReservation).one().quantity == 2
+        assert db.query(InventoryMovement).filter_by(movement_type="saida").count() == 0
         assert db.query(Coupon).one().used_count == 1
 
 
@@ -213,6 +220,8 @@ def test_second_send_with_same_key_returns_usable_token(
 
 
 def test_different_keys_create_two_orders(idempotency_checkout_data) -> None:
+    from app.models.stock_reservation import StockReservation
+
     client = TestClient(create_app())
     payload = body(idempotency_checkout_data)
 
@@ -224,11 +233,16 @@ def test_different_keys_create_two_orders(idempotency_checkout_data) -> None:
     assert first.json()["order"]["id"] != second.json()["order"]["id"]
     with SessionLocal() as db:
         assert db.query(Order).count() == 2
-        assert db.query(Inventory).one().quantity == 0
-        assert db.query(InventoryMovement).filter_by(movement_type="saida").count() == 2
+        # D-05: duas reservas ativas, fisico intacto, disponivel esgotado.
+        assert db.query(Inventory).one().quantity == 4
+        assert db.query(StockReservation).count() == 2
+        assert sum(r.quantity for r in db.query(StockReservation).all()) == 4
+        assert db.query(InventoryMovement).filter_by(movement_type="saida").count() == 0
 
 
 def test_without_key_keeps_current_behavior(idempotency_checkout_data) -> None:
+    from app.models.stock_reservation import StockReservation
+
     client = TestClient(create_app())
     payload = body(idempotency_checkout_data)
 
@@ -240,7 +254,9 @@ def test_without_key_keeps_current_behavior(idempotency_checkout_data) -> None:
     assert first.json()["order"]["id"] != second.json()["order"]["id"]
     with SessionLocal() as db:
         assert db.query(Order).count() == 2
-        assert db.query(Inventory).one().quantity == 0
+        # D-05: sem chave, comportamento atual mantido (duas compras) mas com reserva.
+        assert db.query(Inventory).one().quantity == 4
+        assert db.query(StockReservation).count() == 2
 
 
 def test_invalid_key_is_rejected(idempotency_checkout_data) -> None:
@@ -297,14 +313,15 @@ def test_same_key_with_reordered_items_replays(
             char in "0123456789abcdef"
             for char in order.idempotency_payload_hash
         )
+        # D-05: checkout reserva, nao debita fisico; replay nao duplica reserva.
         quantities = {
             row.variant_id: row.quantity for row in db.query(Inventory).all()
         }
-        assert quantities[uuid.UUID(first_id)] == 3
-        assert quantities[uuid.UUID(second_id)] == 2
+        assert quantities[uuid.UUID(first_id)] == 4
+        assert quantities[uuid.UUID(second_id)] == 4
         assert (
             db.query(InventoryMovement).filter_by(movement_type="saida").count()
-            == 2
+            == 0
         )
 
 
@@ -327,10 +344,11 @@ def test_same_key_with_different_quantity_returns_conflict(
     assert second.json()["error"]["code"] == "IDEMPOTENCY_KEY_REUSED"
     with SessionLocal() as db:
         assert db.query(Order).count() == 1
-        assert db.query(Inventory).one().quantity == 2
+        # D-05: conflito nao cria segundo pedido nem reserva/debito extra.
+        assert db.query(Inventory).one().quantity == 4
         assert (
             db.query(InventoryMovement).filter_by(movement_type="saida").count()
-            == 1
+            == 0
         )
         assert db.query(Coupon).one().used_count == 1
 
@@ -359,7 +377,8 @@ def test_same_key_with_different_email_returns_conflict(
     assert second.json()["error"]["code"] == "IDEMPOTENCY_KEY_REUSED"
     with SessionLocal() as db:
         assert db.query(Order).count() == 1
-        assert db.query(Inventory).one().quantity == 2
+        # D-05: conflito nao cria segundo pedido nem reserva/debito extra.
+        assert db.query(Inventory).one().quantity == 4
 
 
 def test_legacy_order_without_payload_hash_replays(
@@ -437,8 +456,11 @@ def test_expired_key_clears_old_order_and_creates_new_purchase(
         assert new_order.idempotency_key == key
         assert new_order.idempotency_payload_hash is not None
         assert db.query(Order).count() == 2
-        assert db.query(Inventory).one().quantity == 2
+        # D-05: novo checkout apos expiracao da chave cria reserva (sem debito).
+        assert db.query(Inventory).one().quantity == 4
+        from app.models.stock_reservation import StockReservation
+        assert db.query(StockReservation).count() == 1
         assert (
             db.query(InventoryMovement).filter_by(movement_type="saida").count()
-            == 1
+            == 0
         )

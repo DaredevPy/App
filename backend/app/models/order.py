@@ -14,6 +14,11 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
 
+PAYMENT_METHOD_PIX = "pix"
+PAYMENT_METHOD_CARTAO = "cartao"
+PAYMENT_METHOD_BOLETO = "boleto"
+PAYMENT_METHODS = {PAYMENT_METHOD_PIX, PAYMENT_METHOD_CARTAO, PAYMENT_METHOD_BOLETO}
+
 
 class Order(Base):
     __tablename__ = "orders"
@@ -36,6 +41,9 @@ class Order(Base):
     discount_cents: Mapped[int] = mapped_column(Integer)
     total_cents: Mapped[int] = mapped_column(Integer)
     coupon_code: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    payment_method: Mapped[str] = mapped_column(
+        String(20), nullable=False, default=PAYMENT_METHOD_PIX, server_default=PAYMENT_METHOD_PIX
+    )
     idempotency_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
     idempotency_payload_hash: Mapped[str | None] = mapped_column(
         String(64), nullable=True

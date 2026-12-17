@@ -11,6 +11,7 @@ from app.models.category import Category
 from app.models.inventory import Inventory
 from app.models.inventory_movement import InventoryMovement
 from app.models.order import Order
+from app.models.stock_reservation import StockReservation
 from app.models.order_item import OrderItem
 from app.models.product import Product
 from app.models.product_variant import ProductVariant
@@ -24,6 +25,7 @@ def clean_db():
     yield
     with SessionLocal() as db:
         db.query(AuditEvent).delete()
+        db.query(StockReservation).delete()
         db.query(OrderItem).delete()
         db.query(Order).delete()
         db.query(InventoryMovement).delete()
@@ -77,6 +79,8 @@ def run_checkout(variant_id: uuid.UUID, index: int):
 
 
 def test_simultaneous_checkouts_do_not_oversell_last_unit(clean_db) -> None:
+    """D-05: disputa de ultima unidade reserva (nao debita fisico no checkout).
+    Um reserva, outro recebe 409; uma unica reserva ativa; fisico intacto."""
     variant_id = seed_last_unit(clean_db)
 
     with ThreadPoolExecutor(max_workers=2) as executor:
@@ -93,7 +97,12 @@ def test_simultaneous_checkouts_do_not_oversell_last_unit(clean_db) -> None:
     assert len(successes) == 1
     assert len(failures) == 1
     with SessionLocal() as db:
-        assert db.scalar(select(Inventory).where(Inventory.variant_id == variant_id)).quantity == 0
+        inventory = db.scalar(select(Inventory).where(Inventory.variant_id == variant_id))
+        assert inventory.quantity == 1  # fisico intacto no checkout
         assert db.query(Order).count() == 1
         assert db.query(OrderItem).count() == 1
-        assert db.query(InventoryMovement).filter_by(movement_type="saida").count() == 1
+        reservations = db.query(StockReservation).all()
+        assert len(reservations) == 1
+        assert reservations[0].status == "ativa"
+        assert reservations[0].quantity == 1
+        assert db.query(InventoryMovement).filter_by(movement_type="saida").count() == 0

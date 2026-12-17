@@ -26,10 +26,12 @@ class OrderResponse(BaseModel):
     customer_name: str
     customer_email: str
     status: str
+    payment_method: str
     subtotal_cents: int
     discount_cents: int
     total_cents: int
     coupon_code: str | None
+    reservation_expires_at: datetime | None = None
     created_at: datetime
     updated_at: datetime
     items: list[OrderItemResponse] = Field(default_factory=list)
@@ -58,6 +60,7 @@ class PublicOrderResponse(BaseModel):
     discount_cents: int
     total_cents: int
     coupon_code: str | None
+    reservation_expires_at: datetime | None = None
     created_at: datetime
     updated_at: datetime
     items: list[PublicOrderItemResponse] = Field(default_factory=list)
@@ -75,6 +78,7 @@ class CheckoutInput(BaseModel):
     customer_email: str = Field(max_length=254)
     items: list[CartItemInput] = Field(min_length=1, max_length=50)
     coupon_code: str | None = Field(default=None, max_length=40)
+    payment_method: str = Field(default="pix", max_length=20)
 
 
 class CheckoutResponse(BaseModel):

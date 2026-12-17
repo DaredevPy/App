@@ -16,6 +16,7 @@ from app.models.inventory import Inventory
 from app.models.inventory_movement import InventoryMovement
 from app.models.login_attempt import LoginAttempt
 from app.models.order import Order
+from app.models.stock_reservation import StockReservation
 from app.models.order_item import OrderItem
 from app.models.product import Product
 from app.models.product_variant import ProductVariant
@@ -32,6 +33,7 @@ def clean_db():
     yield
     with SessionLocal() as db:
         db.query(AuditEvent).delete()
+        db.query(StockReservation).delete()
         db.query(OrderItem).delete()
         db.query(Order).delete()
         db.query(InventoryMovement).delete()

@@ -1,4 +1,4 @@
-﻿import uuid
+import uuid
 
 import pytest
 
@@ -8,6 +8,7 @@ from app.models.category import Category
 from app.models.coupon import Coupon
 from app.models.inventory import Inventory
 from app.models.order import Order
+from app.models.stock_reservation import StockReservation
 from app.models.order_status_history import OrderStatusHistory
 from app.models.product import Product
 from app.models.product_variant import ProductVariant
@@ -65,7 +66,7 @@ def payload(variant_id: uuid.UUID, quantity: int = 1, coupon: str | None = "DEZ"
     )
 
 
-def test_checkout_persists_snapshot_and_debits_stock(db_session) -> None:
+def test_checkout_persists_snapshot_and_reserves_stock_without_debit(db_session) -> None:
     variant_id = seed(db_session)
 
     result = OrderService(db_session).checkout(payload(variant_id, 2))
@@ -73,6 +74,7 @@ def test_checkout_persists_snapshot_and_debits_stock(db_session) -> None:
     order = db_session.get(Order, result.order.id)
     assert order.customer_email == "cliente@example.com"
     assert order.status == "aguardando_pagamento"
+    assert order.payment_method == "pix"
     assert order.subtotal_cents == 3980
     assert order.discount_cents == 398
     assert order.total_cents == 3582
@@ -82,7 +84,12 @@ def test_checkout_persists_snapshot_and_debits_stock(db_session) -> None:
     assert items[0].product_name == "Camiseta"
     assert items[0].variant_sku == "CAMISETA-P"
     assert items[0].unit_price_cents == 1990
-    assert db_session.query(Inventory).one().quantity == 3
+    # D-05: Pix reserva sem debitar fisico.
+    assert db_session.query(Inventory).one().quantity == 5
+    reservations = db_session.query(StockReservation).all()
+    assert len(reservations) == 1
+    assert reservations[0].quantity == 2
+    assert reservations[0].status == "ativa"
     coupon = db_session.query(Coupon).filter_by(code="DEZ").one()
     assert coupon.used_count == 1
     assert db_session.query(AuditEvent).filter_by(event_type="ORDER_CREATED").count() == 1

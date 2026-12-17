@@ -14,11 +14,18 @@ from sqlalchemy.orm import Session
 
 from app.core.exceptions import ApiError
 from app.core.security import generate_session_token, hash_token
-from app.models.order import Order
+from app.models.order import (
+    Order,
+    PAYMENT_METHOD_BOLETO,
+    PAYMENT_METHODS,
+)
 from app.models.order_item import OrderItem
 from app.models.order_status_history import (
     ALLOWED_ORDER_TRANSITIONS,
     ORDER_STATUS_AGUARDANDO_PAGAMENTO,
+    ORDER_STATUS_CANCELADO,
+    ORDER_STATUS_EXPIRADO,
+    ORDER_STATUS_PAGAMENTO_CONFIRMADO,
     ORDER_STATUSES,
     OrderStatusHistory,
 )
@@ -38,7 +45,7 @@ from app.schemas.order import (
     PublicOrderResponse,
 )
 from app.services.cart import CartService
-from app.services.inventory import InventoryService
+from app.services.stock_reservation import StockReservationService
 
 IDEMPOTENCY_RETENTION = timedelta(days=7)
 
@@ -97,7 +104,6 @@ class OrderService:
         self.orders = OrderRepository(db)
         self.history = OrderStatusHistoryRepository(db)
         self.variants = ProductVariantRepository(db)
-        self.inventory = InventoryService(db)
         self.coupons = CouponRepository(db)
 
     def checkout(
@@ -119,6 +125,13 @@ class OrderService:
                 code="INVALID_EMAIL",
                 message="E-mail do cliente invalido.",
             )
+        payment_method = (payload.payment_method or "pix").strip().lower()
+        if payment_method not in PAYMENT_METHODS:
+            raise ApiError(
+                status_code=422,
+                code="INVALID_PAYMENT_METHOD",
+                message="Metodo de pagamento invalido.",
+            )
 
         validation = CartService(self.db).validate(
             CartValidationInput(
@@ -126,6 +139,7 @@ class OrderService:
             )
         )
         access_token = generate_session_token()
+        reservation_service = StockReservationService(self.db)
         try:
             order = self.orders.add(
                 Order(
@@ -137,6 +151,7 @@ class OrderService:
                     discount_cents=validation.discount_cents,
                     total_cents=validation.total_cents,
                     coupon_code=validation.coupon_code,
+                    payment_method=payment_method,
                     idempotency_key=key,
                     idempotency_payload_hash=payload_hash,
                     access_token_hash=hash_token(access_token),
@@ -165,22 +180,28 @@ class OrderService:
                         code="VARIANT_UNAVAILABLE",
                         message="Variacao indisponivel na confirmacao.",
                     )
-                self.inventory.debit(variant_id, item.quantity, commit=False)
-                self.orders.add_item(
-                    OrderItem(
-                        id=uuid.uuid4(),
-                        order_id=order.id,
-                        product_id=variant.product_id,
-                        variant_id=variant.id,
-                        product_name=item.product_name,
-                        variant_sku=variant.sku,
-                        color=variant.color,
-                        size=variant.size,
-                        unit_price_cents=item.unit_price_cents,
-                        quantity=item.quantity,
-                        line_total_cents=item.line_total_cents,
-                    )
+                order_item = OrderItem(
+                    id=uuid.uuid4(),
+                    order_id=order.id,
+                    product_id=variant.product_id,
+                    variant_id=variant.id,
+                    product_name=item.product_name,
+                    variant_sku=variant.sku,
+                    color=variant.color,
+                    size=variant.size,
+                    unit_price_cents=item.unit_price_cents,
+                    quantity=item.quantity,
+                    line_total_cents=item.line_total_cents,
                 )
+                self.orders.add_item(order_item)
+                # Boleto: sem reserva e sem debito fisico. Pix/cartao: reserva 15 min.
+                if payment_method != PAYMENT_METHOD_BOLETO:
+                    reservation_service.reserve_for_order(
+                        order_id=order.id,
+                        order_item_id=order_item.id,
+                        variant_id=variant.id,
+                        quantity=item.quantity,
+                    )
 
             if validation.coupon_code is not None:
                 coupon = self.coupons.get_by_code(validation.coupon_code)
@@ -198,6 +219,7 @@ class OrderService:
                     "total_cents": order.total_cents,
                     "coupon_code": order.coupon_code,
                     "status": order.status,
+                    "payment_method": payment_method,
                 },
             )
             self.db.commit()
@@ -378,7 +400,24 @@ class OrderService:
         clean_note = note.strip() if note is not None else None
         if clean_note == "":
             clean_note = None
+        reservation_service = StockReservationService(self.db)
         try:
+            # D-05: confirmar pagamento converte reserva e debita fisico uma unica vez.
+            # Se nao houver reserva ativa (boleto ou expirada), debita do disponivel.
+            if target == ORDER_STATUS_PAGAMENTO_CONFIRMADO:
+                converted = reservation_service.convert_for_order(order.id)
+                if converted == 0:
+                    items = self.orders.list_items(order.id)
+                    reservation_service.debit_items_without_reservation(
+                        order_id=order.id,
+                        items=[(item.variant_id, item.quantity) for item in items],
+                    )
+
+            # D-05: cancelamento/expiracao do pedido libera reservas ativas.
+            # Reserva convertida nunca e liberada/devolvida nesta missao.
+            if target in {ORDER_STATUS_CANCELADO, ORDER_STATUS_EXPIRADO}:
+                reservation_service.release_for_order(order.id)
+
             order.status = target
             self.history.add(
                 OrderStatusHistory(
@@ -416,16 +455,22 @@ class OrderService:
         self.get(order_id)
         return self.history.list_by_order(order_id)
 
+    def _reservation_summary(self, order_id: uuid.UUID) -> dict | None:
+        return StockReservationService(self.db).get_order_reservation_summary(order_id)
+
     def to_response(self, order: Order) -> OrderResponse:
+        summary = self._reservation_summary(order.id)
         return OrderResponse(
             id=order.id,
             customer_name=order.customer_name,
             customer_email=order.customer_email,
             status=order.status,
+            payment_method=order.payment_method,
             subtotal_cents=order.subtotal_cents,
             discount_cents=order.discount_cents,
             total_cents=order.total_cents,
             coupon_code=order.coupon_code,
+            reservation_expires_at=None if summary is None else summary["expires_at"],
             created_at=order.created_at,
             updated_at=order.updated_at,
             items=[
@@ -435,6 +480,7 @@ class OrderService:
         )
 
     def to_public_response(self, order: Order) -> PublicOrderResponse:
+        summary = self._reservation_summary(order.id)
         return PublicOrderResponse(
             id=order.id,
             status=order.status,
@@ -442,6 +488,7 @@ class OrderService:
             discount_cents=order.discount_cents,
             total_cents=order.total_cents,
             coupon_code=order.coupon_code,
+            reservation_expires_at=None if summary is None else summary["expires_at"],
             created_at=order.created_at,
             updated_at=order.updated_at,
             items=[

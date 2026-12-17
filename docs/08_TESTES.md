@@ -121,3 +121,14 @@ Validação 2026-12-17 (Relatorio_0.86.txt, branch m-044-postgres, topo 2482cb4,
 - Fábricas ou fixtures para produtos, variações, cupons e pedidos.
 - Banco de teste isolado, recriado ou limpo entre execuções.
 - Nunca usar dados reais de clientes.
+
+
+Validação 2026-12-17 (Relatorio_0.87.txt, branch m-044-postgres, topo 8324302, PostgreSQL real, sem xdist):
+- Preflight OK sem expor segredo: APP_ENV=test; DATABASE_URL -> localhost:5433/loja_test_migrations; TEST_DATABASE_URL -> localhost:5433/loja_test_suite (bancos distintos, nenhum BancoLoja). backend/.env não lido.
+- D-05 (reserva temporária de estoque): migration 0014_stock_reservations em loja_test_migrations (upgrade head / alembic check / downgrade 0013 / upgrade head / alembic check). Adiciona orders.payment_method (pix|cartao|boleto, default pix), check ck_inventory_quantity_non_negative e tabela stock_reservations (status ativa/convertida/liberada/expirada, expires_at/extended_at/payment_started_at UTC, FKs orders/order_items CASCADE e product_variants RESTRICT, índices order_id/variant_id+status/expires_at/order_item_id). Inspeção read-only confirmou schema.
+- Semântica: Pix/cartão reserva 15 min sem debitar físico no checkout; boleto sem reserva/debito. Confirmação converte reserva ativa e debita uma vez na mesma transação; sem reserva ativa (boleto/expirada) debita do disponível com UPDATE condicional atômico (falha sem efeito colateral). Cancelar/expirar libera reserva ativa; convertida não devolve. Expiração preguiçosa no uso. Prorrogação única +15 min apenas com sinal de pagamento iniciado (serviço testável, sem endpoint público). Idempotência preservada (replay/conflict).
+- Testes novos (backend/tests/integration/test_stock_reservation.py, 11): reserva Pix sem débito, boleto sem reserva, última unidade 409 após reserva e passa após expiração, concorrência real 2 checkouts/1 unidade (1 reserva/1x409), confirmação converte+debita uma vez e repetição não debita, cancelamento libera e recompra passa, extensão única com pagamento iniciado (não iniciada/segunda/expirada recusadas), replay não duplica reserva e conflito sem efeito colateral, carrinho 2 itens rollback total, boleto confirmado sem reserva debita/sem estoque falha sem efeito.
+- Focados (loja_test_suite, TEST_DATABASE_URL, sem -n): 10 arquivos = **54 passed, 1 warning in 88.71s (0:01:28)**.
+- Suíte completa (loja_test_suite): **187 passed, 1 warning in 194.76s (0:03:14)**.
+- Frontend (contrato compatível, sem mudança de tela): lutter analyze No issues found; lutter test 18 passed (All tests passed!).
+- Nenhum commit/push/merge; BancoLoja não acessado; nenhum segredo exposto; pronto para revisão humana.

@@ -1,4 +1,4 @@
-﻿import sys
+import sys
 import uuid
 
 import pytest
@@ -13,6 +13,7 @@ from app.models.coupon import Coupon
 from app.models.inventory import Inventory
 from app.models.inventory_movement import InventoryMovement
 from app.models.order import Order
+from app.models.stock_reservation import StockReservation
 from app.models.order_item import OrderItem
 from app.models.order_status_history import OrderStatusHistory
 from app.models.product import Product
@@ -30,6 +31,7 @@ def _release_fixture_resources(original_error: Exception | None) -> None:
             try:
                 db.query(AuditEvent).delete()
                 db.query(OrderStatusHistory).delete()
+                db.query(StockReservation).delete()
                 db.query(OrderItem).delete()
                 db.query(Order).delete()
                 db.query(InventoryMovement).delete()
@@ -124,15 +126,19 @@ def test_checkout_is_public_and_returns_token(checkout_data) -> None:
     payload = response.json()
     assert payload["access_token"]
     assert payload["order"]["status"] == "aguardando_pagamento"
+    assert payload["order"]["payment_method"] == "pix"
     assert payload["order"]["subtotal_cents"] == 5000
     assert payload["order"]["discount_cents"] == 500
     assert payload["order"]["total_cents"] == 4500
     assert payload["order"]["items"][0]["variant_sku"] == "CAMISETA-M"
+    assert payload["order"]["reservation_expires_at"] is not None
     with SessionLocal() as db:
-        assert db.query(Inventory).one().quantity == 2
+        # D-05: Pix reserva sem debitar fisico.
+        assert db.query(Inventory).one().quantity == 4
         assert db.query(Coupon).one().used_count == 1
         order = db.query(Order).one()
         assert order.status == "aguardando_pagamento"
+        assert order.payment_method == "pix"
         history = db.query(OrderStatusHistory).order_by(OrderStatusHistory.created_at).all()
         assert len(history) == 1
         assert history[0].from_status is None
@@ -168,7 +174,10 @@ def test_checkout_rejects_insufficient_stock(checkout_data) -> None:
     response = client.post(BASE_URL, json=payload)
 
     assert response.status_code == 409
+    # Pre-check do carrinho rejeita por indisponibilidade; sem pedido/reserva parcial.
     assert response.json()["error"]["code"] == "CART_UNAVAILABLE"
+    with SessionLocal() as db:
+        assert db.query(Order).count() == 0
 
 
 def test_visitor_can_query_order_with_token(checkout_data) -> None:

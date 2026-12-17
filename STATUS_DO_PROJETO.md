@@ -1,6 +1,6 @@
 # Status do Projeto
 
-> Atualizado em: 17/12/2026 (atualização 0.86)
+> Atualizado em: 17/12/2026 (atualização 0.87)
 > Fase atual: **8. Homologação**
 > Referência do estado real: Git e código. Se este arquivo divergir do repositório, o repositório vence. Corrija este arquivo.
 
@@ -24,6 +24,8 @@ Fase 1 concluída. Fase 2 concluída com autenticação, sessões, proteção ad
 **Correção de timezone naive/aware e revalidação PostgreSQL (2026-12-17, Relatório 0.85):** preflight OK novamente, sem expor segredo, com a árvore limpa no início e os mesmos destinos de teste (`localhost:5433/loja_test_migrations` e `localhost:5433/loja_test_suite`; bancos distintos; BancoLoja não acessado; `.env` não lido). Auditoria em `backend/app` e `backend/tests`: 2 fixtures e 2 asserções arrancavam/ comparavam tzinfo de forma ambígua, e `backend/app/repositories/order.py` construía fronteiras de filtro por dia com `datetime.combine(...)` naive contra `created_at` timestamptz. Correções: fixtures passaram a manter UTC aware; asserções normalizam com `astimezone(timezone.utc)` sem enfraquecer a fronteira exata de 7 dias + 1 segundo (`cleared == 2`, chave recente preservada); fronteiras de data do repositório passaram a `tzinfo=timezone.utc`. Serviços, sessões, cupons e modelos já estavam UTC aware; nenhuma migration nova. Frente 2 (testes focados, PostgreSQL real, sem paralelismo): **40 passed, 1 warning in 35.03s**, incluindo os 2 testes que falharam no 0.84. Frente 3 (suíte completa, PostgreSQL real): **174 passed, 1 warning in 210.98s (0:03:30)**. Frente 4 (somente leitura): `updated_at` tem `onupdate=func.now()` e a transição altera status com commit, mas não há teste específico que compare o avanço; a consulta pública continua exigindo `X-Order-Token` (recusa: token errado 404, ausente 422); o Flutter espera `customer_name`, `customer_email` e `items[].id`, ausentes na `PublicOrderResponse`, além de não consumir `status`/`updated_at`. Nenhum commit/push/merge; pronto para revisão humana.
 
 **Fechamento das ressalvas do 0.85 (2026-12-17, Relatório 0.86):** preflight OK com topo `2482cb4`, árvore limpa e mesmos destinos de teste; nenhum segredo exposto e `BancoLoja` não acessado. Frente 1: filtro e relatório por dia passaram a usar `America/Sao_Paulo` (`STORE_TIMEZONE` em `backend/app/repositories/order.py`; `_local_day` em `backend/app/services/report.py`), com teste novo provando que pedido às 22h locais (01h UTC do dia seguinte) entra no dia local correto e não no seguinte. Frente 2: Flutter ajustado ao contrato público mínimo (`order.dart` e `order_confirmation_page.dart`), sem `customer_name`/`customer_email`/`items[].id`; `PublicOrderResponse` intacta; `flutter analyze` sem issues e `flutter test` com 18 testes passando. Frente 3: novo teste em `test_order_status.py` prova avanço estrito de `updated_at` em três transições seguidas, com instante inicial no passado para determinismo. Frente 4 em PostgreSQL real: focados **47 passed, 1 warning in 63,48 s**; suíte completa **176 passed, 1 warning in 211,40 s (0:03:31)** (174 + 2 testes novos). Nenhum commit/push/merge; pronto para revisão humana.
+
+**Reserva temporária de estoque D-05 (2026-12-17, Relatório 0.87):** preflight OK sem expor segredo (APP_ENV=test; localhost:5433/loja_test_migrations e localhost:5433/loja_test_suite, distintos; BancoLoja não acessado; `.env` não lido). Migration `0014_stock_reservations` (upgrade/check/downgrade/upgrade/check em `loja_test_migrations`): adiciona `orders.payment_method` (pix/cartao/boleto, default pix), check de não-negativo em `inventory.quantity` e tabela `stock_reservations` (ativa/convertida/liberada/expirada, expires_at UTC, extended_at/payment_started_at, FKs/índices/checks). Checkout Pix/cartão cria reserva 15 min sem debitar físico; boleto sem reserva. Confirmação converte reserva ativa e debita uma vez atomicamente (ou debita sem reserva quando boleto/expirada, com falha sem efeito colateral se sem estoque). Cancelar/expirar libera reserva ativa; convertida não devolve. Expiração preguiçosa no uso; prorrogação única +15 min só com sinal de pagamento iniciado (serviço testável, sem endpoint). Idempotência/replay preservados. Testes novos `test_stock_reservation.py` (11). Validação em PostgreSQL real (`loja_test_suite`): focados **54 passed, 1 warning in 88.71s (0:01:28)**; suíte completa **187 passed, 1 warning in 194.76s (0:03:14)**. Frontend: `flutter analyze` sem issues, `flutter test` 18 passed (contrato compatível). Nenhum commit/push/merge; aguardando revisão humana.
 
 ## Fase 1. Fundação
 
@@ -59,20 +61,20 @@ Fase 1 concluída. Fase 2 concluída com autenticação, sessões, proteção ad
 
 ## Fase 4. Estoque
 
-- [ ] Decisão D-05 (reserva e expiração)
+- [x] Decisão D-05 (reserva e expiração) — implementada em 0.87, aguardando revisão humana
 - [x] Saldo por variação e inicialização com movimento (M-015, migration `0008_inventory_tables`)
 - [x] Movimentações manuais e débito atômico (M-016, sem reserva)
 - [x] Alerta de estoque baixo (M-017)
-- [ ] Reservas com prazo
-- [ ] Expiração segura
-- [ ] Testes de concorrência (última unidade)
+- [x] Reservas com prazo (15 min, preguiçosa, D-05 / 0.87; sem agendador)
+- [x] Expiração segura no uso (D-05 / 0.87; sem agendador)
+- [x] Teste de concorrência (última unidade, reserva atômica D-05 / 0.87)
 
 ## Fase 5. Loja
 
 - [x] Catálogo público com pesquisa e filtros (M-014)
 - [x] Detalhe do produto no backend (M-014) e no Flutter Web (M-019)
-- [x] Validação de carrinho no backend (M-018; sem reserva)
-- [x] Carrinho no Flutter Web com validação no backend (M-020, sem reserva)
+- [x] Validação de carrinho no backend (M-018; com reserva/disponibilidade D-05)
+- [x] Carrinho no Flutter Web com validação no backend (M-020; backend considera reserva D-05)
 - [x] Checkout como visitante (M-024) e no Flutter Web (M-027)
 - [ ] Identidade visual definida (`docs/DESIGN.md`)
 
@@ -110,10 +112,10 @@ Fase 1 concluída. Fase 2 concluída com autenticação, sessões, proteção ad
 D-01, D-02, D-05, D-06, D-12 (modelo de chaves/dinheiro), D-13, D-14, D-15, D-16, D-17, D-18 e D-19 estão decididas (D-06 e D-13-D-19 formalizadas em 2026-12-08). Continuam pendentes: D-11 (status/transições formais do pedido, aprovação formal), avaliação jurídica do texto oficial da D-06, mecanismo de envio do WhatsApp (manual x automático, D-18), limite máximo geral da prorrogação de capacidade (D-15, além do pedido), D-03, D-04 (provedor de cálculo/transportadora), D-07, D-08, D-09, D-10 e o subitem de `store_id` nas tabelas comerciais (D-12). A criação do primeiro administrador ainda não tem decisão operacional; os testes criam o usuário diretamente no banco. Lista completa em `docs/DECISOES.md`.
 ## Próxima missão sugerida
 
-1. Revisão humana do `Relatorio_0.86.txt` (dia local, contrato Flutter e avanço de `updated_at`) e, se aprovada, considerar a reserva D-05. Também permanecem para revisão o `Relatorio_0.85.txt`, a Missão 4 (D-11 / estados do pedido), o `Relatorio_0.82.txt`, o pacote M-042/M-043 e os relatórios `0.77` a `0.84`.
+1. Revisão humana do `Relatorio_0.87.txt` (reserva D-05) e, se aprovado, avançar para o próximo item de homologação (e-mail/Outbox após aprovação). Também permanecem para revisão os relatórios `0.86`, `0.85`, a Missão 4 (D-11 / estados do pedido), `0.82`, o pacote M-042/M-043 e os relatórios `0.77` a `0.84`.
 2. Miss?o futura para agendar a limpeza em lote das chaves de idempot?ncia expiradas (existe apenas a fun??o test?vel, sem cron/agendador).
 3. Defini??es pendentes: avalia??o jur?dica do texto oficial da D-06; mecanismo de envio do WhatsApp (D-18); limite m?ximo geral da prorroga??o de capacidade (D-15).
-4. Depois das decisões correspondentes: Mercado Pago em testes + webhook idempotente (respeitando D-11), reserva D-05, frete, backups/restauração e compra completa em homologação.
+4. Depois das decisões correspondentes: Mercado Pago em testes + webhook idempotente (respeitando D-11), frete, backups/restauração e compra completa em homologação (reserva D-05 implementada em 0.87, sujeita a revisão).
 
 ## Histórico de relatórios
 

@@ -16,6 +16,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.db.base import Base
 from app.main import create_app
+import app.models  # noqa: F401  # garante metadata completo (inclui reservas D-05)
 
 client = TestClient(create_app())
 
