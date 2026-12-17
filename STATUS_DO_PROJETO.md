@@ -1,6 +1,6 @@
 # Status do Projeto
 
-> Atualizado em: 15/12/2026
+> Atualizado em: 17/12/2026
 > Fase atual: **8. Homologação**
 > Referência do estado real: Git e código. Se este arquivo divergir do repositório, o repositório vence. Corrija este arquivo.
 
@@ -20,6 +20,8 @@ Fase 1 concluída. Fase 2 concluída com autenticação, sessões, proteção ad
 **Estados do pedido / D-11 (2026-12-15, Missão 4):** `orders.status` (`aguardando_pagamento` por padrão, indexado) + tabela `order_status_history` (de/para, ator, nota, created_at) via migration `0013_order_status` (backfill de pedidos antigos para `aguardando_pagamento` sem histórico inventado). Máquina de estados centralizada no serviço: transições válidas conforme D-11; inválida retorna 409 `INVALID_STATUS_TRANSITION` sem efeito colateral; estado inexistente 422. API admin (`POST /api/v1/admin/orders/{id}/status`, `GET /api/v1/admin/orders/{id}/status-history`) atrás da auth/CSRF existente. Consulta pública expõe `status` e `updated_at` sem dados internos. Cancelamento só antes da produção; sem reembolso/estorno/CDC/agendador/gateway nesta missão. Suíte backend: **174 passed** (SQLite padrão). Evidência em `Relatorio_0.82.txt`.
 
 **Validação PostgreSQL real das migrations 0012/0013 (2026-12-15, Relatório 0.84, interrompida por falha):** preflight OK sem expor segredo (APP_ENV=test; DATABASE_URL=localhost:5433/loja_test_migrations; TEST_DATABASE_URL=localhost:5433/loja_test_suite; bancos distintos; BancoLoja não acessado). Frente 1 OK: `0011 -> 0013 (head) -> check -> downgrade 0011 -> upgrade 0013 (head) -> check`, com inspeção read-only confirmando `orders.idempotency_payload_hash` (VARCHAR(64) NULL), `orders.status` (NOT NULL, default `aguardando_pagamento`, índice `ix_orders_status`) e tabela `order_status_history` (FK orders, índices por order_id/created_at); downgrade removeu status/histórico/payload_hash e manteve idempotency_key. Limitação: backfill observado em 1 pedido preexistente no banco de teste (status `aguardando_pagamento`, 0 históricos). Frente 2 FALHOU (PostgreSQL real, 2 failed/38 passed/1 warning em 46,69 s; suite completa não executada): `test_expired_key_clears_old_order_and_creates_new_purchase` (updated_at aware -03:00 vs naive esperado) e `test_purge_expired_idempotency_keys_clears_only_expired` (limpeza em lote retornou 1, esperado 2). Frente 3 (conferência read-only das ressalvas da Missão 4) NÃO executada por parada obrigatória. Nenhum código/teste/migration alterado.
+
+**Correção de timezone naive/aware e revalidação PostgreSQL (2026-12-17, Relatório 0.85):** preflight OK novamente, sem expor segredo, com a árvore limpa no início e os mesmos destinos de teste (`localhost:5433/loja_test_migrations` e `localhost:5433/loja_test_suite`; bancos distintos; BancoLoja não acessado; `.env` não lido). Auditoria em `backend/app` e `backend/tests`: 2 fixtures e 2 asserções arrancavam/ comparavam tzinfo de forma ambígua, e `backend/app/repositories/order.py` construía fronteiras de filtro por dia com `datetime.combine(...)` naive contra `created_at` timestamptz. Correções: fixtures passaram a manter UTC aware; asserções normalizam com `astimezone(timezone.utc)` sem enfraquecer a fronteira exata de 7 dias + 1 segundo (`cleared == 2`, chave recente preservada); fronteiras de data do repositório passaram a `tzinfo=timezone.utc`. Serviços, sessões, cupons e modelos já estavam UTC aware; nenhuma migration nova. Frente 2 (testes focados, PostgreSQL real, sem paralelismo): **40 passed, 1 warning in 35.03s**, incluindo os 2 testes que falharam no 0.84. Frente 3 (suíte completa, PostgreSQL real): **174 passed, 1 warning in 210.98s (0:03:30)**. Frente 4 (somente leitura): `updated_at` tem `onupdate=func.now()` e a transição altera status com commit, mas não há teste específico que compare o avanço; a consulta pública continua exigindo `X-Order-Token` (recusa: token errado 404, ausente 422); o Flutter espera `customer_name`, `customer_email` e `items[].id`, ausentes na `PublicOrderResponse`, além de não consumir `status`/`updated_at`. Nenhum commit/push/merge; pronto para revisão humana.
 
 ## Fase 1. Fundação
 
@@ -104,9 +106,9 @@ Fase 1 concluída. Fase 2 concluída com autenticação, sessões, proteção ad
 ## Decisões pendentes que bloqueiam o próximo passo
 
 D-01, D-02, D-05, D-06, D-12 (modelo de chaves/dinheiro), D-13, D-14, D-15, D-16, D-17, D-18 e D-19 estão decididas (D-06 e D-13-D-19 formalizadas em 2026-12-08). Continuam pendentes: D-11 (status/transições formais do pedido, aprovação formal), avaliação jurídica do texto oficial da D-06, mecanismo de envio do WhatsApp (manual x automático, D-18), limite máximo geral da prorrogação de capacidade (D-15, além do pedido), D-03, D-04 (provedor de cálculo/transportadora), D-07, D-08, D-09, D-10 e o subitem de `store_id` nas tabelas comerciais (D-12). A criação do primeiro administrador ainda não tem decisão operacional; os testes criam o usuário diretamente no banco. Lista completa em `docs/DECISOES.md`.
-## Pr?xima miss?o sugerida
+## Próxima missão sugerida
 
-1. Revisão humana da Missão 4 (D-11 / estados do pedido) e do `Relatorio_0.82.txt`, além do pacote M-042/M-043 e relatórios `0.77` a `0.81`.
+1. Revisão humana do `Relatorio_0.85.txt` (correção naive/aware + revalidação PostgreSQL real) e, se aprovada, considerar a reserva D-05. Também permanecem para revisão a Missão 4 (D-11 / estados do pedido), o `Relatorio_0.82.txt`, o pacote M-042/M-043 e os relatórios `0.77` a `0.84`.
 2. Miss?o futura para agendar a limpeza em lote das chaves de idempot?ncia expiradas (existe apenas a fun??o test?vel, sem cron/agendador).
 3. Defini??es pendentes: avalia??o jur?dica do texto oficial da D-06; mecanismo de envio do WhatsApp (D-18); limite m?ximo geral da prorroga??o de capacidade (D-15).
 4. Depois das decisões correspondentes: Mercado Pago em testes + webhook idempotente (respeitando D-11), reserva D-05, frete, backups/restauração e compra completa em homologação.
@@ -168,3 +170,5 @@ D-01, D-02, D-05, D-06, D-12 (modelo de chaves/dinheiro), D-13, D-14, D-15, D-16
 | Relatorio_0.80.txt | Correção de resíduos de documentação antes do merge | 2026-12-13 |
 | Relatorio_0.81.txt | Missão 3 - Endurecimento da idempotência do checkout | 2026-12-13 |
 | Relatorio_0.82.txt | Missão 4 - Estados do pedido (D-11) | 2026-12-15 |
+| Relatorio_0.84.txt | Validação PostgreSQL real - migrations 0012/0013 (interrompida na Frente 2) | 2026-12-15 |
+| Relatorio_0.85.txt | Correção de timezone naive/aware + revalidação PostgreSQL real | 2026-12-17 |

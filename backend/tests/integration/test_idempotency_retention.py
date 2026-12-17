@@ -31,7 +31,7 @@ def _make_order(
 def test_purge_expired_idempotency_keys_clears_only_expired(
     db_session,
 ) -> None:
-    now = datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0)
+    now = datetime.now(timezone.utc).replace(microsecond=0)
     expired = _make_order(
         key=str(uuid.uuid4()),
         payload_hash="a" * 64,
@@ -73,7 +73,7 @@ def test_purge_expired_idempotency_keys_clears_only_expired(
     expired_after = db_session.get(Order, expired_id)
     assert expired_after.idempotency_key is None
     assert expired_after.idempotency_payload_hash is None
-    assert expired_after.updated_at == now - timedelta(days=8)
+    assert expired_after.updated_at.astimezone(timezone.utc) == now - timedelta(days=8)
 
     expired_without_hash_after = db_session.get(Order, expired_without_hash_id)
     assert expired_without_hash_after.idempotency_key is None

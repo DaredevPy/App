@@ -400,7 +400,7 @@ def test_expired_key_clears_old_order_and_creates_new_purchase(
 ) -> None:
     client = TestClient(create_app())
     key = str(uuid.uuid4())
-    now = datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0)
+    now = datetime.now(timezone.utc).replace(microsecond=0)
     old_created = now - timedelta(days=8)
     with SessionLocal() as db:
         old_order = Order(
@@ -432,7 +432,7 @@ def test_expired_key_clears_old_order_and_creates_new_purchase(
         assert old_order.idempotency_payload_hash is None
         assert old_order.customer_name == "Cliente Antigo"
         assert old_order.total_cents == 2500
-        assert old_order.updated_at == old_created
+        assert old_order.updated_at.astimezone(timezone.utc) == old_created
         new_order = db.get(Order, uuid.UUID(new_id))
         assert new_order.idempotency_key == key
         assert new_order.idempotency_payload_hash is not None

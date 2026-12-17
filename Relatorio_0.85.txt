@@ -1,0 +1,257 @@
+RELATORIO 0.85
+=====================================================
+Missao: Correcao de timezone naive/aware + revalidacao PostgreSQL real
+Fase: 8 - Homologacao / validacao
+Inicio: 2026-12-17
+Conclusao: 2026-12-17
+Executado por: opencode/big-pickle
+Revisado por: pendente (revisao humana)
+Status final: CONCLUIDO; AGUARDANDO REVISAO HUMANA
+
+1. OBJETIVO
+   Corrigir a causa raiz das 2 falhas do Relatorio_0.84 em PostgreSQL real
+   (datetime naive em fixtures e assercoes, com fronteira de 7 dias
+   deslocada pelo fuso da sessao), auditar naive/aware em backend/app e
+   backend/tests, revalidar testes focados e suite completa em PostgreSQL
+   real (loja_test_suite) e responder, somente leitura, as ressalvas da
+   Missao 4. Sem commit/push/merge. Sem migration nova.
+
+2. CONTEXTO E PREFLIGHT
+   - Branch: m-044-postgres (confirmado por git status --short --branch).
+   - Arvore limpa no inicio: git status --short --branch retornou apenas
+     "## m-044-postgres...origin/m-044-postgres".
+   - Relatorio_0.85.txt nao existia antes da criacao (checagem por Path.exists()).
+   - backend/.env existe no workspace, mas NAO foi lido, copiado, impresso ou
+     alterado. Nenhuma URL completa, usuario, senha ou token foi exposta.
+   - Variaveis de ambiente da sessao: APP_ENV presente e igual a "test";
+     DATABASE_URL presente; TEST_DATABASE_URL presente.
+   - Preflight executado antes de qualquer pytest/Alembic, no proprio terminal,
+     usando apenas presenca booleana e sqlalchemy.engine.make_url para host,
+     porta e nome do banco (get_settings().database_url para o destino efetivo):
+       APP_ENV_present= True
+       APP_ENV_value= test
+       DATABASE_URL_present= True
+       TEST_DATABASE_URL_present= True
+       effective_database_url_host= localhost
+       effective_database_url_port= 5433
+       effective_database_url_db= loja_test_migrations
+       effective_test_database_url_host= localhost
+       effective_test_database_url_port= 5433
+       effective_test_database_url_db= loja_test_suite
+       databases_distinct= True
+       no_bancoloja= True
+       db_is_loja_test_migrations= True
+       test_is_loja_test_suite= True
+   - Checagens exigidas: APP_ENV=test OK; DATABASE_URL efetivo
+     localhost:5433/loja_test_migrations OK; TEST_DATABASE_URL
+     localhost:5433/loja_test_suite OK; bancos distintos e nenhum BancoLoja OK.
+   - Decisao: preflight PASSOU; as frentes foram executadas.
+
+3. FRENTE 1 - AUDITORIA NAIVE/AWARE E CORRECOES
+
+   3.1 Metodo
+       Varredura em backend/app e backend/tests (.py) por:
+       replace(tzinfo=None), datetime.utcnow, datetime.now() sem fuso,
+       datetime.combine sem tzinfo, comparacoes/assercoes de datas e
+       fronteiras sem fuso. Tambem inspecionado o uso de DateTime(timezone=True)
+       nos modelos e nas migrations, para confirmar que nao ha necessidade de
+       migration nova.
+
+   3.2 Ocorrencias encontradas e classificacao
+
+       [A] Fixture de teste - backend/tests/integration/test_idempotency_retention.py:34
+           Antes: now = datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0)
+           Classificacao: fixture de teste; arrancava o tzinfo do instante UTC.
+           Impacto: created_at naive era interpretado pelo PostgreSQL no fuso da
+           sessao; a chave de 7 dias + 1 segundo escapava da limpeza (cleared=1).
+           Correcao: now = datetime.now(timezone.utc).replace(microsecond=0).
+
+       [B] Assercao - backend/tests/integration/test_idempotency_retention.py:76
+           Antes: assert expired_after.updated_at == now - timedelta(days=8)
+           Classificacao: assercao; comparava instante aware devolvido pelo banco
+           com datetime naive esperado.
+           Correcao: assert expired_after.updated_at.astimezone(timezone.utc)
+           == now - timedelta(days=8). A fronteira continua exata; nenhuma
+           assercao foi enfraquecida.
+
+       [C] Fixture de teste - backend/tests/api/test_checkout_idempotency.py:403
+           Antes: now = datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0)
+           Classificacao: fixture de teste; mesmo problema de [A].
+           Correcao: now = datetime.now(timezone.utc).replace(microsecond=0).
+
+       [D] Assercao - backend/tests/api/test_checkout_idempotency.py:435
+           Antes: assert old_order.updated_at == old_created
+           Classificacao: assercao; expected naive vs atual aware (-03:00).
+           Correcao: assert old_order.updated_at.astimezone(timezone.utc)
+           == old_created. Mesmo instante, comparado apos normalizacao a UTC.
+
+       [E] Codigo da aplicacao - backend/app/repositories/order.py:2,37,42
+           Antes: datetime.combine(start_date, time.min) e
+           datetime.combine(end_date + timedelta(days=1), time.min), ambos
+           naive, comparados com Order.created_at (timestamptz) em
+           list_filtered. Classificacao: codigo da aplicacao; fronteira de
+           filtro por dia sem fuso.
+           Correcao: import timezone e datetime.combine(..., tzinfo=timezone.utc)
+           nas duas fronteiras. Nenhuma regra de negocio ou fronteira alterada;
+           apenas a ambiguidade de fuso removida.
+
+       [F] Codigo da aplicacao - sem alteracao necessaria
+           backend/app/services/order.py:80-81 normaliza value para UTC com
+           replace(tzinfo=timezone.utc)/astimezone(timezone.utc); linhas 86,
+           256 e 289 usam datetime.now(timezone.utc), inclusive o cutoff de
+           retencao (IDEMPOTENCY_RETENTION = 7 dias). Ja estava correto.
+           backend/app/api/deps.py:69-70; backend/app/services/coupon.py:187-188;
+           backend/app/repositories/sessions.py:28,38,42;
+           backend/app/repositories/login_attempts.py:32;
+           backend/app/services/auth.py:31 - todos usam datetime.now(timezone.utc)
+           ou normalizacao para UTC. Nenhuma mudanca inventada.
+           ReportService (backend/app/services/report.py:20-21,31) trabalha com
+           date derivado de instante aware vindo do banco; nao cria datetime naive.
+
+       [G] Ausencias confirmadas apos correcao
+           Nao ha mais replace(tzinfo=None), datetime.utcnow, datetime.now() sem
+           fuso nem datetime.combine sem tzinfo em backend/app ou backend/tests.
+           Todos os modelos de tabela com timestamp usam DateTime(timezone=True);
+           migrations 0001-0013 usam sa.DateTime(timezone=True). Nenhuma migration
+           nova foi criada ou sugerida pelo codigo; nenhuma coluna precisa mudar.
+
+   3.3 Regra observada
+       UTC aware ponta a ponta por dentro; horario local so na apresentacao.
+       Nenhum tzinfo foi arrancado; as assercoes normalizam com
+       astimezone(timezone.utc) quando o banco devolve outro offset.
+
+4. FRENTE 2 - TESTES FOCADOS EM POSTGRESQL REAL
+   Banco: loja_test_suite, via TEST_DATABASE_URL. a partir de backend/.
+   Sem paralelismo (nenhum -n). Rodada final apos todas as correcoes:
+   Comando (sem URL):
+     python -m pytest tests/api/test_checkout_idempotency.py tests/api/test_order_status.py tests/api/test_checkout.py tests/api/test_admin_orders.py tests/integration/test_checkout_idempotency_race.py tests/integration/test_idempotency_retention.py tests/integration/test_order_service.py tests/integration/test_order_model.py -q
+   Saida real:
+     ........................................                      [100%]
+     40 passed, 1 warning in 35.03s
+   Warning: StarletteDeprecationWarning (httpx/starlette TestClient), nao
+   relacionado a esta missao.
+   Observacao: rodada intermediaria, apos corrigir apenas as fixtures/assercoes
+   [A]-[D] e antes da correcao [E], tambem passou: 40 passed, 1 warning in 53.74s.
+   Inclui os 2 testes que falharam no 0.84:
+   - tests/api/test_checkout_idempotency.py::test_expired_key_clears_old_order_and_creates_new_purchase
+   - tests/integration/test_idempotency_retention.py::test_purge_expired_idempotency_keys_clears_only_expired
+   Resultado Frente 2: PASSOU. Fronteira de 7 dias + 1 segundo preservada,
+   cleared == 2, chave recente nao limpa, nenhuma assercao enfraquecida.
+
+5. FRENTE 3 - SUITE COMPLETA EM POSTGRESQL REAL
+   Banco: loja_test_suite, via TEST_DATABASE_URL. a partir de backend/. Sem -n.
+   Comando (sem URL):
+     python -m pytest -q
+   Saida real (rodada final apos todas as correcoes):
+     ........................................................................ [ 41%]
+     ........................................................................ [ 82%]
+     ..............................                                           [100%]
+     174 passed, 1 warning in 210.98s (0:03:30)
+   Warning: StarletteDeprecationWarning (httpx/starlette TestClient), nao
+   relacionado a esta missao.
+   Observacao: rodada intermediaria (antes da correcao [E]) tambem passou:
+   174 passed, 1 warning in 200.14s (0:03:20). Contagem inalterada (174),
+   sem testes novos e sem remocoes; apenas correcoes de fuso.
+   Resultado Frente 3: PASSOU.
+
+6. FRENTE 4 - RESSALVAS DA MISSAO 4 (SOMENTE LEITURA)
+
+   6.1 orders.updated_at avanca a cada transicao de status? Qual teste prova?
+       Codigo: sim. backend/app/models/order.py:47-49 define
+       updated_at = DateTime(timezone=True), server_default=func.now(),
+       onupdate=func.now(); backend/app/services/order.py::transition_status
+       altera order.status e faz commit, disparando o UPDATE que atualiza
+       updated_at no banco.
+       Prova automatizada direta: NAO ha teste que compare updated_at antes e
+       depois de cada transicao. Evidencia mais proxima:
+       - backend/tests/api/test_order_status.py::test_happy_path_to_entregue_with_customer_approval
+         cobre todas as transicoes e historico, mas nao assere updated_at.
+       - backend/tests/api/test_order_status.py::test_public_order_exposes_status_and_updated_at_without_internal_fields
+         assere apenas que updated_at esta presente na resposta publica
+         apos a criacao (linha 334), nao a evolucao apos transicao.
+       Registro: comportamento implementado, mas sem teste especifico de
+       avanco; nao foi criado teste novo nesta missao (fora do escopo).
+
+   6.2 A consulta publica continua exigindo o token depois da
+       PublicOrderResponse? Qual teste prova a recusa sem/com token errado?
+       Sim. backend/app/api/v1/endpoints/checkout.py:22-30 declara
+       x_order_token como Header obrigatorio (alias X-Order-Token) e chama
+       service.get_for_visitor(order_id, x_order_token);
+       backend/app/services/order.py::get_for_visitor usa hmac.compare_digest
+       entre hash_token(token) e order.access_token_hash e retorna 404
+       ORDER_NOT_FOUND quando nao confere. PublicOrderResponse nao expoe o
+       token, mas o header continua obrigatorio.
+       Testes que provam:
+       - backend/tests/api/test_checkout.py::test_visitor_query_rejects_wrong_or_missing_token
+         (linhas 196-207): token "errado" -> 404; sem header -> 422.
+       - backend/tests/api/test_checkout.py::test_visitor_can_query_order_with_token
+         (linhas 174-193): token correto -> 200 e campos publicos sem
+         access_token/access_token_hash/customer_name/customer_email.
+       - backend/tests/api/test_order_status.py::test_public_order_exposes_status_and_updated_at_without_internal_fields
+         (linhas 321-342): usa X-Order-Token e confirma ausencia de campos
+         internos na resposta.
+
+   6.3 Campos esperados pelo Flutter x expostos pela PublicOrderResponse
+       Front: frontend/lib/features/checkout/data/models/order.dart
+       (ClientOrder.fromJson / ClientOrderItem.fromJson), usado por
+       frontend/lib/core/network/api_client.dart:99-113 (fetchOrder) e pela
+       tela frontend/lib/features/checkout/presentation/pages/order_confirmation_page.dart:36.
+       API: backend/app/schemas/order.py::PublicOrderResponse/
+       PublicOrderItemResponse.
+
+       Esperados pelo front e AUSENTES na PublicOrderResponse:
+         - customer_name (ClientOrder.fromJson faz casting de json['customer_name'] as String)
+         - customer_email (casting de json['customer_email'] as String)
+         - items[].id (ClientOrderItem.fromJson faz json['id'] as String)
+       Presentes na API e nao consumidos pelo ClientOrder.fromJson (campos
+       extras sao ignorados): status, updated_at.
+       Em comum (sem divergencia): id, subtotal_cents, discount_cents,
+       total_cents, coupon_code, created_at, items[].product_name,
+       items[].variant_sku, items[].color, items[].size,
+       items[].unit_price_cents, items[].quantity, items[].line_total_cents.
+       Risco observado (nao corrigido, fora do escopo): a tela de confirmacao
+       usa order.customerName e order.customerEmail; como o fetchOrder consome
+       a consulta publica, esses campos nao vem no JSON e o casting pode falhar
+       em tempo de execucao. Nenhum arquivo de frontend foi alterado.
+
+7. LIMITACOES
+   - Nao ha teste automatizado que prove diretamente o avanco de
+     updated_at a cada transicao de status (item 6.1); a conclusao e por
+     codigo (onupdate=func.now()) e cobertura indireta das transicoes.
+   - Divergencia de contrato front/API listada em 6.3 permanece; nao houve
+     autorizacao para alterar frontend ou ampliar PublicOrderResponse.
+   - O backfill da migration 0013 continua limitado a 1 pedido preexistente
+     observado no Relatorio_0.84; esta missao nao reexecutou Alembic.
+   - Warning de deprecacao do Starlette/httpx permanece, fora do escopo.
+   - Nenhum segredo, URL completa, usuario, senha ou token foi exposto.
+
+8. ARQUIVOS ALTERADOS NESTA RODADA
+   - backend/tests/integration/test_idempotency_retention.py (fixture linha 34;
+     assercao linha 76)
+   - backend/tests/api/test_checkout_idempotency.py (fixture linha 403;
+     assercao linha 435)
+   - backend/app/repositories/order.py (import timezone linha 2; fronteiras
+     de filtro por dia com tzinfo=timezone.utc linhas 37 e 42)
+   - Relatorio_0.85.txt (criado)
+   - STATUS_DO_PROJETO.md (atualizado so para registrar o resultado)
+   - docs/08_TESTES.md (atualizado so para registrar o resultado)
+   Nenhum outro arquivo alterado. Nenhuma migration criada.
+
+9. CONFIRMACAO FINAL
+   - BancoLoja NAO acessado; destinos provados no preflight.
+   - backend/.env nao lido nem impresso.
+   - Nenhum commit, push ou merge.
+   - Nenhum uvicorn, SQL manual de escrita, alembic upgrade --sql.
+   - Nenhuma assercao enfraquecida; tzinfo nao foi arrancado.
+   - Testes focados e suite completa verdes em PostgreSQL real.
+
+10. PROXIMA MISSAO SUGERIDA
+   - Revisao humana do Relatorio_0.85.txt e das correcoes de fuso.
+   - So apos aprovacao desta revalidação: considerar a reserva D-05. Antes
+     disso, se desejar fechar a ressalva 6.1, autorizar teste especifico de
+     avanco de updated_at; se desejar fechar 6.3, autorizar decisao de
+     contrato (expor campos no publico ou ajustar o front).
+
+11. ENCERRAMENTO
+   Missao concluida. Pronto para revisao humana; nenhuma acao adicional
+   executada apos este ponto.

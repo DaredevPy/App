@@ -1,5 +1,5 @@
 import uuid
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -32,10 +32,16 @@ class OrderRepository:
                 func.lower(Order.customer_email) == customer_email.strip().lower()
             )
         if start_date is not None:
-            conditions.append(Order.created_at >= datetime.combine(start_date, time.min))
+            conditions.append(
+                Order.created_at
+                >= datetime.combine(start_date, time.min, tzinfo=timezone.utc)
+            )
         if end_date is not None:
             conditions.append(
-                Order.created_at < datetime.combine(end_date + timedelta(days=1), time.min)
+                Order.created_at
+                < datetime.combine(
+                    end_date + timedelta(days=1), time.min, tzinfo=timezone.utc
+                )
             )
         for condition in conditions:
             statement = statement.where(condition)

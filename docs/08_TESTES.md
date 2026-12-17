@@ -100,6 +100,14 @@ Validação 2026-12-15 (Relatorio_0.84.txt, branch m-044-postgres, commit 7f1eb4
 - Frente 3 (conferência read-only das ressalvas da Missão 4): NÃO executada por causa da falha na Frente 2.
 - Nenhum código/teste/migration/frontend alterado; nenhum commit/push/merge; BancoLoja não acessado.
 
+Validação 2026-12-17 (Relatorio_0.85.txt, branch m-044-postgres, PostgreSQL real, sem xdist):
+- Preflight OK com árvore limpa, sem expor segredo: APP_ENV=test; DATABASE_URL -> localhost:5433/loja_test_migrations; TEST_DATABASE_URL -> localhost:5433/loja_test_suite (bancos distintos, nenhum BancoLoja). backend/.env não lido.
+- Auditoria naive/aware: 2 fixtures e 2 asserções em `tests/api/test_checkout_idempotency.py` e `tests/integration/test_idempotency_retention.py` corrigidas para UTC aware, com `astimezone(timezone.utc)` nas comparações; fronteiras de filtro por dia em `backend/app/repositories/order.py` passaram a `datetime.combine(..., tzinfo=timezone.utc)`. Serviços e modelos já estavam UTC aware; nenhuma migration nova.
+- Frente 2 (loja_test_suite, TEST_DATABASE_URL): testes focados (8 arquivos, 40 testes) = **40 passed, 1 warning in 35.03s**, incluindo os 2 que falharam no 0.84.
+- Frente 3 (loja_test_suite, TEST_DATABASE_URL): suíte completa = **174 passed, 1 warning in 210.98s (0:03:30)**.
+- Frente 4 (somente leitura): `updated_at` tem `onupdate=func.now()` e transições com commit, mas sem teste específico de avanço; consulta pública exige `X-Order-Token` (404 token errado, 422 ausente); Flutter espera `customer_name`, `customer_email` e `items[].id`, ausentes na `PublicOrderResponse`, e não consome `status`/`updated_at`.
+- Nenhum commit/push/merge; BancoLoja não acessado; nenhum segredo exposto; pronto para revisão humana.
+
 ## 11. Dados de teste
 
 - Fábricas ou fixtures para produtos, variações, cupons e pedidos.
