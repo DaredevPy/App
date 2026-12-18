@@ -22,6 +22,11 @@ class InventoryRepository:
     def get_by_variant(self, variant_id: uuid.UUID) -> Inventory | None:
         return self.db.scalar(select(Inventory).where(Inventory.variant_id == variant_id))
 
+    def get_by_variant_for_update(self, variant_id: uuid.UUID) -> Inventory | None:
+        return self.db.scalar(
+            select(Inventory).where(Inventory.variant_id == variant_id).with_for_update()
+        )
+
     def add(self, inventory: Inventory) -> Inventory:
         self.db.add(inventory)
         self.db.flush()

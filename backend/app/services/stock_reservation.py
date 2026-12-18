@@ -1,6 +1,4 @@
-from __future__ import annotations
-
-import uuid
+﻿import uuid
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import func, select, update
@@ -134,9 +132,153 @@ class StockReservationService:
         self.db.flush()
         return reservation
 
+    def confirm_for_order(
+        self,
+        *,
+        order_id: uuid.UUID,
+        items: list[tuple[uuid.UUID, int]],
+        now: datetime | None = None,
+    ) -> int:
+        """Converte reservas ativas e/ou debita parte expirada de forma atomica.
+
+        - Agrega linhas duplicadas da mesma variante.
+        - Trava inventario em ordem deterministica (variant_id).
+        - Pre-valida tudo antes de mutar: se faltar saldo, nao muda nada.
+        - Converte reservas ativas (gera movimentacao por reserva) e debita o
+          restante expirado/sem reserva do disponivel, descontando reservas ativas.
+        """
+        now = now or _utcnow()
+        needed: dict[uuid.UUID, int] = {}
+        for variant_id, quantity in items:
+            needed[variant_id] = needed.get(variant_id, 0) + int(quantity)
+
+        variant_ids = sorted(needed.keys(), key=lambda value: str(value))
+        plans: list[tuple[Inventory, list[StockReservation], int]] = []
+
+        for variant_id in variant_ids:
+            inventory = self.db.scalar(
+                select(Inventory).where(Inventory.variant_id == variant_id).with_for_update()
+            )
+            if inventory is None:
+                raise ApiError(
+                    status_code=409,
+                    code="INSUFFICIENT_STOCK",
+                    message="Estoque insuficiente para confirmar o pagamento.",
+                )
+
+            # Expira reservas vencidas desta variante (inclui as do pedido).
+            self.expire_due_for_variant(variant_id, now=now)
+
+            own_active = list(
+                self.db.scalars(
+                    select(StockReservation)
+                    .where(
+                        StockReservation.order_id == order_id,
+                        StockReservation.variant_id == variant_id,
+                        StockReservation.status == RESERVATION_STATUS_ATIVA,
+                        StockReservation.expires_at > now,
+                    )
+                    .with_for_update()
+                )
+            )
+            own_active_qty = sum(int(r.quantity) for r in own_active)
+
+            total_active_variant = int(
+                self.db.scalar(
+                    select(func.coalesce(func.sum(StockReservation.quantity), 0)).where(
+                        StockReservation.variant_id == variant_id,
+                        StockReservation.status == RESERVATION_STATUS_ATIVA,
+                        StockReservation.expires_at > now,
+                    )
+                )
+                or 0
+            )
+            other_active_qty = total_active_variant - own_active_qty
+            total_needed = needed[variant_id]
+            missing_qty = total_needed - own_active_qty
+            if missing_qty < 0:
+                missing_qty = 0
+
+            # Parte expirada/sem reserva so pode consumir disponivel que desconta
+            # as reservas ativas (inclusive as proprias ativas do pedido).
+            available_for_missing = int(inventory.quantity) - other_active_qty - own_active_qty
+            if missing_qty > available_for_missing:
+                raise ApiError(
+                    status_code=409,
+                    code="INSUFFICIENT_STOCK",
+                    message="Estoque insuficiente para confirmar o pagamento.",
+                )
+            if own_active_qty > int(inventory.quantity):
+                raise ApiError(
+                    status_code=409,
+                    code="INSUFFICIENT_STOCK",
+                    message="Estoque insuficiente para confirmar o pagamento.",
+                )
+
+            plans.append((inventory, own_active, missing_qty))
+
+        movements_created = 0
+        for inventory, own_active, missing_qty in plans:
+            # Converte reservas ativas uma a uma (uma movimentacao por reserva/item).
+            for reservation in own_active:
+                updated = self.db.execute(
+                    update(Inventory)
+                    .where(
+                        Inventory.id == inventory.id,
+                        Inventory.quantity >= reservation.quantity,
+                    )
+                    .values(quantity=Inventory.quantity - reservation.quantity)
+                )
+                if updated.rowcount != 1:
+                    raise ApiError(
+                        status_code=409,
+                        code="INSUFFICIENT_STOCK",
+                        message="Estoque insuficiente para confirmar o pagamento.",
+                    )
+                self.db.add(
+                    InventoryMovement(
+                        id=uuid.uuid4(),
+                        inventory_id=inventory.id,
+                        movement_type="saida",
+                        quantity=reservation.quantity,
+                        notes=f"confirmacao_pagamento order={order_id}",
+                    )
+                )
+                reservation.status = RESERVATION_STATUS_CONVERTIDA
+                reservation.updated_at = now
+                movements_created += 1
+
+            # Debita parte expirada/sem reserva (agregada por variante).
+            if missing_qty > 0:
+                updated = self.db.execute(
+                    update(Inventory)
+                    .where(
+                        Inventory.id == inventory.id,
+                        Inventory.quantity >= missing_qty,
+                    )
+                    .values(quantity=Inventory.quantity - missing_qty)
+                )
+                if updated.rowcount != 1:
+                    raise ApiError(
+                        status_code=409,
+                        code="INSUFFICIENT_STOCK",
+                        message="Estoque insuficiente para confirmar o pagamento.",
+                    )
+                self.db.add(
+                    InventoryMovement(
+                        id=uuid.uuid4(),
+                        inventory_id=inventory.id,
+                        movement_type="saida",
+                        quantity=missing_qty,
+                        notes=f"confirmacao_pagamento_sem_reserva order={order_id}",
+                    )
+                )
+                movements_created += 1
+
+        return movements_created
+
     def convert_for_order(self, order_id: uuid.UUID, *, now: datetime | None = None) -> int:
-        """Convert active reservations and debit physical stock once per reservation.
-        Returns number of reservations converted. Caller must hold transaction."""
+        """Compat: converte apenas reservas ativas do pedido (sem tratar expiradas)."""
         now = now or _utcnow()
         self.expire_due_for_order(order_id, now=now)
         reservations = list(
@@ -163,7 +305,6 @@ class StockReservationService:
                     code="INSUFFICIENT_STOCK",
                     message="Estoque insuficiente para confirmar o pagamento.",
                 )
-            # Atomic conditional debit. Prevents negative physical stock.
             updated = self.db.execute(
                 update(Inventory)
                 .where(
@@ -192,8 +333,6 @@ class StockReservationService:
             converted += 1
         return converted
 
-
-
     def debit_items_without_reservation(
         self,
         *,
@@ -202,8 +341,12 @@ class StockReservationService:
         now: datetime | None = None,
     ) -> None:
         now = now or _utcnow()
+        # agrega por variante para evitar debito parcial duplicado
+        needed: dict[uuid.UUID, int] = {}
         for variant_id, quantity in items:
-            # Lock inventory row so available check is atomic with debit.
+            needed[variant_id] = needed.get(variant_id, 0) + int(quantity)
+        for variant_id in sorted(needed.keys(), key=lambda v: str(v)):
+            quantity = needed[variant_id]
             inventory = self.db.scalar(
                 select(Inventory).where(Inventory.variant_id == variant_id).with_for_update()
             )
@@ -251,7 +394,6 @@ class StockReservationService:
 
     def release_for_order(self, order_id: uuid.UUID, *, now: datetime | None = None) -> int:
         now = now or _utcnow()
-        # Expire due ones first for consistency, then release remaining active.
         self.expire_due_for_order(order_id, now=now)
         result = self.db.execute(
             update(StockReservation)
@@ -265,9 +407,7 @@ class StockReservationService:
         )
         return int(result.rowcount or 0)
 
-    def mark_payment_started(
-        self, order_id: uuid.UUID, *, now: datetime | None = None
-    ) -> int:
+    def mark_payment_started(self, order_id: uuid.UUID, *, now: datetime | None = None) -> int:
         """Registers payment-start signal on active non-expired reservations.
         Does not extend by itself; use extend_for_payment_started to extend once."""
         now = now or _utcnow()
@@ -285,9 +425,7 @@ class StockReservationService:
         )
         return int(result.rowcount or 0)
 
-    def extend_for_payment_started(
-        self, order_id: uuid.UUID, *, now: datetime | None = None
-    ) -> int:
+    def extend_for_payment_started(self, order_id: uuid.UUID, *, now: datetime | None = None) -> int:
         """Extend active reservations by 15 min once, only when payment was started.
         Refuses second extension or expired/converted/released reservations."""
         now = now or _utcnow()
@@ -312,7 +450,6 @@ class StockReservationService:
             if r.status == RESERVATION_STATUS_ATIVA and _as_utc(r.expires_at) > now
         ]
         if not active:
-            # could be expired/converted/liberated
             raise ApiError(
                 status_code=409,
                 code="RESERVATION_NOT_EXTENDABLE",
@@ -346,13 +483,10 @@ class StockReservationService:
         now = now or _utcnow()
         self.expire_due_for_order(order_id, now=now)
         rows = list(
-            self.db.scalars(
-                select(StockReservation).where(StockReservation.order_id == order_id)
-            )
+            self.db.scalars(select(StockReservation).where(StockReservation.order_id == order_id))
         )
         if not rows:
             return None
-        # summarize: if any active, expose earliest active expiry; else None
         active = [r for r in rows if r.status == RESERVATION_STATUS_ATIVA and _as_utc(r.expires_at) > now]
         status = "none"
         expires_at = None

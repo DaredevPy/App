@@ -177,3 +177,5 @@ D-01, D-02, D-05, D-06, D-12 (modelo de chaves/dinheiro), D-13, D-14, D-15, D-16
 | Relatorio_0.84.txt | Validação PostgreSQL real - migrations 0012/0013 (interrompida na Frente 2) | 2026-12-15 |
 | Relatorio_0.85.txt | Correção de timezone naive/aware + revalidação PostgreSQL real | 2026-12-17 |
 | Relatorio_0.86.txt | Fechar ressalvas do 0.85 (dia local, contrato Flutter, updated_at) | 2026-12-17 |
+| Relatorio_0.87.txt | M-088/D-05 - Reserva temporaria de estoque (migration 0014) | 2026-12-17 |
+| Relatorio_0.88.txt | M-088 cont. - saida manual nao fura reserva + idempotencia por metodo + conversao mista tudo-ou-nada | 2026-12-18 |

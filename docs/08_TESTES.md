@@ -132,3 +132,16 @@ Validação 2026-12-17 (Relatorio_0.87.txt, branch m-044-postgres, topo 8324302,
 - Suíte completa (loja_test_suite): **187 passed, 1 warning in 194.76s (0:03:14)**.
 - Frontend (contrato compatível, sem mudança de tela): lutter analyze No issues found; lutter test 18 passed (All tests passed!).
 - Nenhum commit/push/merge; BancoLoja não acessado; nenhum segredo exposto; pronto para revisão humana.
+
+
+
+Valida???o 2026-12-18 (Relatorio_0.88.txt, branch m-044-postgres, topo aa07f03 + alteracoes locais nao commitadas, PostgreSQL real, sem xdist):
+- Preflight OK sem expor segredo: APP_ENV=test; DATABASE_URL -> localhost:5433/loja_test_migrations; TEST_DATABASE_URL -> localhost:5433/loja_test_suite (bancos distintos, nenhum BancoLoja). backend/.env nao lido. Arvore inicial: apenas os 4 arquivos do parcial da Frente 1.
+- Frente 1 auditada/concluida: saida/perda manual nao reduz fisico abaixo das reservas ativas nao expiradas (trava + expiracao preguicosa + checagem de disponivel); rejeita com 409 INSUFFICIENT_STOCK e mensagem de estoque reservado, sem alterar fisico nem gerar movimentacao; entrada livre; admin expoe quantity (fisico), reserved_quantity e available_quantity.
+- Frente 2: payment_method entrou no hash canonico de idempotencia; mesma chave com metodo diferente => 409 IDEMPOTENCY_KEY_REUSED sem efeito colateral; ausente equivale a pix; replay identico devolve mesmo pedido. Flutter envia payment_method explicitamente ("pix") e fixture ajustada.
+- Frente 3: confirmacao de pagamento passou a conversao mista tudo-ou-nada (confirm_for_order) na mesma transacao: agrega linhas duplicadas por variante, considera reservas ativas + faltante expirado/sem reserva, descontando reservas ativas; se faltar, nada muda.
+- Frente 4: trava de inventario em ordem deterministica por variant_id (checkout reserva e confirmacao); movimentacao "saida" por reserva/parte confirmada; confirmacao repetida bloqueada pela transicao de status (sem segunda movimentacao).
+- Focados (loja_test_suite, TEST_DATABASE_URL, sem -n): 4 arquivos (31 testes) = **31 passed, 1 warning in 45.19s**.
+- Suite completa backend (loja_test_suite, TEST_DATABASE_URL, sem -n): **196 passed, 1 warning in 288.60s (0:04:48)** (187 + 9 novos).
+- Frontend: lutter analyze = No issues found; lutter test = 18 passed (All tests passed!).
+- Nenhum commit/push/merge; BancoLoja nao acessado; nenhum segredo exposto; migration nova nao criada.

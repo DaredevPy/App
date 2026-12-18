@@ -35,6 +35,7 @@ class CatalogRepository {
     required String customerEmail,
     required List<CartItemPayload> items,
     String? couponCode,
+    String paymentMethod = 'pix',
   }) {
     return _client.checkout(
       idempotencyKey: idempotencyKey,
@@ -42,6 +43,7 @@ class CatalogRepository {
       customerEmail: customerEmail,
       items: items,
       couponCode: couponCode,
+      paymentMethod: paymentMethod,
     );
   }
 }

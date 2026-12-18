@@ -1,0 +1,140 @@
+RELATORIO 0.88 - Continuacao (retomada do parcial Frente 1) - reserva nao furada por movimento manual + hardening
+
+Objetivo
+- Retomar a Missao 0.88 do estado parcial real (Frente 1 iniciada, sem relatorio), auditar o parcial e completar as Frentes 1-6 conforme prompt aprovado pelo PO, sem commit/push/merge.
+
+Preflight (executado no proprio terminal, sem imprimir URL/usuario/senha)
+- APP_ENV presente e igual a test: OK (APP_ENV=test).
+- DATABASE_URL presente: SIM. Destino efetivo (get_settings().database_url), apenas host/porta/banco: localhost:5433 / loja_test_migrations.
+- TEST_DATABASE_URL presente: SIM. Destino efetivo: localhost:5433 / loja_test_suite.
+- Bancos distintos: True. Nenhum e BancoLoja: db_is_bancoloja=False, test_is_bancoloja=False.
+- Branch/topo: m-044-postgres...origin/m-044-postgres, topo aa07f03 (VS_20 reserva temporaria de estoque D-05 Relatorio 0.87).
+- git status --short --branch no inicio: exatamente os 4 arquivos do parcial
+  M backend/app/api/v1/endpoints/inventory.py
+  M backend/app/repositories/inventory.py
+  M backend/app/schemas/inventory.py
+  M backend/app/services/inventory.py
+  (nenhum outro arquivo).
+- Relatorio_0.88.txt: nao existia (NOT_FOUND) antes da criacao.
+- backend/.env: nao lido nem impresso. BancoLoja nao acessado.
+
+Auditoria do parcial (Frente 1) - arquivo a arquivo
+- backend/app/schemas/inventory.py: PARCIAL OK. Ja adicionava reserved_quantity/available_quantity (default 0) no InventoryResponse. Sem correcao necessaria.
+- backend/app/repositories/inventory.py: PARCIAL OK. Ja adicionava get_by_variant_for_update(variant_id). Metodo ficou disponivel (nao usado pelo caminho final, que trava por Inventory.id no servico); mantido, sem regressao. Sem correcao necessaria.
+- backend/app/services/inventory.py: PARCIAL COM LACUNA. Ja travava a linha de estoque (SELECT ... FOR UPDATE por inventory.id), expirava reservas vencidas de forma preguicosa (StockReservationService.expire_due_for_variant) e bloqueava saida/perda que invadisse reserva ativa com 409 INSUFFICIENT_STOCK e mensagem "Saldo insuficiente: ha estoque reservado para pedidos em andamento.", sem alterar fisico nem gerar movimentacao (raise antes de mutar; rollback no except). Entrada permanecia livre. Porem importava uuid de forma implicita? (o diff mostrava uuid usado mas o import de uuid nao aparecia no topo no trecho; o arquivo original ja tinha import uuid na linha 1 - confirmado na leitura completa) e o bloco de debito automatico debit() permanecia sem considerar reserva (fora do escopo da Frente 1, e nao usado pelo checkout D-05; mantido sem ampliar escopo). Nenhuma correcao funcional necessaria.
+- backend/app/api/v1/endpoints/inventory.py: PARCIAL OK. Ja expunha quantity (fisico), reserved_quantity e available_quantity calculados por variant via StockReservationService (com expiracao preguicosa) nas respostas de list/initialize/movement; sem tela nova. Sem correcao necessaria.
+
+Conclusao da auditoria Frente 1: o parcial atendia o nucleo da Frente 1 (saida/perda manual nao reduz fisico abaixo da soma das reservas ativas nao expiradas; 409 INSUFFICIENT_STOCK com mensagem de estoque reservado; sem alterar fisico nem gerar movimentacao; entrada livre; expiracao preguicosa vale; admin expoe reservado/disponivel). Faltava prova automatizada focada da Frente 1 (assercoes exatas) e cobertura dos cenarios obrigatorios da Frente 5; isso foi coberto pelos testes novos (ver Frente 5).
+
+Frente 2 - payment_method no hash canonico de idempotencia
+- backend/app/services/order.py (_canonical_payload): adicionado payment_method (normalizado strip+lower, default "pix" quando ausente, consistente com o resto do servico) ao payload canonico do hash. Resultado: mesma Idempotency-Key com payment_method diferente => hash diferente => 409 IDEMPOTENCY_KEY_REUSED, sem criar pedido/reserva/movimentacao (conflito detectado antes da criacao). Mesma chave + mesmo payload (incluindo mesmo metodo) => replay do mesmo pedido. Metodo ausente permanece equivalente a "pix" (default do schema/servico) e e gravado como pix.
+- Frontend envia payment_method explicitamente ("pix"):
+  - frontend/lib/core/network/api_client.dart: parametro paymentMethod='pix' e campo 'payment_method' no JSON do checkout.
+  - frontend/lib/features/products/data/repositories/catalog_repository.dart: repassa paymentMethod (default 'pix').
+  - frontend/lib/features/cart/presentation/pages/cart_page.dart: envia paymentMethod: 'pix' no checkout.
+- Fixtures/testes front ajustados: frontend/test/core/api_client_checkout_test.dart passou a afirmar que o body contem "payment_method":"pix" (e manteve assert de Idempotency-Key).
+- Teste novo de integracao prova: mesma chave + metodo diferente => 409 IDEMPOTENCY_KEY_REUSED sem efeito colateral; mesma chave + mesmo payload => replay do mesmo pedido (Frente 5, teste 3/3b).
+
+Frente 3 - conversao mista tudo ou nada (ativa + expirada/sem reserva)
+- backend/app/services/stock_reservation.py: novo metodo confirm_for_order(order_id, items, now) (transacao do chamador). Comportamento:
+  - Agrega quantidades por variante (soma linhas duplicadas da mesma variante antes de reservar/converter).
+  - Trava inventario em ordem deterministica por variant_id (ordenado por str) com SELECT ... FOR UPDATE.
+  - Expira reservas vencidas da variante (preguicoso) dentro da mesma transacao.
+  - Para cada variante: calcula own_active_qty (reservas ativas nao expiradas do proprio pedido), other_active_qty (reservas ativas de terceiros), missing_qty = max(total_needed - own_active_qty, 0). Disponivel para a parte faltante = quantity_fisico - other_active_qty - own_active_qty (desconta reservas ativas, inclusive as proprias).
+  - Pre-valida TUDO antes de mutar: se missing_qty > available_for_missing OU own_active_qty > fisico => 409 INSUFFICIENT_STOCK ("Estoque insuficiente para confirmar o pagamento.") sem alterar nada.
+  - So apos validacao completa: converte cada reserva ativa do pedido (uma movimentacao "saida" por reserva, nota "confirmacao_pagamento order=<id>", marca convertida) e debita a parte faltante agregada (uma movimentacao "saida" por variante faltante, nota "confirmacao_pagamento_sem_reserva order=<id>"). Tudo na mesma transacao; em erro faz raise (chamador faz rollback).
+  - debit_items_without_reservation mantido (compat) mas agora agrega por variante e trava em ordem deterministica; nao e mais usado pela confirmacao.
+- backend/app/services/order.py (transition_status): confirmacao de pagamento passou a chamar 
+eservation_service.confirm_for_order(order_id, items=...) uma unica vez (caminho unico, tudo-ou-nada). Removeu o caminho antigo "convert_for_order ou debit_items_without_reservation".
+- Tambem em order.py: reserva no checkout passou a iterar itens em ordem deterministica por variant_id (evita deadlock de travas).
+
+Frente 4 - trava deterministica e movimentacao unica na conversao
+- Trava deterministica por variant_id ordenado: implementada em confirm_for_order (ordenacao por str(variant_id)) e na reserva do checkout (loop ordenado). debit_items_without_reservation tambem ordenado.
+- Conversao registra movimentacao pelo mesmo caminho da baixa (movimentacao "saida" em inventory_movements, com nota de confirmacao) na mesma transacao da transicao; confirmacao repetida nao gera segunda movimentacao porque a transicao de status e rejeitada antes (INVALID_STATUS_TRANSITION, estado ja confirmado) - coberto por teste existente e pelo teste novo 6.
+
+Frente 5 - testes novos (assercoes exatas, sem enfraquecer existentes)
+- backend/tests/integration/test_stock_reservation_m088.py (7 testes):
+  1) test_cart_rejects_reserved_unit_and_accepts_after_expiry: carrinho recusa unidade reservada (409/CART_UNAVAILABLE, item INSUFFICIENT_STOCK, fisico intacto) e aceita apos expirar a reserva.
+  2) test_manual_exit_invading_active_reservation_rejected_then_limit_and_after_expiry: saida manual que invadiria reserva ativa => 409 INSUFFICIENT_STOCK, mensagem "Saldo insuficiente: ha estoque reservado para pedidos em andamento.", details {quantity:5,reserved_quantity:2,available_quantity:3,requested_quantity:4}; fisico permanece 5 e nenhuma movimentacao gerada. Saida ate o limite do disponivel (3) passa (fisico 2). Depois de fisico==reservado, saida 1 falha. Apos expirar reserva, saida 1 passa.
+  3) test_same_idempotency_key_different_payment_method_returns_409_without_side_effect: mesma chave, payload igual exceto payment_method (pix x boleto) => 409 IDEMPOTENCY_KEY_REUSED; sem criar pedido/reserva/movimentacao extra; fisico intacto.
+  3b) test_same_idempotency_key_same_payload_replays_same_order: mesma chave + mesmo payload => mesmo pedido, 1 pedido, 1 reserva.
+  4) test_mixed_conversion_partial_expired_both_directions_all_or_nothing: (A) reserva do pedido expirou mas ha disponivel livre (descontando reserva ativa de terceiro) => confirmacao debita e marca/permanece expirada; (B) reserva do pedido expirada e sem disponivel (terceiro ocupa) => 409 INSUFFICIENT_STOCK e NADA muda (status, fisico, reservas, movimentos identicos).
+  5) test_duplicate_variant_lines_summed_above_available_rejected_without_partial_reservation: mesma variante em 2 linhas somando acima do disponivel (2+2>3) => 409 (CART_UNAVAILABLE/INSUFFICIENT_STOCK), sem pedido/item/reserva e fisico intacto.
+  6) test_conversion_creates_exactly_one_movement_per_item_and_repeat_does_not_create_another: pedido com 2 itens/reservas => confirmacao gera exatamente 2 movimentos "saida" (1 por reserva, quantidades 1 e 2, nota confirmacao_pagamento), reservas convertidas; repeticao => INVALID_STATUS_TRANSITION e nenhuma movimentacao extra.
+- backend/tests/api/test_admin_inventory_reservation_m088.py (2 testes):
+  - test_inventory_admin_exposes_reserved_and_available: GET /admin/inventory expoe quantity (fisico), reserved_quantity e available_quantity coerentes apos reserva.
+  - test_manual_movement_respects_reserved_and_reports_details: via API admin, saida que invade reserva ativa => 409 com code/message/details exatos e sem alterar fisico/reserva; saida ate o limite passa.
+
+Nenhum teste existente foi enfraquecido. Ajuste de teste novo: assercoes de contagem de movimentos consideram que o seed de teste nao cria movimento de entrada inicial (fixture cria Inventory direto), entao o estado inicial de movimentos e 0; isso mede corretamente "nenhum movimento gerado" pelo caminho rejeitado.
+
+Frente 6 - Execucao (saidas reais)
+
+Comandos (sem URL/segredo) e saidas reais:
+
+1) Preflight (destinos provados sem expor segredo):
+- test -> APP_ENV=test
+- presenca: DATABASE_URL_present=True; TEST_DATABASE_URL_present=True
+- prova de destino via get_settings() (host/porta/banco apenas):
+  settings.database_url_hostport= localhost:5433
+  settings.database_url_db= loja_test_migrations
+  settings.test_database_url_hostport= localhost:5433
+  settings.test_database_url_db= loja_test_suite
+  distinct= True
+  db_is_bancoloja= False
+  test_is_bancoloja= False
+- git status --short --branch: "## m-044-postgres...origin/m-044-postgres" + 4 arquivos M de inventario
+- git log --oneline -1: aa07f03 VS_20 reserva temporaria de estoque D-05 Relatorio 0.87
+- Relatorio_0.88.txt: NOT_FOUND
+
+2) Focados (backend/, APP_ENV=test, sem -n, usando TEST_DATABASE_URL do ambiente = loja_test_suite):
+   python -m pytest -q tests/api/test_admin_inventory.py tests/api/test_admin_inventory_reservation_m088.py tests/integration/test_stock_reservation.py tests/integration/test_stock_reservation_m088.py
+Saida real (final):
+...............................                                          [100%]
+============================== warnings summary ===============================
+..\..\..\Users\Python\AppData\Local\Programs\Python\Python313\Lib\site-packages\fastapi\testclient.py:1
+  ... StarletteDeprecationWarning: Using httpx with starlette.testclient is deprecated; install httpx2 instead.
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+31 passed, 1 warning in 45.19s
+
+3) Suite completa backend (backend/, APP_ENV=test, sem -n, usando TEST_DATABASE_URL do ambiente = loja_test_suite):
+   python -m pytest -q
+Saida real (final):
+........................................................................ [ 36%]
+........................................................................ [ 73%]
+....................................................                     [100%]
+============================== warnings summary ===============================
+..\..\..\Users\Python\AppData\Local\Programs\Python\Python313\Lib\site-packages\fastapi\testclient.py:1
+  ... StarletteDeprecationWarning: Using httpx with starlette.testclient is deprecated; install httpx2 instead.
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+196 passed, 1 warning in 288.60s (0:04:48)
+
+4) Frontend (frontend/):
+   flutter analyze
+Saida real:
+Analyzing frontend...
+No issues found! (ran in 16.6s)
+
+   flutter test
+Saida real (final):
+00:30 +18: All tests passed!
+
+Observacao de execucao: um primeiro comando de pytest (com URL explicitada no shell) falhou por driver ausente no ambiente (psycopg v3 nao instalado; psycopg2-binary instalado) e por UnicodeDecodeError de conexao ao usar psycopg2 com a URL fornecida manualmente; isso nao tocou codigo nem banco de dados do projeto. Os comandos finais que geraram as saidas acima rodaram com APP_ENV=test e as variaveis de ambiente de teste ja presentes no ambiente (sem reexpor URL), a partir de backend/, usando o banco de teste loja_test_suite conforme preflight. Nenhum comando Alembic de escrita foi executado.
+
+Limitacoes / ressalvas
+- Nao foi criada migration nova (nenhuma era necessaria). O modelo/semantica D-05 (migration 0014) ja estava aplicado no ambiente de teste conforme baseline 0.87.
+- O metodo StockReservationService.confirm_for_order e o caminho unico de confirmacao; convert_for_order e debit_items_without_reservation permaneceram no servico (compatibilidade interna) mas convert_for_order nao e mais chamado pelo fluxo de confirmacao; debit_items_without_reservation tambem nao. Nao removi codigo morto alem do necessario para nao ampliar escopo.
+- O teste novo de "conversao mista" modela as duas direcoes exigidas (parte expirada com disponivel suficiente => confirma; parte expirada sem disponivel por reserva ativa de terceiro => 409 e nada muda). A modelagem usa reservas reais (criadas por checkout) e expira marcando expires_at no passado, o que e o mesmo mecanismo de expiracao preguicosa usado pelo codigo.
+- Warning remanescente (ja conhecido): StarletteDeprecationWarning do TestClient/httpx.
+- Sem teste de concorrencia HTTP real novo especifico desta missao (a suite existente ja cobre concorrencia real de checkout/reserva do 0.87 e continuou verde).
+- Nao executei Mercado Pago real, webhook, e-mail/Outbox, frete, WhatsApp, agendador, endpoint publico novo, tela nova no admin, migration nova, commit/push/merge.
+
+Arquivos alterados/criados (auditoria)
+- Alterados (parcial Frente 1, auditados): backend/app/api/v1/endpoints/inventory.py; backend/app/repositories/inventory.py; backend/app/schemas/inventory.py; backend/app/services/inventory.py.
+- Alterados (Frentes 2/3/4): backend/app/services/order.py; backend/app/services/stock_reservation.py.
+- Alterados (Frente 2 frontend): frontend/lib/core/network/api_client.dart; frontend/lib/features/products/data/repositories/catalog_repository.dart; frontend/lib/features/cart/presentation/pages/cart_page.dart; frontend/test/core/api_client_checkout_test.dart.
+- Criados (Frente 5): backend/tests/api/test_admin_inventory_reservation_m088.py; backend/tests/integration/test_stock_reservation_m088.py.
+- Documentacao desta missao: Relatorio_0.88.txt; STATUS_DO_PROJETO.md; docs/08_TESTES.md.
+- Nenhum outro arquivo alterado.
+
+Proxima missao sugerida (somente apos aprovacao humana desta)
+- E-mail/Outbox (conforme plano) - somente depois da aprovacao humana da 0.88. Nao iniciar sem autorizacao.

@@ -18,6 +18,8 @@ class InventoryResponse(BaseModel):
     id: uuid.UUID
     variant_id: uuid.UUID
     quantity: int
+    reserved_quantity: int = 0
+    available_quantity: int = 0
     low_stock_threshold: int
     created_at: datetime
     updated_at: datetime

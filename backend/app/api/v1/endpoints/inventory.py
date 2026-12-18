@@ -27,15 +27,31 @@ def _client_info(request: Request) -> tuple[str | None, str | None]:
     return ip_address, user_agent
 
 
+def _inventory_response(record, *, db: Session) -> InventoryResponse:
+    from app.services.stock_reservation import StockReservationService
+
+    reservation_service = StockReservationService(db)
+    reserved = reservation_service.active_reserved_quantity(record.variant_id)
+    available = record.quantity - reserved
+    return InventoryResponse(
+        id=record.id,
+        variant_id=record.variant_id,
+        quantity=record.quantity,
+        reserved_quantity=reserved,
+        available_quantity=max(available, 0),
+        low_stock_threshold=record.low_stock_threshold,
+        created_at=record.created_at,
+        updated_at=record.updated_at,
+    )
+
+
 @router.get("", response_model=InventoryListResponse)
 def list_inventory(
     context: AdminContext = Depends(get_current_admin),
     db: Session = Depends(get_db),
 ) -> InventoryListResponse:
     records = InventoryService(db).list_all()
-    return InventoryListResponse(
-        items=[InventoryResponse.model_validate(record) for record in records]
-    )
+    return InventoryListResponse(items=[_inventory_response(record, db=db) for record in records])
 
 
 @router.post("", response_model=InventoryResponse, status_code=201)
@@ -55,7 +71,7 @@ def initialize_inventory(
         ip_address=ip_address,
         user_agent=user_agent,
     )
-    return InventoryResponse.model_validate(record)
+    return _inventory_response(record, db=db)
 
 
 @router.get("/alerts/low-stock", response_model=LowStockResponse)
@@ -113,4 +129,4 @@ def record_movement(
         ip_address=ip_address,
         user_agent=user_agent,
     )
-    return InventoryResponse.model_validate(record)
+    return _inventory_response(record, db=db)

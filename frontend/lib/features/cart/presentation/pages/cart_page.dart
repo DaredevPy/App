@@ -84,6 +84,7 @@ class _CartPageState extends State<CartPage> {
         customerEmail: _emailController.text,
         items: widget.cart.toPayload(),
         couponCode: _couponController.text.trim(),
+        paymentMethod: 'pix',
       );
       if (!mounted) return;
       widget.cart.clear();

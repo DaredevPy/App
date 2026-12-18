@@ -18,9 +18,11 @@ void main() {
   test('checkout envia a Idempotency-Key recebida', () async {
     String? sentKey;
     String? sentContentType;
+    String? sentBody;
     final client = MockClient((request) async {
       sentKey = request.headers['Idempotency-Key'];
       sentContentType = request.headers['Content-Type'];
+      sentBody = request.body;
       return http.Response(checkoutResponse, 201);
     });
     final api = ApiClient(
@@ -32,6 +34,7 @@ void main() {
       idempotencyKey: '11111111-1111-4111-8111-111111111111',
       customerName: 'Cliente Teste',
       customerEmail: 'cliente@example.com',
+      paymentMethod: 'pix',
       items: const [
         CartItemPayload(
           variantId: '33333333-3333-3333-3333-333333333333',
@@ -42,6 +45,7 @@ void main() {
 
     expect(sentKey, '11111111-1111-4111-8111-111111111111');
     expect(sentContentType, contains('application/json'));
+    expect(sentBody, contains('"payment_method":"pix"'));
   });
 
   test('checkout propaga erro da API sem expor a chave', () async {

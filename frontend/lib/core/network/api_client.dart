@@ -118,6 +118,7 @@ class ApiClient {
     required String customerEmail,
     required List<CartItemPayload> items,
     String? couponCode,
+    String paymentMethod = 'pix',
   }) async {
     final response = await _client.post(
       _uri('/store/checkout'),
@@ -128,6 +129,7 @@ class ApiClient {
       body: jsonEncode({
         'customer_name': customerName.trim(),
         'customer_email': customerEmail.trim().toLowerCase(),
+        'payment_method': paymentMethod,
         'items': items
             .map(
               (item) => {

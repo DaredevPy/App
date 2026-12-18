@@ -64,10 +64,12 @@ def _canonical_payload(payload: CheckoutInput) -> dict[str, object]:
         ),
         key=lambda item: item["variant_id"],
     )
+    payment_method = (payload.payment_method or "pix").strip().lower()
     return {
         "customer_name": payload.customer_name.strip(),
         "customer_email": payload.customer_email.strip().lower(),
         "coupon_code": coupon_code,
+        "payment_method": payment_method,
         "items": items,
     }
 
@@ -171,7 +173,8 @@ class OrderService:
                 )
             )
 
-            for item in validation.items:
+            # Ordem deterministica por variant_id para evitar deadlock em travas.
+            for item in sorted(validation.items, key=lambda value: str(value.variant_id)):
                 variant_id = item.variant_id
                 variant = self.variants.get_by_id(variant_id)
                 if variant is None:
@@ -403,15 +406,14 @@ class OrderService:
         reservation_service = StockReservationService(self.db)
         try:
             # D-05: confirmar pagamento converte reserva e debita fisico uma unica vez.
-            # Se nao houver reserva ativa (boleto ou expirada), debita do disponivel.
+            # Conversao mista (parte ativa + parte expirada/sem reserva) e tudo-ou-nada
+            # na mesma transacao: se faltar saldo, nada muda.
             if target == ORDER_STATUS_PAGAMENTO_CONFIRMADO:
-                converted = reservation_service.convert_for_order(order.id)
-                if converted == 0:
-                    items = self.orders.list_items(order.id)
-                    reservation_service.debit_items_without_reservation(
-                        order_id=order.id,
-                        items=[(item.variant_id, item.quantity) for item in items],
-                    )
+                items = self.orders.list_items(order.id)
+                reservation_service.confirm_for_order(
+                    order_id=order.id,
+                    items=[(item.variant_id, item.quantity) for item in items],
+                )
 
             # D-05: cancelamento/expiracao do pedido libera reservas ativas.
             # Reserva convertida nunca e liberada/devolvida nesta missao.

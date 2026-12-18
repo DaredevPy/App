@@ -1,6 +1,7 @@
 import uuid
+from datetime import datetime, timezone
 
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import ApiError
@@ -9,6 +10,7 @@ from app.models.inventory_movement import InventoryMovement
 from app.repositories.audit import AuditRepository
 from app.repositories.inventory import InventoryRepository
 from app.repositories.product_variants import ProductVariantRepository
+from app.services.stock_reservation import StockReservationService
 
 
 class InventoryService:
@@ -128,39 +130,79 @@ class InventoryService:
 
         record = self.get(inventory_id)
         delta = quantity if movement_type == "entrada" else -quantity
-        new_quantity = record.quantity + delta
-        if new_quantity < 0:
-            raise ApiError(
-                status_code=409,
-                code="INSUFFICIENT_STOCK",
-                message="Saldo insuficiente para a movimentacao.",
+        now = datetime.now(timezone.utc)
+        try:
+            # Trava a linha do estoque para evitar corrida com checkout/confirmacao.
+            locked = self.db.scalar(
+                select(Inventory).where(Inventory.id == record.id).with_for_update()
             )
+            if locked is None:
+                raise ApiError(
+                    status_code=404,
+                    code="INVENTORY_NOT_FOUND",
+                    message="Saldo de estoque nao encontrado.",
+                )
 
-        record.quantity = new_quantity
-        self.inventory.add_movement(
-            InventoryMovement(
-                id=uuid.uuid4(),
-                inventory_id=record.id,
-                movement_type=movement_type,
-                quantity=quantity,
-                notes=notes,
+            if movement_type in {"saida", "perda"}:
+                # Expira reservas vencidas (preguicoso) e bloqueia invasao de reserva ativa.
+                reservation_service = StockReservationService(self.db)
+                reservation_service.expire_due_for_variant(locked.variant_id, now=now)
+                reserved = reservation_service.active_reserved_quantity(
+                    locked.variant_id, now=now
+                )
+                available = locked.quantity - reserved
+                if quantity > available:
+                    raise ApiError(
+                        status_code=409,
+                        code="INSUFFICIENT_STOCK",
+                        message=(
+                            "Saldo insuficiente: ha estoque reservado para pedidos em andamento."
+                        ),
+                        details={
+                            "quantity": locked.quantity,
+                            "reserved_quantity": reserved,
+                            "available_quantity": max(available, 0),
+                            "requested_quantity": quantity,
+                        },
+                    )
+
+            new_quantity = locked.quantity + delta
+            if new_quantity < 0:
+                raise ApiError(
+                    status_code=409,
+                    code="INSUFFICIENT_STOCK",
+                    message="Saldo insuficiente para a movimentacao.",
+                )
+
+            locked.quantity = new_quantity
+            self.inventory.add_movement(
+                InventoryMovement(
+                    id=uuid.uuid4(),
+                    inventory_id=locked.id,
+                    movement_type=movement_type,
+                    quantity=quantity,
+                    notes=notes,
+                )
             )
-        )
-        AuditRepository(self.db).record(
-            "INVENTORY_MOVEMENT_RECORDED",
-            actor_id=actor_id,
-            actor_email=actor_email,
-            ip_address=ip_address,
-            user_agent=user_agent,
-            details={
-                "inventory_id": str(record.id),
-                "movement_type": movement_type,
-                "quantity": quantity,
-                "resulting_quantity": new_quantity,
-            },
-        )
-        self.db.commit()
-        return record
+            AuditRepository(self.db).record(
+                "INVENTORY_MOVEMENT_RECORDED",
+                actor_id=actor_id,
+                actor_email=actor_email,
+                ip_address=ip_address,
+                user_agent=user_agent,
+                details={
+                    "inventory_id": str(locked.id),
+                    "movement_type": movement_type,
+                    "quantity": quantity,
+                    "resulting_quantity": new_quantity,
+                },
+            )
+            self.db.commit()
+            self.db.refresh(locked)
+            return locked
+        except Exception:
+            self.db.rollback()
+            raise
 
     def debit(
         self, variant_id: uuid.UUID, quantity: int, *, commit: bool = True
